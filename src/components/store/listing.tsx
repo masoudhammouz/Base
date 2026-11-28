@@ -1,0 +1,159 @@
+import { getFilterOptions, listProducts, type ProductQuery } from "@/lib/catalog";
+import { getSettings } from "@/lib/settings";
+import { tr } from "@/lib/t";
+import { ProductCard, ProductGrid } from "./product-card";
+import { AutoSubmit } from "./auto-submit";
+import { Pagination } from "@/components/ui";
+
+type SP = Record<string, string | string[] | undefined>;
+
+export function parseListingParams(sp: SP): ProductQuery & { valueIds: number[] } {
+  const arr = (k: string) => (Array.isArray(sp[k]) ? (sp[k] as string[]) : sp[k] ? [String(sp[k])] : []);
+  const num = (k: string) => (sp[k] && !Number.isNaN(Number(sp[k])) && String(sp[k]) !== "" ? Number(sp[k]) : undefined);
+  const sort = ["new", "price_asc", "price_desc", "best"].includes(String(sp.sort)) ? (String(sp.sort) as ProductQuery["sort"]) : "new";
+  return {
+    q: sp.q ? String(sp.q).slice(0, 60) : undefined,
+    valueIds: arr("v").map(Number).filter(Boolean).slice(0, 20),
+    minPrice: num("min"),
+    maxPrice: num("max"),
+    inStock: sp.stock === "1",
+    onSale: sp.sale === "1",
+    sort,
+    page: Math.max(1, Number(sp.page) || 1),
+    perPage: 24,
+  };
+}
+
+export async function Listing({
+  title,
+  description,
+  sp,
+  categoryIds,
+  basePath,
+  locale,
+}: {
+  title: string;
+  description?: string | null;
+  sp: SP;
+  categoryIds?: number[];
+  basePath: string;
+  locale: string;
+}) {
+  const t = tr(locale);
+  const query = parseListingParams(sp);
+  const [s, { items, total }, filters] = await Promise.all([
+    getSettings(),
+    listProducts({ ...query, categoryIds }),
+    getFilterOptions(categoryIds ?? null),
+  ]);
+  const pages = Math.ceil(total / (query.perPage ?? 24));
+  const selected = new Set(query.valueIds);
+  const activeFilters = selected.size + (query.minPrice != null ? 1 : 0) + (query.maxPrice != null ? 1 : 0) + (query.inStock ? 1 : 0);
+
+  const href = (page: number) => {
+    const u = new URLSearchParams();
+    for (const [k, v] of Object.entries(sp)) {
+      if (k === "page" || v == null) continue;
+      (Array.isArray(v) ? v : [v]).forEach((x) => u.append(k, x));
+    }
+    u.set("page", String(page));
+    return `${basePath}?${u}`;
+  };
+
+  const filterForm = (
+    <form id="filters" className="space-y-6" action={`/${locale}${basePath}`}>
+      {query.q && <input type="hidden" name="q" value={query.q} />}
+      {query.onSale && <input type="hidden" name="sale" value="1" />}
+      <input type="hidden" name="sort" value={query.sort} />
+      {filters.map((g) => (
+        <fieldset key={g.id}>
+          <legend className="mb-2 text-sm font-semibold">{locale === "ar" ? g.nameAr : g.nameEn}</legend>
+          <div className="flex flex-wrap gap-2">
+            {g.values.map((val) => (
+              <label
+                key={val.id}
+                className="flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary has-[:checked]:text-white"
+              >
+                <input type="checkbox" name="v" value={val.id} defaultChecked={selected.has(val.id)} className="sr-only" />
+                {val.colorHex && <span className="size-3.5 rounded-full border border-neutral-300" style={{ background: val.colorHex }} />}
+                {locale === "ar" ? val.valueAr : val.valueEn}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      ))}
+      <fieldset>
+        <legend className="mb-2 text-sm font-semibold">{t("السعر", "Price")}</legend>
+        <div className="flex items-center gap-2">
+          <input name="min" type="number" min={0} defaultValue={query.minPrice ?? ""} placeholder={t("من", "Min")} className="input" />
+          <span>–</span>
+          <input name="max" type="number" min={0} defaultValue={query.maxPrice ?? ""} placeholder={t("لـ", "Max")} className="input" />
+        </div>
+      </fieldset>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" name="stock" value="1" defaultChecked={query.inStock} className="size-4" />
+        {t("المتوفر بس", "In stock only")}
+      </label>
+      <div className="flex gap-2">
+        <button className="btn-primary flex-1">{t("تطبيق", "Apply")}</button>
+        {activeFilters > 0 && (
+          <a href={`/${locale}${basePath}${query.q ? `?q=${encodeURIComponent(query.q)}` : query.onSale ? "?sale=1" : ""}`} className="btn-secondary">
+            {t("مسح", "Clear")}
+          </a>
+        )}
+      </div>
+    </form>
+  );
+
+  return (
+    <div className="mx-auto max-w-7xl px-3 py-6 sm:px-6">
+      <div className="mb-5">
+        <h1 className="text-2xl font-bold sm:text-3xl">{title}</h1>
+        {description && <p className="mt-1 text-sm text-neutral-600">{description}</p>}
+      </div>
+
+      <div className="lg:grid lg:grid-cols-[240px_1fr] lg:gap-8">
+        <aside className="hidden lg:block">{filterForm}</aside>
+
+        <div>
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <details className="lg:hidden">
+              <summary className="btn-secondary cursor-pointer list-none">
+                {t("فلترة", "Filters")}
+                {activeFilters > 0 && ` (${activeFilters})`}
+              </summary>
+              <div className="fixed inset-x-0 bottom-0 z-50 max-h-[80vh] overflow-y-auto rounded-t-2xl border-t bg-white p-5 shadow-2xl">{filterForm}</div>
+            </details>
+            <span className="text-sm text-neutral-500">
+              {total} {t("منتج", "products")}
+            </span>
+            <form action={`/${locale}${basePath}`} className="ms-auto">
+              {Object.entries(sp).flatMap(([k, v]) =>
+                k === "sort" || k === "page" || v == null ? [] : (Array.isArray(v) ? v : [v]).map((x, i) => <input key={`${k}${i}`} type="hidden" name={k} value={x} />),
+              )}
+              <AutoSubmit>
+                <select name="sort" defaultValue={query.sort} className="input py-1.5 text-sm" aria-label={t("ترتيب", "Sort")}>
+                  <option value="new">{t("الأحدث", "Newest")}</option>
+                  <option value="best">{t("الأكثر مبيعاً", "Best selling")}</option>
+                  <option value="price_asc">{t("السعر: من الأقل", "Price: low to high")}</option>
+                  <option value="price_desc">{t("السعر: من الأعلى", "Price: high to low")}</option>
+                </select>
+              </AutoSubmit>
+            </form>
+          </div>
+
+          {items.length === 0 ? (
+            <p className="py-20 text-center text-neutral-500">{t("ما لقينا منتجات بهالفلترة.", "No products match these filters.")}</p>
+          ) : (
+            <ProductGrid>
+              {items.map((p, i) => (
+                <ProductCard key={p.id} p={p} locale={locale} currency={s.currencyCode} lowStock={s.lowStockThreshold} priority={i < 4} />
+              ))}
+            </ProductGrid>
+          )}
+          <Pagination page={query.page ?? 1} pages={pages} makeHref={href} t={t} />
+        </div>
+      </div>
+    </div>
+  );
+}

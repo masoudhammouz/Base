@@ -65,7 +65,14 @@
       "tiktokUrl": "تيك توك",
       "currencyCode": "العملة",
       "lowStockThreshold": "تنبيه عند وصول الكمية إلى",
-      "invalid": "في حقول غير صحيحة، راجعها"
+      "invalid": "في حقول غير صحيحة، راجعها",
+      "announcementAr": "شريط الإعلان (عربي)",
+      "announcementEn": "شريط الإعلان (إنجليزي)",
+      "exchangeDays": "أيام التبديل بعد الاستلام",
+      "metaPixelId": "Meta Pixel ID",
+      "gaMeasurementId": "Google Analytics ID (G-…)",
+      "marketing": "الإعلانات والتتبع",
+      "announcementHint": "مثلاً: توصيل مجاني فوق 200 ₪. اتركه فاضي لإخفائه"
     }
   }
 }

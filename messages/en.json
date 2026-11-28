@@ -65,7 +65,14 @@
       "tiktokUrl": "TikTok",
       "currencyCode": "Currency",
       "lowStockThreshold": "Low-stock alert at",
-      "invalid": "Some fields are invalid, please check them"
+      "invalid": "Some fields are invalid, please check them",
+      "announcementAr": "Announcement bar (Arabic)",
+      "announcementEn": "Announcement bar (English)",
+      "exchangeDays": "Exchange window (days after delivery)",
+      "metaPixelId": "Meta Pixel ID",
+      "gaMeasurementId": "Google Analytics ID (G-…)",
+      "marketing": "Ads & tracking",
+      "announcementHint": "e.g. Free delivery over 200 ₪. Leave empty to hide"
     }
   }
 }

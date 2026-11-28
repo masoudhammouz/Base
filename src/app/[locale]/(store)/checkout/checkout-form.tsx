@@ -1,0 +1,296 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { useLocale } from "next-intl";
+import { useRouter } from "next/navigation";
+import { Link } from "@/i18n/navigation";
+import type { Zone } from "@/lib/catalog";
+import { useT } from "@/lib/use-t";
+import { img } from "@/lib/images";
+import { formatPrice } from "@/lib/utils";
+import { useFreshCart } from "../cart/cart-view";
+import { checkCoupon, placeOrder } from "../actions";
+
+type Address = { id: number; label: string | null; zoneId: number | null; city: string | null; address: string };
+
+export function CheckoutForm({
+  zones,
+  currency,
+  customer,
+  addresses,
+  initialZone,
+}: {
+  zones: Zone[];
+  currency: string;
+  customer: { name: string; phone: string; email: string | null } | null;
+  addresses: Address[];
+  initialZone: number | null;
+}) {
+  const t = useT();
+  const locale = useLocale();
+  const router = useRouter();
+  const cart = useFreshCart();
+  const first = addresses[0];
+
+  const [f, setF] = useState({
+    name: customer?.name ?? "",
+    phone: customer?.phone ?? "",
+    altPhone: "",
+    zoneId: first?.zoneId ?? initialZone ?? (zones.length === 1 ? zones[0].id : 0),
+    city: first?.city ?? "",
+    address: first?.address ?? "",
+    note: "",
+  });
+  const [saveAddress, setSaveAddress] = useState(!!customer && !addresses.length);
+  const [couponInput, setCouponInput] = useState("");
+  const [coupon, setCoupon] = useState<{ code: string; discount: number; freeShipping: boolean } | null>(null);
+  const [couponMsg, setCouponMsg] = useState("");
+  const [error, setError] = useState("");
+  const [errorCode, setErrorCode] = useState("");
+  const [badFields, setBadFields] = useState<string[]>([]);
+  const [pending, start] = useTransition();
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
+    setF((s) => ({ ...s, [k]: k === "zoneId" ? Number(e.target.value) : e.target.value }));
+
+  if (!cart.ready || !cart.checked) return <div className="h-60 animate-pulse rounded-2xl bg-neutral-100" />;
+  if (!cart.items.length)
+    return (
+      <div className="py-16 text-center">
+        <p className="mb-4 text-neutral-600">{t("السلة فاضية", "Your cart is empty")}</p>
+        <Link href="/shop" className="btn-primary">
+          {t("تسوّق الآن", "Start shopping")}
+        </Link>
+      </div>
+    );
+
+  const subtotal = cart.items.reduce((s, i) => s + Number(i.price) * i.qty, 0);
+  const discount = coupon ? Math.min(subtotal, coupon.discount) : 0;
+  const zone = zones.find((z) => z.id === f.zoneId);
+  const freeByThreshold = zone?.freeShippingThreshold && subtotal - discount >= Number(zone.freeShippingThreshold);
+  const fee = zone ? (coupon?.freeShipping || freeByThreshold ? 0 : Number(zone.price)) : 0;
+  const total = subtotal - discount + fee;
+  const cls = (k: string) => `input ${badFields.includes(k) ? "border-red-500 ring-2 ring-red-100" : ""}`;
+
+  const applyCoupon = () =>
+    start(async () => {
+      setCouponMsg("");
+      const r = await checkCoupon(couponInput, subtotal);
+      if (r.ok) {
+        setCoupon({ code: r.code, discount: r.discount, freeShipping: r.freeShipping });
+        setCouponMsg(t("تم تطبيق الكوبون ✓", "Coupon applied ✓"));
+      } else {
+        setCoupon(null);
+        setCouponMsg(
+          r.reason === "min_order"
+            ? t(`الحد الأدنى للطلب ${r.minOrder}`, `Minimum order ${r.minOrder}`)
+            : r.reason === "expired"
+              ? t("الكوبون منتهي", "Coupon expired")
+              : r.reason === "used_up"
+                ? t("الكوبون استُخدم بالكامل", "Coupon fully used")
+                : t("الكوبون غير صحيح", "Invalid coupon"),
+        );
+      }
+    });
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+    setBadFields([]);
+    if (!f.zoneId) {
+      setBadFields(["zoneId"]);
+      setError(t("اختار منطقة التوصيل", "Select your delivery area"));
+      return;
+    }
+    start(async () => {
+      const r = await placeOrder({
+        lines: cart.items.map((i) => ({ variantId: i.variantId, qty: i.qty })),
+        ...f,
+        couponCode: coupon?.code,
+        saveAddress,
+        email: customer?.email ?? undefined,
+        locale: locale === "en" ? "en" : "ar",
+      });
+      if (r.ok) {
+        try {
+          (window as unknown as { fbq?: (...a: unknown[]) => void }).fbq?.("track", "Purchase", { value: total, currency });
+        } catch {}
+        cart.clear();
+        router.push(r.url);
+        return;
+      }
+      const msgs: Record<string, string> = {
+        phone: t("رقم الهاتف غير صحيح", "Invalid phone number"),
+        zone: t("اختار منطقة التوصيل", "Select your delivery area"),
+        empty: t("السلة فاضية", "Your cart is empty"),
+        coupon: t("الكوبون ما عاد صالح", "The coupon is no longer valid"),
+        out_of_stock: t("في قطع ما عادت متوفرة بالكمية المطلوبة. راجع السلة.", "Some items are no longer available in that quantity. Please review your cart."),
+        rate: t("محاولات كثيرة، جرّب بعد شوي", "Too many attempts, try again shortly"),
+        invalid: t("راجع الحقول المطلوبة", "Please check the required fields"),
+      };
+      setError(msgs[r.error] ?? msgs.invalid);
+      setErrorCode(r.error);
+      if (r.error === "phone") setBadFields(["phone"]);
+      if (r.error === "invalid" && Array.isArray(r.details)) setBadFields(r.details.map(String));
+      if (r.error === "coupon") setCoupon(null);
+    });
+  };
+
+  return (
+    <form onSubmit={submit} className="grid gap-6 lg:grid-cols-[1fr_360px]">
+      <div className="space-y-5">
+        {!customer && (
+          <p className="rounded-xl bg-neutral-50 p-3 text-sm text-neutral-600">
+            {t("عندك حساب؟", "Have an account?")}{" "}
+            <Link href={`/account/login?next=/${locale}/checkout`} className="link font-medium">
+              {t("سجّل دخول", "Log in")}
+            </Link>{" "}
+            {t("— أو كمّل بدون حساب.", "— or continue as a guest.")}
+          </p>
+        )}
+
+        <section className="space-y-4 rounded-2xl border p-5">
+          <h2 className="font-semibold">{t("معلوماتك", "Your details")}</h2>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="space-y-1 text-sm sm:col-span-2">
+              <span className="font-medium">{t("الاسم الكامل", "Full name")} *</span>
+              <input value={f.name} onChange={set("name")} required minLength={2} autoComplete="name" className={cls("name")} />
+            </label>
+            <label className="space-y-1 text-sm">
+              <span className="font-medium">{t("رقم الهاتف", "Phone")} *</span>
+              <input value={f.phone} onChange={set("phone")} required type="tel" inputMode="tel" autoComplete="tel" dir="ltr" placeholder="059xxxxxxx" className={cls("phone")} />
+            </label>
+            <label className="space-y-1 text-sm">
+              <span className="font-medium">{t("رقم إضافي (اختياري)", "Alternative phone (optional)")}</span>
+              <input value={f.altPhone} onChange={set("altPhone")} type="tel" inputMode="tel" dir="ltr" className="input" />
+            </label>
+          </div>
+        </section>
+
+        <section className="space-y-4 rounded-2xl border p-5">
+          <h2 className="font-semibold">{t("عنوان التوصيل", "Delivery address")}</h2>
+          {addresses.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {addresses.map((a) => (
+                <button
+                  key={a.id}
+                  type="button"
+                  onClick={() => setF((s) => ({ ...s, zoneId: a.zoneId ?? s.zoneId, city: a.city ?? "", address: a.address }))}
+                  className={`rounded-lg border px-3 py-2 text-start text-xs ${f.address === a.address ? "border-primary bg-primary/5" : ""}`}
+                >
+                  <b>{a.label || a.city}</b>
+                  <span className="block max-w-48 truncate text-neutral-500">{a.address}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="grid gap-3 sm:grid-cols-3">
+            {zones.map((z) => (
+              <label key={z.id} className={`flex cursor-pointer flex-col rounded-xl border p-3 text-sm ${f.zoneId === z.id ? "border-primary bg-primary/5" : ""} ${badFields.includes("zoneId") ? "border-red-400" : ""}`}>
+                <span className="flex items-center gap-2">
+                  <input type="radio" name="zone" value={z.id} checked={f.zoneId === z.id} onChange={set("zoneId")} />
+                  <span className="font-medium">{locale === "ar" ? z.nameAr : z.nameEn}</span>
+                </span>
+                <span className="ms-6 text-neutral-500">
+                  {formatPrice(z.price, currency, locale)}
+                  {z.estimatedDaysMin ? ` · ${z.estimatedDaysMin}${z.estimatedDaysMax ? `–${z.estimatedDaysMax}` : ""} ${t("أيام", "days")}` : ""}
+                </span>
+              </label>
+            ))}
+          </div>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <label className="space-y-1 text-sm">
+              <span className="font-medium">{t("المدينة / البلدة", "City / town")}</span>
+              <input value={f.city} onChange={set("city")} autoComplete="address-level2" className="input" />
+            </label>
+            <label className="space-y-1 text-sm sm:col-span-2">
+              <span className="font-medium">{t("العنوان بالتفصيل", "Full address")} *</span>
+              <input value={f.address} onChange={set("address")} required minLength={3} autoComplete="street-address" placeholder={t("الحي، الشارع، علامة مميزة", "Area, street, landmark")} className={cls("address")} />
+            </label>
+          </div>
+          <label className="block space-y-1 text-sm">
+            <span className="font-medium">{t("ملاحظة للطلب (اختياري)", "Order note (optional)")}</span>
+            <textarea value={f.note} onChange={set("note")} rows={2} className="input" />
+          </label>
+          {customer && (
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={saveAddress} onChange={(e) => setSaveAddress(e.target.checked)} />
+              {t("احفظ العنوان بحسابي", "Save this address to my account")}
+            </label>
+          )}
+        </section>
+      </div>
+
+      <aside className="h-fit space-y-4 rounded-2xl border bg-neutral-50 p-5 lg:sticky lg:top-20">
+        <h2 className="font-semibold">{t("ملخص الطلب", "Order summary")}</h2>
+        <ul className="space-y-3">
+          {cart.items.map((i) => (
+            <li key={i.variantId} className="flex gap-3 text-sm">
+              <div className="relative shrink-0">
+                {i.image ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={img(i.image, 120)} alt="" className="h-16 w-12 rounded-md object-cover" />
+                ) : (
+                  <div className="h-16 w-12 rounded-md bg-neutral-200" />
+                )}
+                <span className="absolute -end-2 -top-2 flex size-5 items-center justify-center rounded-full bg-neutral-700 text-[11px] text-white">{i.qty}</span>
+              </div>
+              <div className="flex-1">
+                <p className="line-clamp-1">{locale === "ar" ? i.nameAr : i.nameEn}</p>
+                <p className="text-xs text-neutral-500">{locale === "ar" ? i.labelAr : i.labelEn}</p>
+              </div>
+              <span>{formatPrice(Number(i.price) * i.qty, currency, locale)}</span>
+            </li>
+          ))}
+        </ul>
+
+        <div className="flex gap-2">
+          <input value={couponInput} onChange={(e) => setCouponInput(e.target.value.toUpperCase())} placeholder={t("كود الخصم", "Discount code")} dir="ltr" className="input" />
+          <button type="button" onClick={applyCoupon} disabled={!couponInput || pending} className="btn-secondary shrink-0">
+            {t("تطبيق", "Apply")}
+          </button>
+        </div>
+        {couponMsg && <p className={`text-xs ${coupon ? "text-green-700" : "text-red-600"}`}>{couponMsg}</p>}
+
+        <dl className="space-y-2 border-t pt-3 text-sm">
+          <div className="flex justify-between">
+            <dt>{t("المجموع", "Subtotal")}</dt>
+            <dd>{formatPrice(subtotal, currency, locale)}</dd>
+          </div>
+          {discount > 0 && (
+            <div className="flex justify-between text-green-700">
+              <dt>
+                {t("الخصم", "Discount")} ({coupon?.code})
+              </dt>
+              <dd>-{formatPrice(discount, currency, locale)}</dd>
+            </div>
+          )}
+          <div className="flex justify-between">
+            <dt>{t("التوصيل", "Delivery")}</dt>
+            <dd>{!zone ? "—" : fee === 0 ? t("مجاني", "Free") : formatPrice(fee, currency, locale)}</dd>
+          </div>
+          <div className="flex justify-between border-t pt-2 text-lg font-bold">
+            <dt>{t("الإجمالي", "Total")}</dt>
+            <dd>{formatPrice(total, currency, locale)}</dd>
+          </div>
+        </dl>
+
+        {error && (
+          <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
+            {error}
+            {errorCode === "out_of_stock" && (
+              <>
+                {" "}
+                <Link href="/cart" className="font-medium underline">
+                  {t("روح للسلة", "Go to cart")}
+                </Link>
+              </>
+            )}
+          </p>
+        )}
+        <button type="submit" disabled={pending} className="w-full rounded-lg bg-primary py-3.5 text-base font-bold text-white transition hover:opacity-90 disabled:opacity-60">
+          {pending ? t("جارٍ إرسال الطلب…", "Placing order…") : t("تأكيد الطلب — الدفع عند الاستلام", "Place order — cash on delivery")}
+        </button>
+      </aside>
+    </form>
+  );
+}

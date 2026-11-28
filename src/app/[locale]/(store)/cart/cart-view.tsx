@@ -1,0 +1,160 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useLocale } from "next-intl";
+import { Link } from "@/i18n/navigation";
+import type { Zone } from "@/lib/catalog";
+import { useT } from "@/lib/use-t";
+import { img } from "@/lib/images";
+import { formatPrice } from "@/lib/utils";
+import { useCart, type CartItem } from "@/components/store/cart";
+import { refreshCart } from "../actions";
+
+/** Re-prices the cart from the server: current price, stock, availability. */
+export function useFreshCart() {
+  const cart = useCart();
+  const [checked, setChecked] = useState(false);
+  const [notices, setNotices] = useState<string[]>([]);
+  const t = useT();
+  const locale = useLocale();
+
+  useEffect(() => {
+    if (!cart.ready || checked) return;
+    if (!cart.items.length) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- nothing to refresh
+      setChecked(true);
+      return;
+    }
+    (async () => {
+      const fresh = await refreshCart(cart.items.map((i) => ({ variantId: i.variantId, qty: i.qty })));
+      const byId = new Map(fresh.map((f) => [f.variantId, f]));
+      const msgs: string[] = [];
+      const next: CartItem[] = [];
+      for (const it of cart.items) {
+        const f = byId.get(it.variantId);
+        const nm = locale === "ar" ? it.nameAr : it.nameEn;
+        if (!f || f.available === 0) {
+          msgs.push(t(`«${nm}» ما عاد متوفر وانشال من السلة`, `"${nm}" is no longer available and was removed`));
+          continue;
+        }
+        const qty = Math.min(it.qty, f.available);
+        if (qty < it.qty) msgs.push(t(`«${nm}»: المتوفر ${f.available} بس`, `"${nm}": only ${f.available} available`));
+        next.push({ ...it, qty, price: f.unitPrice, max: f.available, image: it.image ?? f.image });
+      }
+      cart.replace(next);
+      setNotices(msgs);
+      setChecked(true);
+    })();
+  }, [cart, checked, locale, t]);
+
+  return { ...cart, checked, notices };
+}
+
+export function CartView({ zones, currency }: { zones: Zone[]; currency: string }) {
+  const t = useT();
+  const locale = useLocale();
+  const cart = useFreshCart();
+  const [zoneId, setZoneId] = useState<number | null>(null);
+
+  if (!cart.ready) return <div className="h-40 animate-pulse rounded-2xl bg-neutral-100" />;
+  if (!cart.items.length)
+    return (
+      <div className="flex flex-col items-center gap-4 py-16 text-center">
+        <p className="text-5xl">🛍️</p>
+        <p className="text-neutral-600">{t("السلة فاضية", "Your cart is empty")}</p>
+        <Link href="/shop" className="btn-primary">
+          {t("تسوّق الآن", "Start shopping")}
+        </Link>
+      </div>
+    );
+
+  const subtotal = cart.items.reduce((s, i) => s + Number(i.price) * i.qty, 0);
+  const zone = zones.find((z) => z.id === zoneId);
+  const free = zone?.freeShippingThreshold && subtotal >= Number(zone.freeShippingThreshold);
+  const fee = zone ? (free ? 0 : Number(zone.price)) : null;
+  const nextFree = zone?.freeShippingThreshold && !free ? Number(zone.freeShippingThreshold) - subtotal : null;
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
+      <div className="space-y-3">
+        {cart.notices.map((n) => (
+          <p key={n} className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
+            {n}
+          </p>
+        ))}
+        {cart.items.map((i) => (
+          <div key={i.variantId} className="flex gap-3 rounded-2xl border p-3">
+            <Link href={`/products/${i.slug}`} className="shrink-0">
+              {i.image ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={img(i.image, 200)} alt="" className="h-28 w-21 rounded-lg object-cover" />
+              ) : (
+                <div className="h-28 w-21 rounded-lg bg-neutral-100" />
+              )}
+            </Link>
+            <div className="flex flex-1 flex-col justify-between">
+              <div>
+                <Link href={`/products/${i.slug}`} className="font-medium hover:underline">
+                  {locale === "ar" ? i.nameAr : i.nameEn}
+                </Link>
+                <p className="text-sm text-neutral-500">{locale === "ar" ? i.labelAr : i.labelEn}</p>
+              </div>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center rounded-lg border">
+                  <button type="button" className="px-3 py-1.5" onClick={() => cart.setQty(i.variantId, i.qty - 1)} aria-label="-">
+                    −
+                  </button>
+                  <span className="w-8 text-center text-sm">{i.qty}</span>
+                  <button type="button" className="px-3 py-1.5" onClick={() => cart.setQty(i.variantId, i.qty + 1)} disabled={i.qty >= i.max} aria-label="+">
+                    +
+                  </button>
+                </div>
+                <span className="font-bold">{formatPrice(Number(i.price) * i.qty, currency, locale)}</span>
+              </div>
+            </div>
+            <button type="button" onClick={() => cart.remove(i.variantId)} className="self-start p-1 text-neutral-400 hover:text-red-600" aria-label={t("حذف", "Remove")}>
+              ×
+            </button>
+          </div>
+        ))}
+      </div>
+
+      <aside className="h-fit space-y-4 rounded-2xl border bg-neutral-50 p-5 lg:sticky lg:top-20">
+        <label className="block space-y-1 text-sm">
+          <span className="font-medium">{t("احسب التوصيل لمنطقتك", "Estimate delivery")}</span>
+          <select value={zoneId ?? ""} onChange={(e) => setZoneId(Number(e.target.value) || null)} className="input">
+            <option value="">{t("اختار المنطقة", "Select your area")}</option>
+            {zones.map((z) => (
+              <option key={z.id} value={z.id}>
+                {locale === "ar" ? z.nameAr : z.nameEn} — {formatPrice(z.price, currency, locale)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <dl className="space-y-2 text-sm">
+          <div className="flex justify-between">
+            <dt>{t("المجموع", "Subtotal")}</dt>
+            <dd>{formatPrice(subtotal, currency, locale)}</dd>
+          </div>
+          <div className="flex justify-between">
+            <dt>{t("التوصيل", "Delivery")}</dt>
+            <dd>{fee === null ? "—" : fee === 0 ? t("مجاني", "Free") : formatPrice(fee, currency, locale)}</dd>
+          </div>
+          {nextFree !== null && nextFree > 0 && (
+            <p className="rounded-lg bg-white p-2 text-xs text-primary">
+              {t(`ضيف ${formatPrice(nextFree, currency, locale)} وخذ التوصيل مجاني`, `Add ${formatPrice(nextFree, currency, locale)} for free delivery`)}
+            </p>
+          )}
+          <div className="flex justify-between border-t pt-2 text-base font-bold">
+            <dt>{t("الإجمالي", "Total")}</dt>
+            <dd>{formatPrice(subtotal + (fee ?? 0), currency, locale)}</dd>
+          </div>
+        </dl>
+        <Link href={zoneId ? `/checkout?zone=${zoneId}` : "/checkout"} className="btn-primary w-full py-3 text-base">
+          {t("إتمام الطلب", "Checkout")}
+        </Link>
+        <p className="text-center text-xs text-neutral-500">💵 {t("الدفع عند الاستلام", "Cash on delivery")}</p>
+      </aside>
+    </div>
+  );
+}

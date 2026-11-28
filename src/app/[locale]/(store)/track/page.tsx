@@ -1,0 +1,50 @@
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { and, eq } from "drizzle-orm";
+import { setRequestLocale } from "next-intl/server";
+import { db, schema } from "@/db";
+import { orderToken } from "@/lib/orders";
+import { normalizePhone } from "@/lib/utils";
+import { tr } from "@/lib/t";
+
+export async function generateMetadata({ params }: PageProps<"/[locale]/track">): Promise<Metadata> {
+  const { locale } = await params;
+  return { title: tr(locale)("تتبع طلبك", "Track your order") };
+}
+
+async function track(fd: FormData) {
+  "use server";
+  const locale = fd.get("locale") === "en" ? "en" : "ar";
+  const number = Number(String(fd.get("number") ?? "").replace(/\D/g, ""));
+  const phone = normalizePhone(String(fd.get("phone") ?? ""));
+  if (!number || !phone) redirect(`/${locale}/track?error=1`);
+  const order = await db.query.orders.findFirst({ where: and(eq(schema.orders.orderNumber, number), eq(schema.orders.phone, phone)) });
+  if (!order) redirect(`/${locale}/track?error=1`);
+  redirect(`/${locale}/orders/${order.orderNumber}?t=${orderToken(order.id)}`);
+}
+
+export default async function TrackPage({ params, searchParams }: PageProps<"/[locale]/track">) {
+  const { locale } = await params;
+  const sp = await searchParams;
+  setRequestLocale(locale);
+  const t = tr(locale);
+  return (
+    <div className="mx-auto max-w-md px-4 py-12">
+      <h1 className="mb-2 text-2xl font-bold">{t("تتبع طلبك", "Track your order")}</h1>
+      <p className="mb-6 text-sm text-neutral-600">{t("دخّل رقم الطلب ورقم الهاتف اللي طلبت فيه.", "Enter your order number and the phone you ordered with.")}</p>
+      <form action={track} className="space-y-4">
+        <input type="hidden" name="locale" value={locale} />
+        <label className="block space-y-1 text-sm">
+          <span className="font-medium">{t("رقم الطلب", "Order number")}</span>
+          <input name="number" required inputMode="numeric" dir="ltr" placeholder="100001" className="input" />
+        </label>
+        <label className="block space-y-1 text-sm">
+          <span className="font-medium">{t("رقم الهاتف", "Phone")}</span>
+          <input name="phone" required type="tel" dir="ltr" placeholder="059xxxxxxx" className="input" />
+        </label>
+        {sp.error && <p className="text-sm text-red-600">{t("ما لقينا طلب بهالمعلومات", "No order found with these details")}</p>}
+        <button className="btn-primary w-full">{t("عرض الطلب", "Show order")}</button>
+      </form>
+    </div>
+  );
+}

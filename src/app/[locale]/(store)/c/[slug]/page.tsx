@@ -1,0 +1,37 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { setRequestLocale } from "next-intl/server";
+import { getCategory } from "@/lib/catalog";
+import { pick } from "@/lib/localized";
+import { img } from "@/lib/images";
+import { Listing } from "@/components/store/listing";
+
+export async function generateMetadata({ params }: PageProps<"/[locale]/c/[slug]">): Promise<Metadata> {
+  const { locale, slug } = await params;
+  const c = await getCategory(decodeURIComponent(slug));
+  if (!c) return {};
+  return {
+    title: pick(c, "name", locale),
+    description: pick(c, "description", locale) || undefined,
+    openGraph: c.imageUrl ? { images: [img(c.imageUrl, 1200)] } : undefined,
+    alternates: { languages: { ar: `/ar/c/${c.slug}`, en: `/en/c/${c.slug}` } },
+  };
+}
+
+export default async function CategoryPage({ params, searchParams }: PageProps<"/[locale]/c/[slug]">) {
+  const { locale, slug } = await params;
+  const sp = await searchParams;
+  setRequestLocale(locale);
+  const c = await getCategory(decodeURIComponent(slug));
+  if (!c) notFound();
+  return (
+    <Listing
+      title={pick(c, "name", locale)}
+      description={pick(c, "description", locale)}
+      sp={sp}
+      categoryIds={c.ids}
+      basePath={`/c/${c.slug}`}
+      locale={locale}
+    />
+  );
+}

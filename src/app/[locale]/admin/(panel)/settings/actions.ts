@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db, schema } from "@/db";
 import { AuthError, requireUser } from "@/lib/auth";
+import { invalidate } from "@/lib/cache";
 
 export type SettingsState =
   | { ok: true; at: number }
@@ -50,6 +51,19 @@ const SettingsSchema = z.object({
   tiktokUrl: optionalUrl,
   currencyCode: z.enum(["ILS", "JOD", "USD", "EUR"]),
   lowStockThreshold: z.coerce.number().int().min(0).max(1000),
+  announcementAr: optionalText(200),
+  announcementEn: optionalText(200),
+  exchangeDays: z.coerce.number().int().min(0).max(60),
+  metaPixelId: z
+    .string()
+    .trim()
+    .refine((v) => v === "" || /^\d{5,20}$/.test(v), "pixel")
+    .transform((v) => (v === "" ? null : v)),
+  gaMeasurementId: z
+    .string()
+    .trim()
+    .refine((v) => v === "" || /^G-[A-Z0-9]{4,20}$/.test(v), "ga")
+    .transform((v) => (v === "" ? null : v)),
 });
 
 export async function saveSettings(_prev: SettingsState, formData: FormData): Promise<SettingsState> {
@@ -76,6 +90,7 @@ export async function saveSettings(_prev: SettingsState, formData: FormData): Pr
   }
 
   // Store name, colors and contact info appear on every page.
+  invalidate("settings");
   revalidatePath("/", "layout");
   return { ok: true, at: Date.now() };
 }

@@ -70,6 +70,55 @@ async function main() {
     );
   }
 
+  console.log("→ Shipping zones…");
+  const zones = await db.query.shippingZones.findMany();
+  if (zones.length === 0) {
+    await db.insert(schema.shippingZones).values([
+      { nameAr: "الضفة الغربية", nameEn: "West Bank", price: "20", estimatedDaysMin: 1, estimatedDaysMax: 3, sortOrder: 0 },
+      { nameAr: "القدس", nameEn: "Jerusalem", price: "30", estimatedDaysMin: 2, estimatedDaysMax: 4, sortOrder: 1 },
+      { nameAr: "الداخل", nameEn: "48 Areas", price: "70", estimatedDaysMin: 2, estimatedDaysMax: 5, sortOrder: 2 },
+    ]);
+  }
+
+  console.log("→ Default pages…");
+  const pages = await db.query.pages.findMany();
+  if (pages.length === 0) {
+    await db.insert(schema.pages).values([
+      {
+        slug: "about",
+        titleAr: "من نحن",
+        titleEn: "About us",
+        bodyAr: "اكتب هون قصة متجرك من لوحة التحكم ← الصفحات.",
+        bodyEn: "Write your store's story from Admin → Pages.",
+        sortOrder: 0,
+      },
+      {
+        slug: "exchange-policy",
+        titleAr: "سياسة التبديل",
+        titleEn: "Exchange policy",
+        bodyAr: "• بتقدر تبدّل المقاس إذا بلّغتنا خلال يوم واحد من استلام الطلب.\n• ما في إرجاع مصاري.\n• تكلفة توصيل التبديل على الزبون.\n• لازم تكون القطعة بحالتها الأصلية.",
+        bodyEn: "• You can exchange the size if you tell us within 1 day of delivery.\n• No refunds.\n• Exchange delivery is paid by the customer.\n• Items must be in original condition.",
+        sortOrder: 1,
+      },
+      {
+        slug: "delivery",
+        titleAr: "التوصيل",
+        titleEn: "Delivery",
+        bodyAr: "نوصّل لكل مناطق الضفة والقدس والداخل. الدفع نقداً عند الاستلام.\nالضفة: 20 ₪ — القدس: 30 ₪ — الداخل: 70 ₪",
+        bodyEn: "We deliver to the West Bank, Jerusalem and 48 areas. Cash on delivery.\nWest Bank: 20 ₪ — Jerusalem: 30 ₪ — 48 areas: 70 ₪",
+        sortOrder: 2,
+      },
+      {
+        slug: "contact",
+        titleAr: "تواصل معنا",
+        titleEn: "Contact us",
+        bodyAr: "راسلنا على واتساب أو إنستغرام وبنرد عليك بأسرع وقت.",
+        bodyEn: "Message us on WhatsApp or Instagram and we'll get back to you quickly.",
+        sortOrder: 3,
+      },
+    ]);
+  }
+
   console.log("→ Owner account…");
   const email = env("SETUP_ADMIN_EMAIL").toLowerCase().trim();
   const found = await db.query.users.findFirst({ where: eq(schema.users.email, email) });

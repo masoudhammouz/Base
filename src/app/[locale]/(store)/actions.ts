@@ -1,0 +1,259 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { headers } from "next/headers";
+import { and, desc, eq, ilike, or, sql } from "drizzle-orm";
+import { z } from "zod";
+import { db, schema } from "@/db";
+import { createCustomerSession, destroyCustomerSession, getCurrentCustomer } from "@/lib/customer-auth";
+import { hashPassword, verifyPassword } from "@/lib/auth";
+import { createOrder, OrderError, orderToken } from "@/lib/orders";
+import { evaluateCoupon, priceLines, type PricedLine } from "@/lib/pricing";
+import { getSettings } from "@/lib/settings";
+import { normalizePhone } from "@/lib/utils";
+import type { ActionState } from "@/lib/action-types";
+
+/* ───────────── Rate limiting (per server instance) ───────────── */
+
+const hits = new Map<string, number[]>();
+async function limited(bucket: string, max: number, windowMs: number) {
+  const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
+  const key = `${bucket}:${ip}`;
+  const now = Date.now();
+  const list = (hits.get(key) ?? []).filter((t) => now - t < windowMs);
+  list.push(now);
+  hits.set(key, list);
+  return list.length > max;
+}
+
+/* ───────────── Search ───────────── */
+
+export async function searchSuggest(q: string) {
+  const term = q.trim().slice(0, 60);
+  if (term.length < 2) return [];
+  const p = schema.products;
+  return db
+    .select({
+      slug: p.slug,
+      nameAr: p.nameAr,
+      nameEn: p.nameEn,
+      price: p.price,
+      image: sql<string | null>`(select url from ${schema.productImages} i where i.product_id = ${p.id} order by i.sort_order, i.id limit 1)`,
+    })
+    .from(p)
+    .where(and(eq(p.status, "active"), or(ilike(p.nameAr, `%${term}%`), ilike(p.nameEn, `%${term}%`))))
+    .orderBy(desc(p.salesCount))
+    .limit(6);
+}
+
+/* ───────────── Cart ───────────── */
+
+const LinesSchema = z.array(z.object({ variantId: z.number().int().positive(), qty: z.number().int().min(1).max(99) })).max(100);
+
+export async function refreshCart(lines: { variantId: number; qty: number }[]): Promise<PricedLine[]> {
+  const parsed = LinesSchema.safeParse(lines);
+  if (!parsed.success) return [];
+  return (await priceLines(parsed.data)).lines;
+}
+
+export async function checkCoupon(code: string, subtotal: number) {
+  if (await limited("coupon", 20, 60_000)) return { ok: false as const, reason: "rate" as const };
+  const r = await evaluateCoupon(code.slice(0, 40), Math.max(0, Number(subtotal) || 0));
+  if (!r.ok) return { ok: false as const, reason: r.reason, minOrder: r.minOrder };
+  return { ok: true as const, code: r.coupon.code, discount: r.discount, freeShipping: r.freeShipping };
+}
+
+/* ───────────── Checkout ───────────── */
+
+const CheckoutSchema = z.object({
+  lines: LinesSchema.min(1),
+  name: z.string().trim().min(2).max(160),
+  phone: z.string().trim().min(6).max(32),
+  altPhone: z.string().trim().max(32).optional(),
+  email: z.string().trim().max(160).optional(),
+  zoneId: z.number().int(),
+  city: z.string().trim().max(120).optional(),
+  address: z.string().trim().min(3).max(500),
+  note: z.string().trim().max(1000).optional(),
+  couponCode: z.string().trim().max(40).optional(),
+  saveAddress: z.boolean().optional(),
+  locale: z.enum(["ar", "en"]),
+});
+
+export type CheckoutResult =
+  | { ok: true; url: string }
+  | { ok: false; error: "invalid" | "phone" | "zone" | "empty" | "coupon" | "out_of_stock" | "rate"; details?: unknown };
+
+export async function placeOrder(input: z.infer<typeof CheckoutSchema>): Promise<CheckoutResult> {
+  if (await limited("order", 8, 10 * 60_000)) return { ok: false, error: "rate" };
+  const parsed = CheckoutSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid", details: parsed.error.issues.map((i) => i.path[0]) };
+  const d = parsed.data;
+  const customer = await getCurrentCustomer();
+
+  try {
+    const { order, token } = await createOrder({
+      ...d,
+      customerId: customer?.id ?? null,
+      source: "website",
+    });
+    if (customer && d.saveAddress) {
+      const exists = await db.query.customerAddresses.findFirst({
+        where: and(eq(schema.customerAddresses.customerId, customer.id), eq(schema.customerAddresses.address, d.address)),
+      });
+      if (!exists) {
+        await db.insert(schema.customerAddresses).values({ customerId: customer.id, shippingZoneId: d.zoneId, city: d.city || null, address: d.address });
+      }
+    }
+    return { ok: true, url: `/${d.locale}/orders/${order.orderNumber}?t=${token}&new=1` };
+  } catch (e) {
+    if (e instanceof OrderError) return { ok: false, error: e.code, details: e.details };
+    console.error("placeOrder", e);
+    return { ok: false, error: "invalid" };
+  }
+}
+
+/* ───────────── Back in stock ───────────── */
+
+export async function requestBackInStock(variantId: number, contact: string): Promise<{ ok: boolean }> {
+  if (await limited("bis", 10, 60_000)) return { ok: false };
+  const c = contact.trim().slice(0, 160);
+  const phone = normalizePhone(c);
+  const email = !phone && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c) ? c : null;
+  if (!phone && !email) return { ok: false };
+  const customer = await getCurrentCustomer();
+  await db.insert(schema.backInStockRequests).values({ variantId, phone, email, customerId: customer?.id ?? null });
+  return { ok: true };
+}
+
+/* ───────────── Customer accounts ───────────── */
+
+const RegisterSchema = z.object({
+  name: z.string().trim().min(2).max(160),
+  phone: z.string().trim(),
+  email: z.string().trim().max(160),
+  password: z.string().min(6).max(200),
+  locale: z.enum(["ar", "en"]),
+  next: z.string().optional(),
+});
+
+function safeNext(next: string | undefined, locale: string) {
+  return next && /^\/(ar|en)\/[\w\-/]*$/.test(next) ? next : `/${locale}/account`;
+}
+
+export async function registerCustomer(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  if (await limited("register", 10, 10 * 60_000)) return { ok: false, message: "Too many attempts" };
+  const parsed = RegisterSchema.safeParse(Object.fromEntries(fd));
+  if (!parsed.success) {
+    const errors: Record<string, string> = {};
+    for (const i of parsed.error.issues) errors[String(i.path[0])] = "invalid";
+    return { ok: false, errors };
+  }
+  const d = parsed.data;
+  const phone = normalizePhone(d.phone);
+  if (!phone) return { ok: false, errors: { phone: "invalid" } };
+  const email = d.email ? d.email.toLowerCase() : null;
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, errors: { email: "invalid" } };
+
+  const existing = await db.query.customers.findFirst({ where: eq(schema.customers.phone, phone) });
+  if (existing?.passwordHash) return { ok: false, errors: { phone: "taken" } };
+  if (email) {
+    const byEmail = await db.query.customers.findFirst({ where: eq(schema.customers.email, email) });
+    if (byEmail && byEmail.id !== existing?.id) return { ok: false, errors: { email: "taken" } };
+  }
+  const passwordHash = await hashPassword(d.password);
+  let id: number;
+  if (existing) {
+    // A guest who ordered before: claim their history.
+    await db.update(schema.customers).set({ name: d.name, email, passwordHash }).where(eq(schema.customers.id, existing.id));
+    id = existing.id;
+  } else {
+    const [c] = await db.insert(schema.customers).values({ name: d.name, phone, email, passwordHash }).returning({ id: schema.customers.id });
+    id = c.id;
+  }
+  await createCustomerSession(id);
+  redirect(safeNext(d.next, d.locale));
+}
+
+export async function loginCustomer(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  if (await limited("login", 10, 60_000)) return { ok: false, message: "rate" };
+  const login = String(fd.get("login") ?? "").trim();
+  const password = String(fd.get("password") ?? "");
+  const locale = fd.get("locale") === "en" ? "en" : "ar";
+  const phone = normalizePhone(login);
+  const c = await db.query.customers.findFirst({
+    where: phone ? eq(schema.customers.phone, phone) : eq(schema.customers.email, login.toLowerCase()),
+  });
+  const ok = c?.passwordHash ? await verifyPassword(password, c.passwordHash) : false;
+  if (!c || !ok) return { ok: false, message: "invalid" };
+  await db.update(schema.customers).set({ lastLoginAt: new Date() }).where(eq(schema.customers.id, c.id));
+  await createCustomerSession(c.id);
+  redirect(safeNext(String(fd.get("next") ?? ""), locale));
+}
+
+export async function logoutCustomer(fd: FormData) {
+  await destroyCustomerSession();
+  redirect(`/${fd.get("locale") === "en" ? "en" : "ar"}`);
+}
+
+async function requireCustomer(locale: string) {
+  const c = await getCurrentCustomer();
+  if (!c) redirect(`/${locale}/account/login`);
+  return c;
+}
+
+export async function saveAddress(fd: FormData) {
+  const locale = fd.get("locale") === "en" ? "en" : "ar";
+  const c = await requireCustomer(locale);
+  const address = String(fd.get("address") ?? "").trim().slice(0, 500);
+  const zoneId = Number(fd.get("zoneId")) || null;
+  if (address.length < 3) redirect(`/${locale}/account/addresses?error=1`);
+  await db.insert(schema.customerAddresses).values({
+    customerId: c.id,
+    label: String(fd.get("label") ?? "").slice(0, 60) || null,
+    shippingZoneId: zoneId,
+    city: String(fd.get("city") ?? "").slice(0, 120) || null,
+    address,
+  });
+  redirect(`/${locale}/account/addresses`);
+}
+
+export async function deleteAddress(fd: FormData) {
+  const locale = fd.get("locale") === "en" ? "en" : "ar";
+  const c = await requireCustomer(locale);
+  await db
+    .delete(schema.customerAddresses)
+    .where(and(eq(schema.customerAddresses.id, Number(fd.get("id"))), eq(schema.customerAddresses.customerId, c.id)));
+  redirect(`/${locale}/account/addresses`);
+}
+
+export async function markNotificationsRead(fd: FormData) {
+  const locale = fd.get("locale") === "en" ? "en" : "ar";
+  const c = await requireCustomer(locale);
+  await db
+    .update(schema.customerNotifications)
+    .set({ readAt: new Date() })
+    .where(and(eq(schema.customerNotifications.customerId, c.id), sql`${schema.customerNotifications.readAt} is null`));
+  redirect(`/${locale}/account/notifications`);
+}
+
+/** Customer asks to exchange a delivered order (within the allowed days). */
+export async function requestExchange(fd: FormData) {
+  const locale = fd.get("locale") === "en" ? "en" : "ar";
+  const number = Number(fd.get("orderNumber"));
+  const note = String(fd.get("note") ?? "").trim().slice(0, 1000);
+  const token = String(fd.get("t") ?? "");
+  const customer = await getCurrentCustomer();
+  const order = await db.query.orders.findFirst({ where: eq(schema.orders.orderNumber, number) });
+  const allowed = order && ((customer && order.customerId === customer.id) || token === orderToken(order.id));
+  if (!order || !allowed) redirect(`/${locale}`);
+  const s = await getSettings();
+  const deadline = order.deliveredAt ? order.deliveredAt.getTime() + s.exchangeDays * 86400_000 : 0;
+  const back = customer ? `/${locale}/account/orders/${number}` : `/${locale}/orders/${number}?t=${token}`;
+  if (order.status !== "delivered" || Date.now() > deadline || order.exchangeRequestedAt || note.length < 3) {
+    redirect(`${back}${back.includes("?") ? "&" : "?"}exchange=denied`);
+  }
+  await db.update(schema.orders).set({ exchangeRequestedAt: new Date(), exchangeRequestNote: note }).where(eq(schema.orders.id, order.id));
+  redirect(`${back}${back.includes("?") ? "&" : "?"}exchange=sent`);
+}
+

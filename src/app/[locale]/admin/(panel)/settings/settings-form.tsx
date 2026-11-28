@@ -40,6 +40,14 @@ export function SettingsForm({ settings }: { settings: PublicSettings }) {
         <p className="text-xs text-neutral-500 md:col-span-2">{t("uploadHint")}</p>
       </Section>
 
+      <Section title={t("marketing")}>
+        {text("announcementAr", { dir: "rtl" })}
+        {text("announcementEn", { dir: "ltr" })}
+        <p className="text-xs text-neutral-500 md:col-span-2">{t("announcementHint")}</p>
+        {text("metaPixelId", { dir: "ltr" })}
+        {text("gaMeasurementId", { dir: "ltr" })}
+      </Section>
+
       <Section title={t("appearance")}>
         <ColorField name="primaryColor" label={t("primaryColor")} initial={settings.primaryColor} />
         <ColorField name="accentColor" label={t("accentColor")} initial={settings.accentColor} />
@@ -71,6 +79,7 @@ export function SettingsForm({ settings }: { settings: PublicSettings }) {
           </select>
         </label>
         {text("lowStockThreshold", { type: "number" })}
+        {text("exchangeDays", { type: "number" })}
       </Section>
 
       <div className="sticky bottom-0 flex items-center gap-3 border-t bg-neutral-50/90 py-4 backdrop-blur">
