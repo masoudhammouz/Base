@@ -95,5 +95,6 @@ async function main() {
 
 main().catch((e) => {
   console.error("✗ Setup failed:", e.message ?? e);
+  if (e.cause) console.error("  Cause:", e.cause.message ?? e.cause);
   process.exit(1);
 });
