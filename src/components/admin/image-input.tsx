@@ -27,11 +27,13 @@ export function ImageInput({
   defaultValue,
   folder = "misc",
   canUpload,
+  placeholder = "https://…",
 }: {
   name: string;
   defaultValue?: string | null;
   folder?: string;
   canUpload: boolean;
+  placeholder?: string;
 }) {
   const t = useT();
   const [url, setUrl] = useState(defaultValue ?? "");
@@ -42,7 +44,7 @@ export function ImageInput({
   return (
     <div className="space-y-2">
       <div className="flex items-center gap-2">
-        <input name={name} value={url} onChange={(e) => setUrl(e.target.value)} dir="ltr" className="input" placeholder="https://…" />
+        <input type="text" name={name} value={url} onChange={(e) => setUrl(e.target.value)} dir="ltr" className="input" placeholder={placeholder} />
         {canUpload && (
           <>
             <button type="button" className="btn-secondary shrink-0" disabled={busy} onClick={() => fileRef.current?.click()}>

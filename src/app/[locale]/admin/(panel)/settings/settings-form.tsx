@@ -19,7 +19,7 @@ export function SettingsForm({ settings, canUpload }: { settings: PublicSettings
   const [state, action, pending] = useActionState(saveSettings, undefined);
   const bad = new Set(state && !state.ok ? state.fields ?? [] : []);
 
-  const text = (name: Field, opts: { dir?: "ltr" | "rtl"; type?: string; textarea?: boolean } = {}) => {
+  const text = (name: Field, opts: { dir?: "ltr" | "rtl"; type?: string; textarea?: boolean; placeholder?: string; hint?: string } = {}) => {
     const value = (settings[name] ?? "") as string | number;
     const cls = `input ${bad.has(name) ? "border-red-500 ring-2 ring-red-100" : ""}`;
     return (
@@ -28,8 +28,9 @@ export function SettingsForm({ settings, canUpload }: { settings: PublicSettings
         {opts.textarea ? (
           <textarea name={name} defaultValue={value} dir={opts.dir} rows={2} className={cls} />
         ) : (
-          <input name={name} type={opts.type ?? "text"} defaultValue={value} dir={opts.dir} className={cls} />
+          <input name={name} type={opts.type ?? "text"} defaultValue={value} dir={opts.dir} placeholder={opts.placeholder} className={cls} />
         )}
+        {opts.hint && <span className="block text-xs text-neutral-500">{opts.hint}</span>}
       </label>
     );
   };
@@ -42,10 +43,17 @@ export function SettingsForm({ settings, canUpload }: { settings: PublicSettings
         {text("taglineAr", { dir: "rtl" })}
         {text("taglineEn", { dir: "ltr" })}
         {text("logoUrl", { dir: "ltr", type: "url" })}
-        {text("faviconUrl", { dir: "ltr" })}
+        {/* type="text", not "url": a site path like /custom/favicon.svg must pass (the server accepts URL or path). */}
+        {text("faviconUrl", {
+          dir: "ltr",
+          type: "text",
+          placeholder: "https://… / /custom/favicon.svg",
+          hint: tt("رابط كامل https://… أو مسار بالموقع /custom/…", "https://… or /custom/…"),
+        })}
         <div className="space-y-1 md:col-span-2">
           <span className={`text-sm font-medium ${bad.has("ogImageUrl") ? "text-red-600" : ""}`}>{tt("صورة المشاركة الافتراضية (og:image)", "Default share image (og:image)")}</span>
-          <ImageInput name="ogImageUrl" defaultValue={settings.ogImageUrl} folder="settings" canUpload={canUpload} />
+          <ImageInput name="ogImageUrl" defaultValue={settings.ogImageUrl} folder="settings" canUpload={canUpload} placeholder="https://… / /custom/og.jpg" />
+          <p className="text-xs text-neutral-500">{tt("رابط كامل https://… أو مسار بالموقع /custom/…", "https://… or /custom/…")}</p>
           <p className="text-xs text-neutral-500">
             {tt(
               "بتظهر لما حدا يشارك رابط صفحة ما إلها صورة. الأفضل 1200×630. الأيقونة والصورة بتقبل رابط كامل أو مسار بالموقع مثل /custom/favicon.svg",
