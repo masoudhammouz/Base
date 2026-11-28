@@ -27,6 +27,7 @@ import {
   varchar,
 } from "drizzle-orm/pg-core";
 import { DEFAULT_HOME_SECTIONS, type HomeSection } from "../lib/theme";
+import type { Announcement, CountdownContent, HeroContent } from "../lib/home-content";
 
 export type SizeChart = {
   /** Measurement columns, e.g. chest / length (cm). */
@@ -107,8 +108,18 @@ export const settings = pgTable("settings", {
   facebookUrl: text("facebook_url"),
   tiktokUrl: text("tiktok_url"),
   lowStockThreshold: integer("low_stock_threshold").notNull().default(3),
+  /** Legacy single announcement: still read while `announcements` is empty, and kept in sync with its first message. */
   announcementAr: varchar("announcement_ar", { length: 200 }),
   announcementEn: varchar("announcement_en", { length: 200 }),
+  /** Home page content (admin → Home page; types in src/lib/home-content.ts). */
+  announcements: jsonb("announcements").$type<Announcement[]>().notNull().default([]),
+  announcementEnabled: boolean("announcement_enabled").notNull().default(true),
+  hero: jsonb("hero").$type<Partial<HeroContent>>().notNull().default({}),
+  /** Hand-picked products for the home "Featured" section, in display order (max 11). */
+  featuredProductIds: integer("featured_product_ids").array().notNull().default(sql`'{}'::integer[]`),
+  /** Hand-picked categories for the home categories section, in display order. */
+  featuredCategoryIds: integer("featured_category_ids").array().notNull().default(sql`'{}'::integer[]`),
+  countdown: jsonb("countdown").$type<Partial<CountdownContent>>().notNull().default({}),
   /** Days after delivery during which an exchange can be requested. */
   exchangeDays: integer("exchange_days").notNull().default(1),
   metaPixelId: varchar("meta_pixel_id", { length: 40 }),
@@ -144,6 +155,8 @@ export const categories = pgTable("categories", {
   descriptionAr: text("description_ar"),
   descriptionEn: text("description_en"),
   imageUrl: text("image_url"),
+  /** Optional accent color (#rrggbb) that store designs may use for this category. */
+  accentColor: varchar("accent_color", { length: 9 }),
   /** Size guide + size-assistant ranges for products in this category. */
   sizeChart: jsonb("size_chart").$type<SizeChart>(),
   sortOrder: integer("sort_order").notNull().default(0),

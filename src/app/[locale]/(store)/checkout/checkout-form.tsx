@@ -10,6 +10,7 @@ import { img } from "@/lib/images";
 import { formatPrice } from "@/lib/utils";
 import { cartSavings, useFreshCart, wasPrice } from "../cart/cart-view";
 import { checkCoupon, placeOrder } from "../actions";
+import { Loader } from "@/custom/Loader";
 
 type Address = { id: number; label: string | null; zoneId: number | null; city: string | null; address: string };
 
@@ -52,7 +53,7 @@ export function CheckoutForm({
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
     setF((s) => ({ ...s, [k]: k === "zoneId" ? Number(e.target.value) : e.target.value }));
 
-  if (!cart.ready || !cart.checked) return <div className="h-60 animate-pulse rounded-2xl bg-neutral-100" />;
+  if (!cart.ready || !cart.checked) return <Loader locale={locale} size="md" />;
   if (!cart.items.length)
     return (
       <div className="py-16 text-center">

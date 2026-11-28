@@ -5,6 +5,7 @@ import { getCategory } from "@/lib/catalog";
 import { pick } from "@/lib/localized";
 import { img } from "@/lib/images";
 import { Listing } from "@/components/store/listing";
+import { CategoryHeader } from "@/custom/CategoryHeader";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/c/[slug]">): Promise<Metadata> {
   const { locale, slug } = await params;
@@ -32,6 +33,20 @@ export default async function CategoryPage({ params, searchParams }: PageProps<"
       categoryIds={c.ids}
       basePath={`/c/${c.slug}`}
       locale={locale}
+      header={
+        <CategoryHeader
+          locale={locale}
+          category={{
+            id: c.id,
+            slug: c.slug,
+            name: pick(c, "name", locale),
+            description: pick(c, "description", locale),
+            imageUrl: c.imageUrl,
+            accentColor: c.accentColor,
+            parent: c.parent ? { id: c.parent.id, slug: c.parent.slug, name: pick(c.parent, "name", locale) } : null,
+          }}
+        />
+      }
     />
   );
 }

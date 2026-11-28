@@ -2,6 +2,8 @@
 
 import { useActionState, useState } from "react";
 import { useTranslations } from "next-intl";
+import { Link } from "@/i18n/navigation";
+import { useT } from "@/lib/use-t";
 import type { PublicSettings } from "@/lib/settings";
 import { normalizeHomeSections } from "@/lib/theme";
 import { saveSettings } from "./actions";
@@ -12,6 +14,7 @@ type Field = keyof PublicSettings;
 export function SettingsForm({ settings }: { settings: PublicSettings }) {
   const t = useTranslations("admin.settings");
   const tc = useTranslations("common");
+  const tt = useT();
   const [state, action, pending] = useActionState(saveSettings, undefined);
   const bad = new Set(state && !state.ok ? state.fields ?? [] : []);
 
@@ -43,9 +46,12 @@ export function SettingsForm({ settings }: { settings: PublicSettings }) {
       </Section>
 
       <Section title={t("marketing")}>
-        {text("announcementAr", { dir: "rtl" })}
-        {text("announcementEn", { dir: "ltr" })}
-        <p className="text-xs text-neutral-500 md:col-span-2">{t("announcementHint")}</p>
+        <p className="text-sm text-neutral-600 md:col-span-2">
+          {tt("شريط الإعلانات، الواجهة والمنتجات المختارة صاروا بصفحة", "The announcement bar, hero and featured picks are now on")}{" "}
+          <Link href="/admin/home" className="link">
+            {tt("الصفحة الرئيسية", "Home page")}
+          </Link>
+        </p>
         {text("metaPixelId", { dir: "ltr" })}
         {text("gaMeasurementId", { dir: "ltr" })}
       </Section>

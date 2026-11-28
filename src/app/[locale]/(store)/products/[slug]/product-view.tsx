@@ -1,12 +1,16 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useRef, useState, useTransition } from "react";
 import { useLocale } from "next-intl";
 import type { ProductDetail, Zone } from "@/lib/catalog";
 import { useT } from "@/lib/use-t";
 import { img, srcSet } from "@/lib/images";
 import { formatPrice, waLink } from "@/lib/utils";
-import { saleBadge } from "@/lib/sale-badge";
+import { displayPrice } from "@/lib/display-price";
+import { toVariantInfo } from "@/core/slot-data";
+import type { PickerAttribute } from "@/core/custom-types";
+import { VariantPicker } from "@/custom/VariantPicker";
+import { ProductHeroExtras } from "@/custom/ProductHeroExtras";
 import { chartHasHeights, chartHasWeights, recommendSize, type Fit } from "@/lib/size-assistant";
 import { useCart } from "@/components/store/cart";
 import { requestBackInStock } from "../../actions";
@@ -40,6 +44,7 @@ export function ProductView({ product, settings, zones }: { product: ProductDeta
   const [lightbox, setLightbox] = useState(false);
   const [guideOpen, setGuideOpen] = useState<false | "guide" | "assistant">(false);
   const [hint, setHint] = useState("");
+  const galleryRef = useRef<HTMLDivElement>(null);
 
   const allSelected = product.attributes.every((a) => selected[a.id]);
   const variant = useMemo(
@@ -63,13 +68,56 @@ export function ProductView({ product, settings, zones }: { product: ProductDeta
   }, [colorAttr, product.images, selected]);
   const mainImage = images[Math.min(imageIdx, images.length - 1)];
 
-  // Real sale (per variant) wins; otherwise the manual "was" price, display only.
-  const regular = variant?.price ?? product.price;
-  const autoSale = variant ? variant.sale : product.sale;
-  const price = (variant ? variant.salePrice : product.salePrice) ?? regular;
-  const was = autoSale ? regular : product.compareAtPrice && Number(product.compareAtPrice) > Number(regular) ? product.compareAtPrice : null;
-  const sale = !!was;
-  const badge = autoSale ? saleBadge(autoSale, locale, settings.currency) : was ? `-${Math.round((1 - Number(price) / Number(was)) * 100)}%` : "";
+  // Same helper as the product card: real sale (per variant) wins; otherwise the manual "was" price, display only.
+  const shown = displayPrice(
+    variant
+      ? { price: variant.price, salePrice: variant.salePrice, sale: variant.sale, compareAtPrice: product.compareAtPrice }
+      : { price: product.price, salePrice: product.salePrice, sale: product.sale, compareAtPrice: product.compareAtPrice },
+    locale,
+    settings.currency,
+  );
+  const { price, was, badge, sale: autoSale } = shown;
+  const sale = shown.onSale;
+
+  // Data for the store slots (VariantPicker, ProductHeroExtras).
+  const variantInfo = useMemo(() => toVariantInfo(product, locale, settings.currency), [product, locale, settings.currency]);
+  const selectedInfo = variant ? (variantInfo.find((v) => v.id === variant.id) ?? null) : null;
+  const selectedValues: Record<string, { id: number; value: string }> = {};
+  for (const a of product.attributes) {
+    const val = a.values.find((x) => x.id === selected[a.id]);
+    if (val) selectedValues[a.code] = { id: val.id, value: L(val) };
+  }
+  const hasChart = !!product.sizeChart?.rows?.length;
+  const pickerAttributes: PickerAttribute[] = product.attributes.map((a) => {
+    const isColor = a.id === colorAttr?.id;
+    const sel = a.values.find((x) => x.id === selected[a.id]);
+    return {
+      id: a.id,
+      code: a.code,
+      name: locale === "ar" ? a.nameAr : a.nameEn,
+      type: a.type,
+      selectedLabel: sel ? L(sel) : "",
+      // Colors: any variant of that color in stock. Others: purchasable with the current selection.
+      values: a.values.map((val) => ({
+        id: val.id,
+        label: L(val),
+        colorHex: val.colorHex,
+        selected: selected[a.id] === val.id,
+        available: isColor ? product.variants.some((v) => v.stock > 0 && v.valueIds.includes(val.id)) : available(a.id, val.id),
+      })),
+      sizeHelp:
+        !isColor && a.id === sizeAttr?.id && hasChart
+          ? { guide: () => setGuideOpen("guide"), assistant: settings.sizeAssistant ? () => setGuideOpen("assistant") : null }
+          : null,
+    };
+  });
+  const onSelect = (attrId: number, valueId: number) => {
+    const a = product.attributes.find((x) => x.id === attrId);
+    if (!a || !a.values.some((x) => x.id === valueId)) return;
+    setSelected((s) => ({ ...s, [attrId]: valueId }));
+    if (attrId === colorAttr?.id) setImageIdx(0);
+    else setHint("");
+  };
   const totalStock = product.variants.reduce((s, v) => s + v.stock, 0);
   const soldOut = totalStock === 0 || (variant && variant.stock === 0);
 
@@ -101,6 +149,7 @@ export function ProductView({ product, settings, zones }: { product: ProductDeta
         max: variant.stock,
       },
       qty,
+      { sourceRect: galleryRef.current?.getBoundingClientRect() ?? null },
     );
     setHint("");
     try {
@@ -115,7 +164,7 @@ export function ProductView({ product, settings, zones }: { product: ProductDeta
     <div className="grid gap-6 lg:grid-cols-2 lg:gap-12">
       {/* ───── Gallery ───── */}
       <div className="space-y-3 lg:sticky lg:top-20 lg:self-start">
-        <div className="relative">
+        <div ref={galleryRef} className="relative">
           <div className="flex snap-x snap-mandatory overflow-x-auto rounded-card bg-neutral-100 [scrollbar-width:none] lg:hidden">
             {images.map((im, i) => (
               // eslint-disable-next-line @next/next/no-img-element
@@ -173,80 +222,16 @@ export function ProductView({ product, settings, zones }: { product: ProductDeta
           {autoSale && <p className="text-sm font-medium text-accent">🏷️ {locale === "ar" ? autoSale.nameAr : autoSale.nameEn}</p>}
         </div>
 
-        {colorAttr && (
-          <div>
-            <p className="mb-2 text-sm">
-              <span className="font-semibold">{locale === "ar" ? colorAttr.nameAr : colorAttr.nameEn}:</span>{" "}
-              {selected[colorAttr.id] ? L(colorAttr.values.find((v) => v.id === selected[colorAttr.id])!) : ""}
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {colorAttr.values.map((c) => {
-                const on = selected[colorAttr.id] === c.id;
-                const ok = product.variants.some((v) => v.stock > 0 && v.valueIds.includes(c.id));
-                return (
-                  <button
-                    key={c.id}
-                    type="button"
-                    title={L(c)}
-                    aria-label={L(c)}
-                    aria-pressed={on}
-                    onClick={() => {
-                      setSelected((s) => ({ ...s, [colorAttr.id]: c.id }));
-                      setImageIdx(0);
-                    }}
-                    className={`relative size-10 rounded-full border-2 p-0.5 transition ${on ? "border-primary" : "border-transparent"} ${ok ? "" : "opacity-40"}`}
-                  >
-                    <span className="block size-full rounded-full border border-neutral-300" style={{ background: c.colorHex ?? "#ccc" }} />
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
+        <VariantPicker locale={locale} attributes={pickerAttributes} onSelect={onSelect} />
 
-        {product.attributes
-          .filter((a) => a.id !== colorAttr?.id)
-          .map((a) => (
-            <div key={a.id}>
-              <div className="mb-2 flex items-center justify-between">
-                <p className="text-sm font-semibold">{locale === "ar" ? a.nameAr : a.nameEn}</p>
-                {a.id === sizeAttr?.id && product.sizeChart?.rows?.length ? (
-                  <div className="flex gap-3 text-sm">
-                    {settings.sizeAssistant && (
-                      <button type="button" onClick={() => setGuideOpen("assistant")} className="font-medium text-primary underline underline-offset-2">
-                      {t("ساعدني أختار المقاس", "Find my size")}
-                    </button>
-                    )}
-                    <button type="button" onClick={() => setGuideOpen("guide")} className="text-neutral-600 underline underline-offset-2">
-                      {t("دليل المقاسات", "Size guide")}
-                    </button>
-                  </div>
-                ) : null}
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {a.values.map((val) => {
-                  const on = selected[a.id] === val.id;
-                  const ok = available(a.id, val.id);
-                  return (
-                    <button
-                      key={val.id}
-                      type="button"
-                      aria-pressed={on}
-                      onClick={() => {
-                        setSelected((s) => ({ ...s, [a.id]: val.id }));
-                        setHint("");
-                      }}
-                      className={`min-w-12 rounded-lg border px-3 py-2.5 text-sm font-medium transition ${
-                        on ? "border-primary bg-primary text-white" : "border-neutral-300 bg-white hover:border-neutral-900"
-                      } ${ok ? "" : "text-neutral-400 line-through decoration-1"}`}
-                    >
-                      {L(val)}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
+        <ProductHeroExtras
+          locale={locale}
+          product={product}
+          variants={variantInfo}
+          selectedVariant={selectedInfo}
+          selected={selectedValues}
+          currency={settings.currency}
+        />
 
         {modelInfo && <p className="text-sm text-neutral-600">📏 {modelInfo}</p>}
 

@@ -36,6 +36,11 @@ const CategorySchema = z.object({
   descriptionAr: zf.optional(2000),
   descriptionEn: zf.optional(2000),
   imageUrl: zf.url,
+  accentColor: z
+    .string()
+    .trim()
+    .refine((v) => v === "" || /^#[0-9a-fA-F]{6}$/.test(v), "لون غير صحيح / Invalid color")
+    .transform((v) => (v === "" ? null : v.toLowerCase())),
   sortOrder: z.coerce.number().int().min(0).max(9999).default(0),
   isActive: zf.bool,
   sizeChart: z.string().default(""),
@@ -60,6 +65,7 @@ export const saveCategory = adminAction("admin", CategorySchema, async (d) => {
     descriptionAr: d.descriptionAr,
     descriptionEn: d.descriptionEn,
     imageUrl: d.imageUrl,
+    accentColor: d.accentColor,
     sortOrder: d.sortOrder,
     isActive: d.isActive,
     sizeChart,

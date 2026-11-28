@@ -16,12 +16,14 @@ export const RADIUS_VARS: Record<Radius, { ui: string; card: string }> = {
   pill: { ui: "9999px", card: "1.5rem" },
 };
 
-export const HOME_SECTION_KEYS = ["banners", "trust-bar", "categories", "new", "featured", "best"] as const;
+export const HOME_SECTION_KEYS = ["hero", "banners", "countdown", "trust-bar", "categories", "new", "featured", "best"] as const;
 export type HomeSectionKey = (typeof HOME_SECTION_KEYS)[number];
 export type HomeSection = { key: HomeSectionKey; enabled: boolean };
 
 export const HOME_SECTION_LABELS: Record<HomeSectionKey, [string, string]> = {
+  hero: ["الواجهة (من «الصفحة الرئيسية»)", "Hero (from “Home page”)"],
   banners: ["البنرات", "Banners"],
+  countdown: ["العدّ التنازلي لحدث", "Event countdown"],
   "trust-bar": ["شريط المزايا (دفع عند الاستلام، توصيل…)", "Trust bar (COD, delivery…)"],
   categories: ["التصنيفات", "Categories"],
   new: ["وصل حديثاً", "New arrivals"],
@@ -31,7 +33,11 @@ export const HOME_SECTION_LABELS: Record<HomeSectionKey, [string, string]> = {
 
 export const DEFAULT_HOME_SECTIONS: HomeSection[] = HOME_SECTION_KEYS.map((key) => ({ key, enabled: true }));
 
-/** Keeps the saved order, drops unknown keys, appends sections added to the template later (enabled). */
+/**
+ * Keeps the saved order, drops unknown keys, and adds sections the template
+ * added later (enabled) at their default position: right before the next
+ * section that follows them in HOME_SECTION_KEYS.
+ */
 export function normalizeHomeSections(input: unknown): HomeSection[] {
   const out: HomeSection[] = [];
   const seen = new Set<string>();
@@ -44,7 +50,14 @@ export function normalizeHomeSections(input: unknown): HomeSection[] {
       }
     }
   }
-  for (const key of HOME_SECTION_KEYS) if (!seen.has(key)) out.push({ key, enabled: true });
+  HOME_SECTION_KEYS.forEach((key, i) => {
+    if (seen.has(key)) return;
+    const next = HOME_SECTION_KEYS.slice(i + 1).find((k) => seen.has(k));
+    const at = next ? out.findIndex((s) => s.key === next) : -1;
+    if (at >= 0) out.splice(at, 0, { key, enabled: true });
+    else out.push({ key, enabled: true });
+    seen.add(key);
+  });
   return out;
 }
 

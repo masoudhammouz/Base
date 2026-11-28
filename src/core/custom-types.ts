@@ -1,0 +1,259 @@
+/**
+ * Props contracts for the storefront slots in `src/custom/`.
+ *
+ * Core (the template) fetches all data and passes it in, already localized
+ * where that makes sense. A custom slot never queries the database and never
+ * computes prices: it only renders what it gets. These types belong to core —
+ * import them in your custom files, never redefine them there.
+ *
+ * Slot files (each has a default that renders the Base look):
+ *   fonts.ts · theme.css · Header · AnnouncementBar · Footer · HomePage ·
+ *   ProductCard · CategoryHeader · ProductHeroExtras · VariantPicker ·
+ *   AddToCartFeedback · EmptyCart · NotFound · Loader
+ *
+ * Server slots (Header, AnnouncementBar, Footer, HomePage, ProductCard,
+ * CategoryHeader, NotFound) are Server Components: no hooks unless you
+ * render a client component of your own inside.
+ * Client slots (ProductHeroExtras, VariantPicker, AddToCartFeedback,
+ * EmptyCart, Loader) render inside client components: hooks are fine.
+ */
+import type { ReactNode } from "react";
+import type { CategoryNode, ProductDetail } from "@/lib/catalog";
+import type { PublicSettings } from "@/lib/settings";
+import type { DisplayPrice } from "@/lib/display-price";
+import type { ResolvedCountdown, ResolvedHero } from "@/lib/home-content";
+import type { HomeSectionKey } from "@/lib/theme";
+import type { CartItem } from "@/components/store/cart";
+
+export type Locale = "ar" | "en" | (string & {});
+
+/** Store settings safe for the browser (no provider secrets). */
+export type StoreSettings = PublicSettings;
+
+/* ───────────── fonts.ts ───────────── */
+
+export type StoreFonts = {
+  /** Class names put on <html> — e.g. the `.variable` of each next/font you load. */
+  className: string;
+  /**
+   * Optional CSS font-family for body text. When set it replaces the font chosen
+   * in admin → Settings (e.g. "var(--font-display), sans-serif").
+   */
+  bodyFamily?: string | null;
+};
+
+/* ───────────── Layout ───────────── */
+
+export type HeaderProps = {
+  locale: Locale;
+  storeName: string;
+  /** Logo URL from settings (raw; pass through `img()` from "@/lib/images" for a resized copy). */
+  logoUrl: string | null;
+  /** Visible categories (top level, with visible children). */
+  categories: CategoryNode[];
+  /** True while at least one automatic sale is running (show a "Sale" link). */
+  showSale: boolean;
+  settings: StoreSettings;
+};
+
+export type AnnouncementBarProps = {
+  locale: Locale;
+  /** Messages in the current language (never empty — the bar isn't rendered without messages). */
+  messages: string[];
+  settings: StoreSettings;
+};
+
+export type FooterPage = { slug: string; title: string };
+
+export type FooterProps = {
+  locale: Locale;
+  storeName: string;
+  tagline: string;
+  categories: CategoryNode[];
+  /** Static pages marked "show in footer". */
+  pages: FooterPage[];
+  settings: StoreSettings;
+};
+
+/* ───────────── Product card ───────────── */
+
+export type CardAttribute = {
+  code: string;
+  name: string;
+  /** Values with at least one in-stock variant, in admin order. */
+  values: { id: number; value: string; colorHex: string | null }[];
+};
+
+export type ProductCardData = {
+  id: number;
+  slug: string;
+  /** Localized name. */
+  name: string;
+  nameAr: string;
+  nameEn: string;
+  /** Link target, locale-less ("/products/slug") — use with Link from "@/i18n/navigation". */
+  href: string;
+  image1: string | null;
+  image2: string | null;
+  /** Final prices, from the same helper the product page uses (= checkout). */
+  pricing: DisplayPrice;
+  currency: string;
+  /** Total stock over all active variants. */
+  stock: number;
+  inStock: boolean;
+  /** In stock, and at or below the store's low-stock threshold. */
+  lowStock: boolean;
+  isNew: boolean;
+  categoryId: number | null;
+  categorySlug: string | null;
+  /** Parent of the product's category (null when the category is top level). */
+  parentCategorySlug: string | null;
+  colors: { hex: string; name: string }[];
+  /** Every variant attribute with its in-stock values (sizes, colors, players…). */
+  attributes: CardAttribute[];
+};
+
+export type ProductCardProps = {
+  product: ProductCardData;
+  locale: Locale;
+  /** Above the fold: load the image eagerly with high priority. */
+  priority?: boolean;
+};
+
+/* ───────────── Home ───────────── */
+
+export type HomeBanner = {
+  id: number;
+  title: string;
+  subtitle: string;
+  imageDesktop: string;
+  imageMobile: string | null;
+  /** Ready-to-use href (locale added to internal links) or null. */
+  href: string | null;
+};
+
+export type HomeCategory = {
+  id: number;
+  slug: string;
+  name: string;
+  imageUrl: string | null;
+  accentColor: string | null;
+};
+
+export type HomePageProps = {
+  locale: Locale;
+  settings: StoreSettings;
+  storeName: string;
+  tagline: string;
+  /** Enabled home sections in the admin's order (admin → Settings → Look & colors). */
+  sections: HomeSectionKey[];
+  /** Admin → Home page → Hero. null = not set. */
+  hero: ResolvedHero | null;
+  /** Admin → Home page → Event countdown. null = not set or already passed. */
+  countdown: ResolvedCountdown | null;
+  banners: HomeBanner[];
+  /** Hand-picked categories (admin → Home page), else all top-level categories. */
+  categories: HomeCategory[];
+  /** True when `categories` is the admin's hand-picked list. */
+  categoriesPicked: boolean;
+  newArrivals: ProductCardData[];
+  /** Hand-picked products (admin → Home page), else products flagged "featured". */
+  featured: ProductCardData[];
+  featuredPicked: boolean;
+  bestSellers: ProductCardData[];
+  /** Cheapest delivery zone price (null = no zones). */
+  minDeliveryFee: number | null;
+  /** `src/custom/home-extra.tsx`, already rendered. Place it wherever you like. */
+  extra: ReactNode;
+};
+
+/* ───────────── Category page ───────────── */
+
+export type CategoryHeaderProps = {
+  locale: Locale;
+  category: {
+    id: number;
+    slug: string;
+    name: string;
+    description: string;
+    imageUrl: string | null;
+    accentColor: string | null;
+    parent: { id: number; slug: string; name: string } | null;
+  };
+};
+
+/* ───────────── Product page ───────────── */
+
+export type ProductVariantInfo = {
+  id: number;
+  sku: string;
+  stock: number;
+  /** attribute code → value id, e.g. { size: 12, color: 30 }. */
+  values: Record<string, number>;
+  pricing: DisplayPrice;
+};
+
+export type ProductHeroExtrasProps = {
+  locale: Locale;
+  product: ProductDetail;
+  /** Every active variant with its attribute values, stock and final price. */
+  variants: ProductVariantInfo[];
+  /** The variant matching the current selection (null until every attribute is chosen). */
+  selectedVariant: ProductVariantInfo | null;
+  /** Current selection, attribute code → { id, value (localized) }. Updates live. */
+  selected: Record<string, { id: number; value: string }>;
+  currency: string;
+};
+
+export type PickerValue = {
+  id: number;
+  /** Localized label. */
+  label: string;
+  colorHex: string | null;
+  selected: boolean;
+  /** Can be bought with the other current selections (else show crossed out / faded). */
+  available: boolean;
+};
+
+export type PickerAttribute = {
+  id: number;
+  code: string;
+  name: string;
+  /** "color" renders as swatches in the default picker. */
+  type: string;
+  values: PickerValue[];
+  /** Localized label of the selected value, or "". */
+  selectedLabel: string;
+  /** Set on the size attribute when a size chart exists. */
+  sizeHelp: { guide: () => void; assistant: (() => void) | null } | null;
+};
+
+export type VariantPickerProps = {
+  locale: Locale;
+  attributes: PickerAttribute[];
+  /** Core validates and applies the selection. */
+  onSelect: (attributeId: number, valueId: number) => void;
+};
+
+export type AddToCartFeedbackProps = {
+  locale: Locale;
+  /** The line just added (and the quantity of this add). */
+  item: Omit<CartItem, "qty">;
+  qty: number;
+  /** Screen rect of the element the add came from (product image), for animations. */
+  sourceRect: DOMRect | null;
+  /** The cart icon in the header (`[data-cart-icon]`), if one is visible. */
+  cartIcon: HTMLElement | null;
+  /** Call when done to unmount (the default toast hides itself after a few seconds). */
+  onDone: () => void;
+};
+
+/* ───────────── Misc ───────────── */
+
+export type EmptyCartProps = { locale: Locale };
+export type NotFoundProps = { locale: Locale };
+export type LoaderProps = {
+  locale: Locale;
+  /** Height hint for the placeholder: "sm" (cart), "md" (checkout). */
+  size?: "sm" | "md";
+};

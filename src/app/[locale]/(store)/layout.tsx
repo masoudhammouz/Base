@@ -1,160 +1,45 @@
-import { Suspense } from "react";
 import Script from "next/script";
 import { setRequestLocale } from "next-intl/server";
-import { getSettings } from "@/lib/settings";
+import { getSettings, toPublicSettings } from "@/lib/settings";
 import { getCategoryTree, getFooterPages } from "@/lib/catalog";
 import { getRunningSales } from "@/lib/sales";
+import { announcementMessages } from "@/lib/home-content";
 import { pick } from "@/lib/localized";
-import { img } from "@/lib/images";
 import { tr } from "@/lib/t";
 import { waLink } from "@/lib/utils";
-import { Link } from "@/i18n/navigation";
-import { LanguageSwitcher } from "@/components/language-switcher";
 import { CartProvider } from "@/components/store/cart";
-import { CartToast, HeaderActions, MobileMenu } from "@/components/store/header-client";
+import { AddToCartFeedbackHost } from "@/components/store/add-to-cart-host";
+import { AnnouncementBar } from "@/custom/AnnouncementBar";
+import { Header } from "@/custom/Header";
+import { Footer } from "@/custom/Footer";
 
 export default async function StoreLayout({ children, params }: LayoutProps<"/[locale]">) {
   const { locale } = await params;
   setRequestLocale(locale);
   const t = tr(locale);
   const [s, tree, pages, running] = await Promise.all([getSettings(), getCategoryTree(), getFooterPages(), getRunningSales()]);
+  const settings = toPublicSettings(s);
   // The "Sale" link shows only while at least one sale is running.
   const showSale = running.length > 0;
   const name = pick(s, "storeName", locale);
-  const announcement = pick(s, "announcement", locale);
+  const messages = announcementMessages(s, locale);
 
   return (
     <CartProvider>
-      {announcement && <div className="bg-primary px-4 py-2 text-center text-xs font-medium text-white sm:text-sm">{announcement}</div>}
+      {messages.length > 0 && <AnnouncementBar locale={locale} messages={messages} settings={settings} />}
 
-      <header className="sticky top-0 z-40 border-b bg-white/95 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-3 sm:px-6">
-          <div className="flex items-center gap-1">
-            <MobileMenu tree={tree} storeName={name} showSale={showSale} />
-            <Link href="/" className="flex items-center" aria-label={name}>
-              {s.logoUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={img(s.logoUrl, 240)} alt={name} className="h-9 w-auto sm:h-10" />
-              ) : (
-                <span className="text-xl font-bold tracking-tight text-primary">{name}</span>
-              )}
-            </Link>
-          </div>
-
-          <nav className="hidden flex-1 items-center justify-center gap-1 lg:flex">
-            {tree.slice(0, 7).map((c) => (
-              <div key={c.id} className="group relative">
-                <Link href={`/c/${c.slug}`} className="block rounded-lg px-3 py-2 text-sm font-medium hover:bg-neutral-100">
-                  {pick(c, "name", locale)}
-                </Link>
-                {c.children.length > 0 && (
-                  <div className="invisible absolute start-0 top-full min-w-48 rounded-xl border bg-white p-2 opacity-0 shadow-lg transition group-hover:visible group-hover:opacity-100">
-                    {c.children.map((ch) => (
-                      <Link key={ch.id} href={`/c/${ch.slug}`} className="block rounded-lg px-3 py-2 text-sm hover:bg-neutral-50">
-                        {pick(ch, "name", locale)}
-                      </Link>
-                    ))}
-                  </div>
-                )}
-              </div>
-            ))}
-            {showSale && (
-              <Link href="/sale" className="rounded-lg px-3 py-2 text-sm font-medium text-accent hover:bg-neutral-100">
-                {t("العروض", "Sale")}
-              </Link>
-            )}
-          </nav>
-
-          <HeaderActions />
-        </div>
-      </header>
+      <Header locale={locale} storeName={name} logoUrl={s.logoUrl} categories={tree} showSale={showSale} settings={settings} />
 
       <main className="min-h-[60vh]">{children}</main>
 
-      <footer className="mt-16 border-t bg-neutral-50">
-        <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
-          <div className="space-y-2">
-            <p className="text-lg font-bold text-primary">{name}</p>
-            {pick(s, "tagline", locale) && <p className="text-sm text-neutral-600">{pick(s, "tagline", locale)}</p>}
-            <p className="text-sm text-neutral-600">💵 {t("الدفع عند الاستلام", "Cash on delivery")}</p>
-          </div>
-          <div>
-            <p className="mb-3 font-semibold">{t("تسوّق", "Shop")}</p>
-            <ul className="space-y-2 text-sm text-neutral-600">
-              {tree.slice(0, 6).map((c) => (
-                <li key={c.id}>
-                  <Link href={`/c/${c.slug}`} className="hover:text-primary">
-                    {pick(c, "name", locale)}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-          <div>
-            <p className="mb-3 font-semibold">{t("معلومات", "Info")}</p>
-            <ul className="space-y-2 text-sm text-neutral-600">
-              {pages.map((p) => (
-                <li key={p.slug}>
-                  <Link href={`/p/${p.slug}`} className="hover:text-primary">
-                    {pick(p, "title", locale)}
-                  </Link>
-                </li>
-              ))}
-              <li>
-                <Link href="/track" className="hover:text-primary">
-                  {t("تتبع طلبك", "Track your order")}
-                </Link>
-              </li>
-              <li>
-                <Link href="/account" className="hover:text-primary">
-                  {t("حسابي", "My account")}
-                </Link>
-              </li>
-            </ul>
-          </div>
-          <div className="space-y-2 text-sm text-neutral-600">
-            <p className="mb-3 font-semibold text-neutral-900">{t("تواصل معنا", "Contact us")}</p>
-            {s.phone && (
-              <p>
-                <a href={`tel:${s.phone}`} dir="ltr">
-                  {s.phone}
-                </a>
-              </p>
-            )}
-            {s.whatsapp && (
-              <p>
-                <a href={waLink(s.whatsapp)} target="_blank" rel="noopener">
-                  WhatsApp
-                </a>
-              </p>
-            )}
-            {s.email && <p>{s.email}</p>}
-            <div className="flex gap-3 pt-1">
-              {s.instagramUrl && (
-                <a href={s.instagramUrl} target="_blank" rel="noopener">
-                  Instagram
-                </a>
-              )}
-              {s.facebookUrl && (
-                <a href={s.facebookUrl} target="_blank" rel="noopener">
-                  Facebook
-                </a>
-              )}
-              {s.tiktokUrl && (
-                <a href={s.tiktokUrl} target="_blank" rel="noopener">
-                  TikTok
-                </a>
-              )}
-            </div>
-            <Suspense>
-              <LanguageSwitcher className="mt-2" />
-            </Suspense>
-          </div>
-        </div>
-        <p className="border-t py-4 text-center text-xs text-neutral-500">
-          © {new Date().getFullYear()} {name}
-        </p>
-      </footer>
+      <Footer
+        locale={locale}
+        storeName={name}
+        tagline={pick(s, "tagline", locale)}
+        categories={tree}
+        pages={pages.map((p) => ({ slug: p.slug, title: pick(p, "title", locale) }))}
+        settings={settings}
+      />
 
       {s.whatsapp && (
         <a
@@ -169,7 +54,7 @@ export default async function StoreLayout({ children, params }: LayoutProps<"/[l
           </svg>
         </a>
       )}
-      <CartToast />
+      <AddToCartFeedbackHost />
 
       {s.metaPixelId && /^\d+$/.test(s.metaPixelId) && (
         <Script id="meta-pixel" strategy="lazyOnload">

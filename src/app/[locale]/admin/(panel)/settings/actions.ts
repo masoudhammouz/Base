@@ -69,8 +69,6 @@ const SettingsSchema = z.object({
   tiktokUrl: optionalUrl,
   currencyCode: z.enum(["ILS", "JOD", "USD", "EUR"]),
   lowStockThreshold: z.coerce.number().int().min(0).max(1000),
-  announcementAr: optionalText(200),
-  announcementEn: optionalText(200),
   exchangeDays: z.coerce.number().int().min(0).max(60),
   metaPixelId: z
     .string()

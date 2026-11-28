@@ -29,6 +29,21 @@ export type ProductCard = {
   image1: string | null;
   image2: string | null;
   colors: { hex: string; nameAr: string; nameEn: string }[];
+  /** Slug of the product's category, and of that category's parent (null when top level). */
+  categorySlug: string | null;
+  parentCategorySlug: string | null;
+  /** Every attribute value that has at least one in-stock variant (sizes, colors, players…). */
+  inStockValues: InStockValue[];
+};
+
+export type InStockValue = {
+  attributeCode: string;
+  attributeAr: string;
+  attributeEn: string;
+  id: number;
+  valueAr: string;
+  valueEn: string;
+  colorHex: string | null;
 };
 
 export type CategoryNode = {
@@ -37,6 +52,7 @@ export type CategoryNode = {
   nameAr: string;
   nameEn: string;
   imageUrl: string | null;
+  accentColor: string | null;
   parentId: number | null;
   children: CategoryNode[];
 };
@@ -69,6 +85,7 @@ export const getCategoryTree = unstable_cache(
         nameAr: schema.categories.nameAr,
         nameEn: schema.categories.nameEn,
         imageUrl: schema.categories.imageUrl,
+        accentColor: schema.categories.accentColor,
         parentId: schema.categories.parentId,
       })
       .from(schema.categories)
@@ -98,9 +115,15 @@ export const getCategory = unstable_cache(
       .select({ id: schema.categories.id })
       .from(schema.categories)
       .where(and(eq(schema.categories.parentId, c.id), categoryIsVisible()));
+    const parent = c.parentId
+      ? await db.query.categories.findFirst({
+          where: eq(schema.categories.id, c.parentId),
+          columns: { id: true, slug: true, nameAr: true, nameEn: true },
+        })
+      : undefined;
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { createdAt, updatedAt, ...rest } = c;
-    return { ...rest, ids: [c.id, ...children.map((x) => x.id)] };
+    return { ...rest, parent: parent ?? null, ids: [c.id, ...children.map((x) => x.id)] };
   },
   ["category"],
   { tags: [TAGS.catalog], revalidate: 3600 },
@@ -117,6 +140,8 @@ export type ProductQuery = {
   inStock?: boolean;
   sort?: "new" | "price_asc" | "price_desc" | "best";
   featured?: boolean;
+  /** Only these products (published ones), returned in this order. */
+  ids?: number[];
   onSale?: boolean;
   excludeId?: number;
   page?: number;
@@ -142,6 +167,19 @@ const cardFields = {
     join ${schema.attributeValues} av on av.id = vav.attribute_value_id
     where vv.product_id = ${qcol(p)} and vv.is_active and av.color_hex is not null
   ), '[]'::json)`,
+  categorySlug: sql<string | null>`(select c.slug from ${schema.categories} c where c.id = ${qcol(p, "category_id")})`,
+  parentCategorySlug: sql<string | null>`(select pc.slug from ${schema.categories} c join ${schema.categories} pc on pc.id = c.parent_id where c.id = ${qcol(p, "category_id")})`,
+  inStockValues: sql<InStockValue[]>`coalesce((
+    select json_agg(json_build_object('attributeCode', x.code, 'attributeAr', x.attr_ar, 'attributeEn', x.attr_en, 'id', x.id, 'valueAr', x.value_ar, 'valueEn', x.value_en, 'colorHex', x.color_hex) order by x.asort, x.vsort, x.id)
+    from (
+      select distinct a.code, a.name_ar attr_ar, a.name_en attr_en, a.sort_order asort, av.id, av.value_ar, av.value_en, av.color_hex, av.sort_order vsort
+      from ${v} vv
+      join ${schema.variantAttributeValues} vav on vav.variant_id = vv.id
+      join ${schema.attributeValues} av on av.id = vav.attribute_value_id
+      join ${schema.attributes} a on a.id = av.attribute_id
+      where vv.product_id = ${qcol(p)} and vv.is_active and vv.stock_quantity > 0
+    ) x
+  ), '[]'::json)`,
 };
 
 /** Card with the best running sale applied (same rule as the SQL price). */
@@ -163,6 +201,7 @@ async function _listProducts(query: ProductQuery, rules: SaleRule[]): Promise<{ 
 
   if (query.categoryIds?.length) where.push(inArray(p.categoryId, query.categoryIds));
   if (query.featured) where.push(eq(p.isFeatured, true));
+  if (query.ids) where.push(query.ids.length ? inArray(p.id, query.ids) : sql`false`);
   // Only real sales count; a manual compareAtPrice is display-only.
   if (query.onSale) where.push(rules.length ? sql`${price} < ${p.price}` : sql`false`);
   if (query.excludeId) where.push(sql`${p.id} <> ${query.excludeId}`);
@@ -221,7 +260,13 @@ async function _listProducts(query: ProductQuery, rules: SaleRule[]): Promise<{ 
       .offset((page - 1) * perPage),
     db.select({ total: sql<number>`count(*)::int` }).from(p).where(cond),
   ]);
-  return { items: items.map((i) => withSale({ ...i, colors: (i.colors ?? []).filter((c) => c.hex) }, rules)), total };
+  const out = items.map((i) => withSale({ ...i, colors: (i.colors ?? []).filter((c) => c.hex), inStockValues: i.inStockValues ?? [] }, rules));
+  // Hand-picked lists keep the admin's order.
+  if (query.ids?.length) {
+    const pos = new Map(query.ids.map((id, n) => [id, n]));
+    out.sort((a, b) => (pos.get(a.id) ?? 0) - (pos.get(b.id) ?? 0));
+  }
+  return { items: out, total };
 }
 
 const cachedListProducts = unstable_cache(_listProducts, ["list-products"], { tags: [TAGS.catalog], revalidate: 600 });

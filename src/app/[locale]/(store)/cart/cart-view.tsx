@@ -9,6 +9,8 @@ import { img } from "@/lib/images";
 import { formatPrice } from "@/lib/utils";
 import { useCart, type CartItem } from "@/components/store/cart";
 import { refreshCart } from "../actions";
+import { EmptyCart } from "@/custom/EmptyCart";
+import { Loader } from "@/custom/Loader";
 
 /** Re-prices the cart from the server: current price, stock, availability. */
 export function useFreshCart() {
@@ -66,17 +68,8 @@ export function CartView({ zones, currency }: { zones: Zone[]; currency: string 
   const cart = useFreshCart();
   const [zoneId, setZoneId] = useState<number | null>(null);
 
-  if (!cart.ready) return <div className="h-40 animate-pulse rounded-2xl bg-neutral-100" />;
-  if (!cart.items.length)
-    return (
-      <div className="flex flex-col items-center gap-4 py-16 text-center">
-        <p className="text-5xl">🛍️</p>
-        <p className="text-neutral-600">{t("السلة فاضية", "Your cart is empty")}</p>
-        <Link href="/shop" className="btn-primary">
-          {t("تسوّق الآن", "Start shopping")}
-        </Link>
-      </div>
-    );
+  if (!cart.ready) return <Loader locale={locale} size="sm" />;
+  if (!cart.items.length) return <EmptyCart locale={locale} />;
 
   const subtotal = cart.items.reduce((s, i) => s + Number(i.price) * i.qty, 0);
   const saved = cartSavings(cart.items);

@@ -43,6 +43,7 @@ const GROUPS: Group[] = [
     items: [
       { href: "/admin/sales", ar: "التخفيضات", en: "Sales", min: "admin" },
       { href: "/admin/coupons", ar: "الكوبونات", en: "Coupons", min: "admin" },
+      { href: "/admin/home", ar: "الصفحة الرئيسية", en: "Home page", min: "admin" },
       { href: "/admin/banners", ar: "البنرات", en: "Banners", min: "admin" },
       { href: "/admin/pages", ar: "الصفحات", en: "Pages", min: "admin" },
     ],

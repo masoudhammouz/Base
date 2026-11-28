@@ -65,6 +65,10 @@ export function CategoryForm({
           <ImageInput name="imageUrl" defaultValue={category?.imageUrl} folder="categories" canUpload={canUpload} />
           <FieldError state={state} name="imageUrl" />
         </Field>
+        <Field label={t("لون مميز (اختياري)", "Accent color (optional)")} hint={t("بيستخدمه تصميم المتجر لهالتصنيف", "Used by the store design for this category")}>
+          <AccentColor name="accentColor" initial={category?.accentColor ?? ""} />
+          <FieldError state={state} name="accentColor" />
+        </Field>
         <Field label={t("الترتيب", "Sort order")}>
           <input name="sortOrder" type="number" min={0} defaultValue={category?.sortOrder ?? 0} className="input" />
         </Field>
@@ -81,6 +85,30 @@ export function CategoryForm({
         <FormMessage state={state} />
       </div>
     </form>
+  );
+}
+
+/** Optional hex color: picker + text, with "none". */
+function AccentColor({ name, initial }: { name: string; initial: string }) {
+  const t = useT();
+  const [value, setValue] = useState(initial);
+  const valid = /^#[0-9a-fA-F]{6}$/.test(value);
+  return (
+    <div className="flex items-center gap-2">
+      <input
+        type="color"
+        value={valid ? value : "#000000"}
+        onChange={(e) => setValue(e.target.value)}
+        className="h-10 w-14 shrink-0 cursor-pointer rounded border"
+        aria-label={t("اختار اللون", "Pick color")}
+      />
+      <input name={name} value={value} onChange={(e) => setValue(e.target.value)} placeholder={t("بدون", "None")} dir="ltr" className="input font-mono" />
+      {value && (
+        <button type="button" onClick={() => setValue("")} className="btn-secondary shrink-0">
+          {t("بدون", "None")}
+        </button>
+      )}
+    </div>
   );
 }
 

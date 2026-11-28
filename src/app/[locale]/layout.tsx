@@ -6,6 +6,7 @@ import { localeDir, routing } from "@/i18n/routing";
 import { getSettings } from "@/lib/settings";
 import { pick } from "@/lib/localized";
 import { fontOrDefault, radiusOrDefault, RADIUS_VARS } from "@/lib/theme";
+import { fonts } from "@/custom/fonts";
 import "../globals.css";
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -33,12 +34,15 @@ export default async function LocaleLayout({ children, params }: LayoutProps<"/[
   // Font and radius are whitelisted values (src/lib/theme.ts), never free text.
   const font = fontOrDefault(s.fontFamily);
   const radius = RADIUS_VARS[radiusOrDefault(s.radius)];
-  const vars = `--store-primary:${primary};--store-accent:${accent};--store-font:"${font}";--store-radius-ui:${radius.ui};--store-radius-card:${radius.card}`;
+  // src/custom/fonts.ts may replace the body font (store code, not admin input).
+  const family = fonts.bodyFamily || `"${font}"`;
+  const vars = `--store-primary:${primary};--store-accent:${accent};--store-font:${family};--store-radius-ui:${radius.ui};--store-radius-card:${radius.card}`;
 
   return (
-    <html lang={locale} dir={localeDir(locale)}>
+    <html lang={locale} dir={localeDir(locale)} className={fonts.className || undefined}>
       <head>
-        <style>{`:root{${vars}}`}</style>
+        {/* Layered, so src/custom/theme.css (unlayered) can still override these. Same layer order as Tailwind's. */}
+        <style>{`@layer theme,base,components,utilities;@layer base{:root{${vars}}}`}</style>
       </head>
       <body className="min-h-screen font-sans">
         <NextIntlClientProvider>{children}</NextIntlClientProvider>

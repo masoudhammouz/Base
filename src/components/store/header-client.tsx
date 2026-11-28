@@ -7,7 +7,7 @@ import { useT } from "@/lib/use-t";
 import { img } from "@/lib/images";
 import type { CategoryNode } from "@/lib/catalog";
 import { searchSuggest } from "@/app/[locale]/(store)/actions";
-import { CartCount, useCart } from "./cart";
+import { CartCount } from "./cart";
 
 const Icon = {
   menu: <path d="M3 6h18M3 12h18M3 18h18" />,
@@ -51,7 +51,7 @@ export function HeaderActions() {
       <Link href="/account" className="hidden rounded-full p-2 hover:bg-neutral-100 sm:block" aria-label={t("حسابي", "Account")}>
         <Svg name="user" />
       </Link>
-      <Link href="/cart" className="relative rounded-full p-2 hover:bg-neutral-100" aria-label={t("السلة", "Cart")}>
+      <Link href="/cart" data-cart-icon className="relative rounded-full p-2 hover:bg-neutral-100" aria-label={t("السلة", "Cart")}>
         <Svg name="bag" />
         <CartCount />
       </Link>
@@ -191,29 +191,6 @@ export function MobileMenu({ tree, storeName, showSale = false }: { tree: Catego
           </nav>
         </div>
       )}
-    </div>
-  );
-}
-
-/** Small toast after adding to cart. */
-export function CartToast() {
-  const t = useT();
-  const { lastAdded } = useCart();
-  const [visible, setVisible] = useState(false);
-  useEffect(() => {
-    if (!lastAdded) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- show toast for a moment after each add
-    setVisible(true);
-    const id = setTimeout(() => setVisible(false), 3500);
-    return () => clearTimeout(id);
-  }, [lastAdded]);
-  if (!visible) return null;
-  return (
-    <div role="status" className="fixed inset-x-3 bottom-20 z-50 mx-auto flex max-w-md items-center justify-between gap-3 rounded-xl bg-neutral-900 px-4 py-3 text-sm text-white shadow-lg sm:bottom-6">
-      <span>✓ {t("انضاف للسلة", "Added to cart")}</span>
-      <Link href="/cart" className="font-bold underline underline-offset-2">
-        {t("عرض السلة", "View cart")}
-      </Link>
     </div>
   );
 }

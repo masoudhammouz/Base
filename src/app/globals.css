@@ -18,7 +18,11 @@
 @import "@fontsource/tajawal/latin-400.css";
 @import "@fontsource/tajawal/latin-500.css";
 @import "@fontsource/tajawal/latin-700.css";
-/* Per-store overrides — imported last. Its rules are unlayered, so they win over the template's styles. */
+/*
+ * Per-store overrides (src/custom/theme.css). Its rules are unlayered, so they win over
+ * everything the template ships — all of which lives in cascade layers, including the
+ * --store-* defaults below and the settings values the layout injects.
+ */
 @import "../custom/theme.css";
 
 /*
@@ -26,12 +30,19 @@
  * injected by the [locale] layout as --store-* variables.
  * Use them in Tailwind as bg-primary, text-accent, rounded-ui, rounded-card ...
  */
-:root {
-  --store-primary: #111827;
-  --store-accent: #c2410c;
-  --store-font: "IBM Plex Sans Arabic";
-  --store-radius-ui: 0.5rem;
-  --store-radius-card: 1rem;
+@layer theme {
+  :root {
+    --store-primary: #111827;
+    --store-accent: #c2410c;
+    --store-font: "IBM Plex Sans Arabic";
+    --store-radius-ui: 0.5rem;
+    --store-radius-card: 1rem;
+  }
+}
+
+@keyframes fadein {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 @theme inline {

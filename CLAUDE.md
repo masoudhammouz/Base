@@ -4,6 +4,7 @@ This is the **Base** template (clothing store + warehouse). Every store is a for
 
 ## Before you start
 - Read **PROMPT.md** first — the full spec of this store template.
+- If `src/custom/STORE.md` exists, read it. Store-specific changes go only in `src/custom/**`, `public/custom/**` and settings.
 - Next.js 16 differs from older versions: check `node_modules/next/dist/docs/` before using an API (see also **AGENTS.md**). Middleware is `src/proxy.ts`.
 
 ## Rules
@@ -22,3 +23,4 @@ This is the **Base** template (clothing store + warehouse). Every store is a for
 - Store copies customize their look in `src/custom/` (`theme.css`, `home-extra.tsx`) and in admin → Settings → Look & colors.
 - **Never edit src/custom in the template after creation.** The template ships those files once with empty defaults; stores own them (`.gitattributes`: `src/custom/** merge=ours`).
 - New per-store hooks go in as NEW files in `src/custom/` with a safe default, imported from template code.
+- Storefront slots (Header, Footer, HomePage, ProductCard, VariantPicker, …): `src/custom/<Slot>.tsx` is a thin wrapper; the Base look lives in `src/core/defaults/`, the props contracts in `src/core/custom-types.ts`. Core fetches all data and passes it as props (slots never query the DB); prices always come from `displayPrice()` (`src/lib/display-price.ts`). Improve defaults in `src/core/defaults/`, never in the wrappers.

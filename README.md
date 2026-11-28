@@ -47,10 +47,39 @@ git config merge.ours.driver true
 ```
 Pull template updates later with `git pull template main` then `npm run setup`.
 
-## Customizing one store (without touching template files)
+## Customizing a store copy
+A store copy can completely restyle its storefront by editing **only** `src/custom/**`, `public/custom/**` and admin settings — so `git pull template main` never conflicts.
+
+**Settings (no code):**
 - **Settings → Look & colors:** colors, font (IBM Plex Sans Arabic / Cairo / Tajawal), corner style (sharp / rounded / pill), home-page sections order + on/off, size assistant on/off.
-- **`src/custom/`** — the only folder a store edits: `theme.css` (own CSS, loaded last) and `home-extra.tsx` (extra content at the end of the home page). See `src/custom/README.md`.
-  `.gitattributes` marks it `merge=ours`, so with the driver above `git pull template main` keeps the store's version.
+- **Home page:** announcement bar (several messages, on/off), hero (title, subtitle, image, two buttons), featured products (up to 11, in order; only published ones show), featured categories (in order), event countdown (Palestine time; hides itself when it's over). Empty = the default is shown.
+- **Categories:** optional accent color and image per category.
+
+**Code slots in `src/custom/`** — each file is a thin wrapper around the Base default in `src/core/defaults/`. Replace its body to restyle that piece. Props are typed in `src/core/custom-types.ts` (import them, don't redefine). Core fetches all data and passes it in — a slot never queries the database.
+
+| Slot | What it is |
+|---|---|
+| `fonts.ts` | `next/font` definitions → class names on `<html>`, optional body font |
+| `theme.css` | Your CSS. Unlayered, so it beats every template style and the settings colors (`:root { --store-primary: … }` works) |
+| `Header.tsx` · `AnnouncementBar.tsx` · `Footer.tsx` | Layout pieces. Keep `data-cart-icon` on your cart link |
+| `HomePage.tsx` | The whole home body: gets sections order, hero, countdown, banners, categories, product lists and `extra` (`home-extra.tsx`) |
+| `ProductCard.tsx` | Card in every grid. Gets `pricing` (price, base, sale, badge, compare-at — the same helper as checkout), stock flags, category + parent slug, in-stock attribute values |
+| `CategoryHeader.tsx` | Title area of a category page (name, description, image, accent, parent) |
+| `ProductHeroExtras.tsx` | Extra area under the variant pickers; gets the product, all variants and the live selection. Renders nothing by default |
+| `VariantPicker.tsx` | Renders the pickers and calls `onSelect`; selection/validation stay in core |
+| `AddToCartFeedback.tsx` | After a successful add: gets the item, the source rect and the cart icon element (for a fly-to-cart animation) |
+| `EmptyCart.tsx` · `NotFound.tsx` · `Loader.tsx` | Empty cart, 404, loading placeholder |
+| `home-extra.tsx` | Extra content at the end of the default home |
+| `STORE.md` | Notes about this store for people and AI tools (Base: "Base: the default store") |
+
+**Store assets** (logo, favicon, static images) go in `public/custom/` → served at `/custom/…`.
+
+**One-time setup in each store copy** (not in Base itself) — add to the copy's `.gitattributes`:
+```
+src/custom/** merge=ours
+public/custom/** merge=ours
+```
+and run `git config merge.ours.driver true` once per clone. Then `git pull template main` keeps the store's own files whenever both sides changed them. New slot files the template adds later arrive with the Base default.
 
 ## Later (not built yet)
 Wishlist · recently viewed · reviews · “complete the look” · Excel import · barcode labels · activity log · Busta API (adapter interface ready in `src/lib/shipping`).

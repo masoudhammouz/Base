@@ -7,7 +7,9 @@ import { pick } from "@/lib/localized";
 import { img } from "@/lib/images";
 import { tr } from "@/lib/t";
 import { Link } from "@/i18n/navigation";
-import { ProductCard, ProductGrid } from "@/components/store/product-card";
+import { ProductGrid } from "@/components/store/product-card";
+import { toCardData } from "@/core/slot-data";
+import { ProductCard } from "@/custom/ProductCard";
 import { ProductView } from "./product-view";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/products/[slug]">): Promise<Metadata> {
@@ -91,7 +93,7 @@ export default async function ProductPage({ params }: PageProps<"/[locale]/produ
           <h2 className="mb-4 text-xl font-bold">{t("ممكن يعجبك كمان", "You may also like")}</h2>
           <ProductGrid>
             {related.items.map((p) => (
-              <ProductCard key={p.id} p={p} locale={locale} currency={s.currencyCode} lowStock={s.lowStockThreshold} />
+              <ProductCard key={p.id} product={toCardData(p, locale, s.currencyCode, s.lowStockThreshold)} locale={locale} />
             ))}
           </ProductGrid>
         </section>

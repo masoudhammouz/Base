@@ -1,7 +1,10 @@
 import { getFilterOptions, listProducts, type ProductQuery } from "@/lib/catalog";
 import { getSettings } from "@/lib/settings";
 import { tr } from "@/lib/t";
-import { ProductCard, ProductGrid } from "./product-card";
+import type { ReactNode } from "react";
+import { ProductGrid } from "./product-card";
+import { toCardData } from "@/core/slot-data";
+import { ProductCard } from "@/custom/ProductCard";
 import { AutoSubmit } from "./auto-submit";
 import { Pagination } from "@/components/ui";
 
@@ -32,6 +35,7 @@ export async function Listing({
   locale,
   onSale = false,
   empty,
+  header,
 }: {
   title: string;
   description?: string | null;
@@ -43,6 +47,8 @@ export async function Listing({
   onSale?: boolean;
   /** Message when nothing matches (default: "no products match these filters"). */
   empty?: string;
+  /** Replaces the default title block (category pages pass the CategoryHeader slot). */
+  header?: ReactNode;
 }) {
   const t = tr(locale);
   const query = { ...parseListingParams(sp), onSale };
@@ -111,10 +117,12 @@ export async function Listing({
 
   return (
     <div className="mx-auto max-w-7xl px-3 py-6 sm:px-6">
-      <div className="mb-5">
-        <h1 className="text-2xl font-bold sm:text-3xl">{title}</h1>
-        {description && <p className="mt-1 text-sm text-neutral-600">{description}</p>}
-      </div>
+      {header ?? (
+        <div className="mb-5">
+          <h1 className="text-2xl font-bold sm:text-3xl">{title}</h1>
+          {description && <p className="mt-1 text-sm text-neutral-600">{description}</p>}
+        </div>
+      )}
 
       <div className="lg:grid lg:grid-cols-[240px_1fr] lg:gap-8">
         <aside className="hidden lg:block">{filterForm}</aside>
@@ -151,7 +159,7 @@ export async function Listing({
           ) : (
             <ProductGrid>
               {items.map((p, i) => (
-                <ProductCard key={p.id} p={p} locale={locale} currency={s.currencyCode} lowStock={s.lowStockThreshold} priority={i < 4} />
+                <ProductCard key={p.id} product={toCardData(p, locale, s.currencyCode, s.lowStockThreshold)} locale={locale} priority={i < 4} />
               ))}
             </ProductGrid>
           )}
