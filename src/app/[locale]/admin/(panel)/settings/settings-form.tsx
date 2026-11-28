@@ -3,7 +3,9 @@
 import { useActionState, useState } from "react";
 import { useTranslations } from "next-intl";
 import type { PublicSettings } from "@/lib/settings";
+import { normalizeHomeSections } from "@/lib/theme";
 import { saveSettings } from "./actions";
+import { LookFields } from "./look-fields";
 
 type Field = keyof PublicSettings;
 
@@ -51,6 +53,12 @@ export function SettingsForm({ settings }: { settings: PublicSettings }) {
       <Section title={t("appearance")}>
         <ColorField name="primaryColor" label={t("primaryColor")} initial={settings.primaryColor} />
         <ColorField name="accentColor" label={t("accentColor")} initial={settings.accentColor} />
+        <LookFields
+          font={settings.fontFamily}
+          radius={settings.radius}
+          sections={normalizeHomeSections(settings.homeSections)}
+          sizeAssistant={settings.showSizeAssistant}
+        />
       </Section>
 
       <Section title={t("contact")}>

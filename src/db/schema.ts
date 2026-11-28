@@ -26,6 +26,7 @@ import {
   uuid,
   varchar,
 } from "drizzle-orm/pg-core";
+import { DEFAULT_HOME_SECTIONS, type HomeSection } from "../lib/theme";
 
 export type SizeChart = {
   /** Measurement columns, e.g. chest / length (cm). */
@@ -89,6 +90,11 @@ export const settings = pgTable("settings", {
   faviconUrl: text("favicon_url"),
   primaryColor: varchar("primary_color", { length: 9 }).notNull().default("#111827"),
   accentColor: varchar("accent_color", { length: 9 }).notNull().default("#C2410C"),
+  /** Look & colors (see src/lib/theme.ts). */
+  fontFamily: varchar("font_family", { length: 40 }).notNull().default("IBM Plex Sans Arabic"),
+  radius: varchar("radius", { length: 10 }).notNull().default("rounded"),
+  homeSections: jsonb("home_sections").$type<HomeSection[]>().notNull().default(DEFAULT_HOME_SECTIONS),
+  showSizeAssistant: boolean("show_size_assistant").notNull().default(true),
   currencyCode: varchar("currency_code", { length: 3 }).notNull().default("ILS"),
   phone: varchar("phone", { length: 32 }),
   whatsapp: varchar("whatsapp", { length: 32 }),

@@ -124,6 +124,7 @@ order_items (snapshots) · order_status_history · banners · pages · back_in_s
 - `src/app/[locale]/(store)/…` storefront, `src/app/[locale]/admin/…` admin, `src/lib/*` domain logic, `src/db/*` schema.
 - All stock changes go through **one function** (`lib/inventory.ts → moveStock`) inside a DB transaction.
 - UI strings are always bilingual: `t("عربي", "English")` via `tr(locale)` / `useT()` (older screens use `messages/*.json`). Never ship a string in one language only.
+- Per-store look: settings (font, radius, home sections, size assistant — `src/lib/theme.ts`) + the `src/custom/` folder, which the template never edits after creation (`.gitattributes` merge=ours).
 - `npm run setup` = migrate + seed (settings, Size/Color, zones, owner). Safe to re-run.
 - Commit migrations; never edit an applied migration.
 

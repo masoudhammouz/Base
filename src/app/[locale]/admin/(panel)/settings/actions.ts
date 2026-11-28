@@ -5,6 +5,7 @@ import { z } from "zod";
 import { db, schema } from "@/db";
 import { AuthError, requireUser } from "@/lib/auth";
 import { invalidate } from "@/lib/cache";
+import { FONTS, normalizeHomeSections, RADII } from "@/lib/theme";
 
 export type SettingsState =
   | { ok: true; at: number }
@@ -36,6 +37,23 @@ const SettingsSchema = z.object({
   faviconUrl: optionalUrl,
   primaryColor: hex,
   accentColor: hex,
+  fontFamily: z.enum(FONTS),
+  radius: z.enum(RADII),
+  homeSections: z
+    .string()
+    .max(2000)
+    .transform((v, ctx) => {
+      try {
+        return normalizeHomeSections(JSON.parse(v));
+      } catch {
+        ctx.addIssue({ code: "custom", message: "homeSections" });
+        return z.NEVER;
+      }
+    }),
+  showSizeAssistant: z
+    .string()
+    .optional()
+    .transform((v) => v === "on" || v === "true"),
   phone,
   whatsapp: phone,
   email: z

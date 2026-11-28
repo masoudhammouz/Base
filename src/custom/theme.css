@@ -1,0 +1,10 @@
+/*
+ * Store-specific CSS overrides. This file belongs to the STORE COPY — the
+ * template ships it empty and never changes it again (see README.md here).
+ *
+ * Rules here are unlayered, so they win over the template's components and
+ * Tailwind utilities. Examples:
+ *
+ *   :root { --store-radius-card: 0.25rem; }
+ *   .btn-primary { letter-spacing: 0.02em; }
+ */

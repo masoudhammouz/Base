@@ -10,7 +10,7 @@ import { chartHasHeights, chartHasWeights, recommendSize, type Fit } from "@/lib
 import { useCart } from "@/components/store/cart";
 import { requestBackInStock } from "../../actions";
 
-type Settings = { currency: string; lowStock: number; whatsapp: string | null; exchangeDays: number; site: string };
+type Settings = { currency: string; lowStock: number; whatsapp: string | null; exchangeDays: number; site: string; sizeAssistant: boolean };
 
 export function ProductView({ product, settings, zones }: { product: ProductDetail; settings: Settings; zones: Zone[] }) {
   const t = useT();
@@ -109,7 +109,7 @@ export function ProductView({ product, settings, zones }: { product: ProductDeta
       {/* ───── Gallery ───── */}
       <div className="space-y-3 lg:sticky lg:top-20 lg:self-start">
         <div className="relative">
-          <div className="flex snap-x snap-mandatory overflow-x-auto rounded-2xl bg-neutral-100 [scrollbar-width:none] lg:hidden">
+          <div className="flex snap-x snap-mandatory overflow-x-auto rounded-card bg-neutral-100 [scrollbar-width:none] lg:hidden">
             {images.map((im, i) => (
               // eslint-disable-next-line @next/next/no-img-element
               <img
@@ -130,7 +130,7 @@ export function ProductView({ product, settings, zones }: { product: ProductDeta
             {images.length === 0 && <div className="aspect-[3/4] w-full" />}
           </div>
           {mainImage && (
-            <button type="button" onClick={() => setLightbox(true)} className="hidden w-full overflow-hidden rounded-2xl bg-neutral-100 lg:block" aria-label={t("تكبير", "Zoom")}>
+            <button type="button" onClick={() => setLightbox(true)} className="hidden w-full overflow-hidden rounded-card bg-neutral-100 lg:block" aria-label={t("تكبير", "Zoom")}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={img(mainImage.url, 1200)} srcSet={srcSet(mainImage.url, [640, 900, 1200, 1600])} sizes="50vw" alt={name} fetchPriority="high" className="aspect-[3/4] w-full cursor-zoom-in object-cover" />
             </button>
@@ -206,9 +206,11 @@ export function ProductView({ product, settings, zones }: { product: ProductDeta
                 <p className="text-sm font-semibold">{locale === "ar" ? a.nameAr : a.nameEn}</p>
                 {a.id === sizeAttr?.id && product.sizeChart?.rows?.length ? (
                   <div className="flex gap-3 text-sm">
-                    <button type="button" onClick={() => setGuideOpen("assistant")} className="font-medium text-primary underline underline-offset-2">
+                    {settings.sizeAssistant && (
+                      <button type="button" onClick={() => setGuideOpen("assistant")} className="font-medium text-primary underline underline-offset-2">
                       {t("ساعدني أختار المقاس", "Find my size")}
                     </button>
+                    )}
                     <button type="button" onClick={() => setGuideOpen("guide")} className="text-neutral-600 underline underline-offset-2">
                       {t("دليل المقاسات", "Size guide")}
                     </button>
@@ -347,7 +349,8 @@ export function ProductView({ product, settings, zones }: { product: ProductDeta
       {guideOpen && product.sizeChart && (
         <SizeDialog
           chart={product.sizeChart}
-          initialTab={guideOpen}
+          initialTab={settings.sizeAssistant ? guideOpen : "guide"}
+          assistant={settings.sizeAssistant}
           onClose={() => setGuideOpen(false)}
           onPick={(size) => {
             const val = sizeAttr?.values.find((v) => v.valueEn.toLowerCase() === size.toLowerCase() || v.valueAr === size);
@@ -420,9 +423,11 @@ function SizeDialog({
   onClose,
   onPick,
   availableSizes,
+  assistant,
 }: {
   chart: NonNullable<ProductDetail["sizeChart"]>;
   initialTab: "guide" | "assistant";
+  assistant: boolean;
   onClose: () => void;
   onPick: (size: string) => void;
   availableSizes: string[];
@@ -435,7 +440,7 @@ function SizeDialog({
   const [fit, setFit] = useState<Fit>("regular");
   const hasHeights = chartHasHeights(chart);
   const hasWeights = chartHasWeights(chart);
-  const hasRanges = hasHeights || hasWeights;
+  const hasRanges = assistant && (hasHeights || hasWeights);
   const result = recommendSize(chart, Number(height), Number(weight), fit);
 
   return (

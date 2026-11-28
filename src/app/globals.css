@@ -1,45 +1,74 @@
 @import "tailwindcss";
+/*
+ * Store fonts (admin → Settings → Look & colors). @font-face is lazy: the browser
+ * downloads only the family the layout puts in --store-font.
+ */
 @import "@fontsource/ibm-plex-sans-arabic/400.css";
 @import "@fontsource/ibm-plex-sans-arabic/500.css";
 @import "@fontsource/ibm-plex-sans-arabic/700.css";
+@import "@fontsource/cairo/arabic-400.css";
+@import "@fontsource/cairo/arabic-500.css";
+@import "@fontsource/cairo/arabic-700.css";
+@import "@fontsource/cairo/latin-400.css";
+@import "@fontsource/cairo/latin-500.css";
+@import "@fontsource/cairo/latin-700.css";
+@import "@fontsource/tajawal/arabic-400.css";
+@import "@fontsource/tajawal/arabic-500.css";
+@import "@fontsource/tajawal/arabic-700.css";
+@import "@fontsource/tajawal/latin-400.css";
+@import "@fontsource/tajawal/latin-500.css";
+@import "@fontsource/tajawal/latin-700.css";
+/* Per-store overrides — imported last. Its rules are unlayered, so they win over the template's styles. */
+@import "../custom/theme.css";
 
 /*
- * Store colors come from the admin settings and are injected by the
- * [locale] layout as --store-primary / --store-accent.
- * Use them in Tailwind as bg-primary, text-accent, border-primary/20 ...
+ * Store colors / font / corner style come from the admin settings and are
+ * injected by the [locale] layout as --store-* variables.
+ * Use them in Tailwind as bg-primary, text-accent, rounded-ui, rounded-card ...
  */
 :root {
   --store-primary: #111827;
   --store-accent: #c2410c;
+  --store-font: "IBM Plex Sans Arabic";
+  --store-radius-ui: 0.5rem;
+  --store-radius-card: 1rem;
 }
 
 @theme inline {
   --color-primary: var(--store-primary);
   --color-accent: var(--store-accent);
-  --font-sans: "IBM Plex Sans Arabic", system-ui, sans-serif;
+  --font-sans: var(--store-font), system-ui, sans-serif;
+  /* Buttons & inputs */
+  --radius-ui: var(--store-radius-ui);
+  /* Cards & product images */
+  --radius-card: var(--store-radius-card);
 }
 
-/* Tailwind v4 defaults borders to currentColor; use a soft gray instead. */
 @layer base {
+  /* Tailwind v4 defaults borders to currentColor; use a soft gray instead. */
   *, ::before, ::after { border-color: var(--color-neutral-200); }
-}
 
-body {
-  @apply bg-white text-neutral-900 antialiased;
+  body {
+    @apply bg-white text-neutral-900 antialiased;
+  }
 }
 
 /* Component classes live in the components layer so utilities (w-20, px-3…) can override them. */
 @layer components {
   .input {
-    @apply w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20;
+    @apply w-full rounded-ui border border-neutral-300 bg-white px-3 py-2 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20;
+  }
+  /* A pill-shaped textarea looks broken; cap its radius. */
+  textarea.input {
+    border-radius: min(var(--radius-ui), 1rem);
   }
 
   .btn-secondary {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-neutral-300 bg-white px-4 py-2 text-sm font-medium text-neutral-800 transition hover:bg-neutral-50 disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-ui border border-neutral-300 bg-white px-4 py-2 text-sm font-medium text-neutral-800 transition hover:bg-neutral-50 disabled:opacity-50;
   }
 
   .btn-danger {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-red-700 disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-ui bg-red-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-red-700 disabled:opacity-50;
   }
 
   .link {
@@ -47,6 +76,6 @@ body {
   }
 
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white transition hover:opacity-90 disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-ui bg-primary px-4 py-2 text-sm font-medium text-white transition hover:opacity-90 disabled:opacity-50;
   }
 }

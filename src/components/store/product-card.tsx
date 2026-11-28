@@ -25,7 +25,7 @@ export function ProductCard({
 
   return (
     <Link href={`/products/${p.slug}`} className="group block">
-      <div className="relative aspect-[3/4] overflow-hidden rounded-xl bg-neutral-100">
+      <div className="relative aspect-[3/4] overflow-hidden rounded-card bg-neutral-100">
         {p.image1 && (
           // eslint-disable-next-line @next/next/no-img-element
           <img

@@ -15,7 +15,7 @@ export function PageHeader({ title, actions, subtitle }: { title: string; subtit
 
 export function Card({ children, className = "", title }: { children: ReactNode; className?: string; title?: string }) {
   return (
-    <section className={`rounded-2xl border bg-white p-5 ${className}`}>
+    <section className={`rounded-card border bg-white p-5 ${className}`}>
       {title && <h2 className="mb-4 text-base font-semibold">{title}</h2>}
       {children}
     </section>
@@ -111,7 +111,7 @@ export function Td({ children, className = "" }: { children?: ReactNode; classNa
 
 export function Stat({ label, value, hint }: { label: string; value: ReactNode; hint?: ReactNode }) {
   return (
-    <div className="rounded-2xl border bg-white p-5">
+    <div className="rounded-card border bg-white p-5">
       <p className="text-sm text-neutral-500">{label}</p>
       <p className="mt-1 text-2xl font-bold">{value}</p>
       {hint && <p className="mt-1 text-xs text-neutral-500">{hint}</p>}

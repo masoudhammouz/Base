@@ -81,6 +81,7 @@ export default async function ProductPage({ params }: PageProps<"/[locale]/produ
           whatsapp: s.whatsapp,
           exchangeDays: s.exchangeDays,
           site,
+          sizeAssistant: s.showSizeAssistant,
         }}
         zones={zones}
       />

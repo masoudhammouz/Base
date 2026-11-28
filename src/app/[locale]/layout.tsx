@@ -5,6 +5,7 @@ import { setRequestLocale } from "next-intl/server";
 import { localeDir, routing } from "@/i18n/routing";
 import { getSettings } from "@/lib/settings";
 import { pick } from "@/lib/localized";
+import { fontOrDefault, radiusOrDefault, RADIUS_VARS } from "@/lib/theme";
 import "../globals.css";
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -29,11 +30,15 @@ export default async function LocaleLayout({ children, params }: LayoutProps<"/[
   // Colors are validated on save; re-check here so nothing odd reaches the CSS.
   const primary = HEX.test(s.primaryColor) ? s.primaryColor : "#111827";
   const accent = HEX.test(s.accentColor) ? s.accentColor : "#c2410c";
+  // Font and radius are whitelisted values (src/lib/theme.ts), never free text.
+  const font = fontOrDefault(s.fontFamily);
+  const radius = RADIUS_VARS[radiusOrDefault(s.radius)];
+  const vars = `--store-primary:${primary};--store-accent:${accent};--store-font:"${font}";--store-radius-ui:${radius.ui};--store-radius-card:${radius.card}`;
 
   return (
     <html lang={locale} dir={localeDir(locale)}>
       <head>
-        <style>{`:root{--store-primary:${primary};--store-accent:${accent}}`}</style>
+        <style>{`:root{${vars}}`}</style>
       </head>
       <body className="min-h-screen font-sans">
         <NextIntlClientProvider>{children}</NextIntlClientProvider>

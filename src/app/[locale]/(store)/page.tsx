@@ -1,4 +1,7 @@
+import { Fragment, type ReactNode } from "react";
 import { setRequestLocale } from "next-intl/server";
+import { normalizeHomeSections, type HomeSectionKey } from "@/lib/theme";
+import { HomeExtra } from "@/custom/home-extra";
 import { getActiveBanners, getCategoryTree, getShippingZones, listProducts } from "@/lib/catalog";
 import { getSettings } from "@/lib/settings";
 import { pick } from "@/lib/localized";
@@ -41,9 +44,15 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
       </section>
     );
 
-  return (
-    <>
-      {banners.length > 0 ? (
+  // Admin → Settings → Look & colors: order + on/off of each home section.
+  const order = normalizeHomeSections(s.homeSections).filter((x) => x.enabled).map((x) => x.key);
+  const showBanners = order.includes("banners") && banners.length > 0;
+  // The first product grid gets image priority when no banner is above it.
+  const firstGrid = order.find((k) => (k === "new" && latest.items.length) || (k === "featured" && featured.items.length) || (k === "best" && best.items.length));
+  const priorityFor = (k: HomeSectionKey) => !showBanners && k === firstGrid;
+
+  const blocks: Record<HomeSectionKey, ReactNode> = {
+    banners: banners.length > 0 ? (
         <section className="relative">
           <div className="flex snap-x snap-mandatory overflow-x-auto scroll-smooth [scrollbar-width:none]">
             {banners.map((b, i) => {
@@ -94,8 +103,9 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
             </Link>
           </div>
         </section>
-      )}
+      ),
 
+    "trust-bar": (
       <div className="border-b bg-white">
         <div className="mx-auto grid max-w-7xl grid-cols-3 gap-2 px-3 py-3 text-center text-[11px] text-neutral-700 sm:text-sm">
           <p>💵 {t("الدفع عند الاستلام", "Cash on delivery")}</p>
@@ -103,13 +113,14 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
           <p>🔁 {t("تبديل المقاس", "Size exchange")}</p>
         </div>
       </div>
+    ),
 
-      {tree.length > 0 && (
+    categories: tree.length > 0 && (
         <section className="mx-auto max-w-7xl px-3 pt-8 sm:px-6">
           <div className="flex gap-3 overflow-x-auto pb-2 [scrollbar-width:none] sm:grid sm:grid-cols-4 lg:grid-cols-6">
             {tree.map((c) => (
               <Link key={c.id} href={`/c/${c.slug}`} className="group w-28 shrink-0 text-center sm:w-auto">
-                <div className="aspect-square overflow-hidden rounded-2xl bg-neutral-100">
+                <div className="aspect-square overflow-hidden rounded-card bg-neutral-100">
                   {c.imageUrl && (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={img(c.imageUrl, 360)} alt="" loading="lazy" className="h-full w-full object-cover transition group-hover:scale-105" />
@@ -120,15 +131,25 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
             ))}
           </div>
         </section>
-      )}
+    ),
 
-      {section(t("وصل حديثاً", "New arrivals"), latest.items, "/shop?sort=new", banners.length === 0)}
-      {section(t("مختارات", "Featured"), featured.items, "/shop")}
-      {section(t("الأكثر مبيعاً", "Best sellers"), best.items, "/shop?sort=best")}
+    new: section(t("وصل حديثاً", "New arrivals"), latest.items, "/shop?sort=new", priorityFor("new")),
+    featured: section(t("مختارات", "Featured"), featured.items, "/shop", priorityFor("featured")),
+    best: section(t("الأكثر مبيعاً", "Best sellers"), best.items, "/shop?sort=best", priorityFor("best")),
+  };
+
+  return (
+    <>
+      {order.map((k) => (
+        <Fragment key={k}>{blocks[k]}</Fragment>
+      ))}
 
       {latest.items.length === 0 && (
         <p className="mx-auto max-w-7xl px-6 py-16 text-center text-neutral-500">{t("المنتجات رح تنضاف قريباً.", "Products coming soon.")}</p>
       )}
+
+      {/* Per-store extra content (src/custom — never changed by the template). */}
+      <HomeExtra locale={locale} />
     </>
   );
 }

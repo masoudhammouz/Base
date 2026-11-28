@@ -19,7 +19,7 @@ npm run dev                 # المتجر: http://localhost:3000/ar  — الأ
 ## What's inside
 **Storefront:** home (banners, categories, new/featured/best sellers) · category & search with size/color/price/stock filters and sorting · product page (color gallery, sold-out sizes crossed, low-stock “only N left”, size guide, **size assistant** height/weight/fit, model info, delivery prices, exchange policy, notify-me, WhatsApp, share) · cart (saved in browser, re-priced from server) · one-page COD checkout with zones & coupons · order confirmation & tracking · optional customer accounts (orders, addresses, notifications, exchange requests) · static pages · sitemap, robots, OG, JSON-LD · Meta Pixel / GA.
 
-**Admin:** dashboard · orders (filters, status flow with automatic stock restore, item editing before shipping, tracking number, COD collected, WhatsApp confirmation, printable invoice/waybill, manual orders from Instagram/WhatsApp, exchange orders) · customers (history, notes, blocklist) · products (bilingual, variant matrix, images per color, duplicate) · categories with size charts · sizes & colors · inventory (adjust with reason, movement history, stock value) · purchases & suppliers · back-in-stock requests · coupons · banners · pages · reports (sales, profit, best sellers by product/size/color, source, zone, refusal rate) · CSV export · users & roles (owner/admin/staff) · settings.
+**Admin:** dashboard · orders (filters, status flow with automatic stock restore, item editing before shipping, tracking number, COD collected, WhatsApp confirmation, printable invoice/waybill, manual orders from Instagram/WhatsApp, exchange orders) · customers (history, notes, blocklist) · products (bilingual, variant matrix, images per color, duplicate) · categories with size charts · sizes & colors · inventory (adjust with reason, movement history, stock value) · **stocktake** (phone-friendly +/− counting sessions, undo, summary) · purchases & suppliers · back-in-stock requests · coupons · banners · pages · reports (sales, profit, best sellers by product/size/color, source, zone, refusal rate) · CSV export · users & roles (owner/admin/staff) · settings.
 
 ## Rules that matter
 - Stock changes ONLY through `moveStock()` in `src/lib/inventory.ts` (atomic, never below zero, logged).
@@ -39,7 +39,18 @@ npm run dev                 # المتجر: http://localhost:3000/ar  — الأ
 
 ## New store from this template
 Fork the repo → new Neon database → new `.env` → `npm install && npm run setup` → admin settings.
+
+Once per store copy (so template updates never overwrite the store's own `src/custom/`):
+```bash
+git remote add template https://github.com/masoudhammouz/Base.git   # if not added yet
+git config merge.ours.driver true
+```
 Pull template updates later with `git pull template main` then `npm run setup`.
 
+## Customizing one store (without touching template files)
+- **Settings → Look & colors:** colors, font (IBM Plex Sans Arabic / Cairo / Tajawal), corner style (sharp / rounded / pill), home-page sections order + on/off, size assistant on/off.
+- **`src/custom/`** — the only folder a store edits: `theme.css` (own CSS, loaded last) and `home-extra.tsx` (extra content at the end of the home page). See `src/custom/README.md`.
+  `.gitattributes` marks it `merge=ours`, so with the driver above `git pull template main` keeps the store's version.
+
 ## Later (not built yet)
-Wishlist · recently viewed · reviews · “complete the look” · Excel import · barcode labels · stocktake sheet · activity log · Busta API (adapter interface ready in `src/lib/shipping`).
+Wishlist · recently viewed · reviews · “complete the look” · Excel import · barcode labels · activity log · Busta API (adapter interface ready in `src/lib/shipping`).

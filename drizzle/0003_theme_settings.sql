@@ -1,0 +1,4 @@
+ALTER TABLE "settings" ADD COLUMN "font_family" varchar(40) DEFAULT 'IBM Plex Sans Arabic' NOT NULL;--> statement-breakpoint
+ALTER TABLE "settings" ADD COLUMN "radius" varchar(10) DEFAULT 'rounded' NOT NULL;--> statement-breakpoint
+ALTER TABLE "settings" ADD COLUMN "home_sections" jsonb DEFAULT '[{"key":"banners","enabled":true},{"key":"trust-bar","enabled":true},{"key":"categories","enabled":true},{"key":"new","enabled":true},{"key":"featured","enabled":true},{"key":"best","enabled":true}]'::jsonb NOT NULL;--> statement-breakpoint
+ALTER TABLE "settings" ADD COLUMN "show_size_assistant" boolean DEFAULT true NOT NULL;
