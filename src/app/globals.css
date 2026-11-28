@@ -1,26 +1,37 @@
 @import "tailwindcss";
+@import "@fontsource/ibm-plex-sans-arabic/400.css";
+@import "@fontsource/ibm-plex-sans-arabic/500.css";
+@import "@fontsource/ibm-plex-sans-arabic/700.css";
 
+/*
+ * Store colors come from the admin settings and are injected by the
+ * [locale] layout as --store-primary / --store-accent.
+ * Use them in Tailwind as bg-primary, text-accent, border-primary/20 ...
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --store-primary: #111827;
+  --store-accent: #c2410c;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-primary: var(--store-primary);
+  --color-accent: var(--store-accent);
+  --font-sans: "IBM Plex Sans Arabic", system-ui, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+/* Tailwind v4 defaults borders to currentColor; use a soft gray instead. */
+@layer base {
+  *, ::before, ::after { border-color: var(--color-neutral-200); }
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  @apply bg-white text-neutral-900 antialiased;
+}
+
+.input {
+  @apply w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20;
+}
+
+.btn-primary {
+  @apply inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white transition hover:opacity-90 disabled:opacity-50;
 }

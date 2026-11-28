@@ -1,0 +1,124 @@
+"use client";
+
+import { useActionState, useState } from "react";
+import { useTranslations } from "next-intl";
+import type { PublicSettings } from "@/lib/settings";
+import { saveSettings } from "./actions";
+
+type Field = keyof PublicSettings;
+
+export function SettingsForm({ settings }: { settings: PublicSettings }) {
+  const t = useTranslations("admin.settings");
+  const tc = useTranslations("common");
+  const [state, action, pending] = useActionState(saveSettings, undefined);
+  const bad = new Set(state && !state.ok ? state.fields ?? [] : []);
+
+  const text = (name: Field, opts: { dir?: "ltr" | "rtl"; type?: string; textarea?: boolean } = {}) => {
+    const value = (settings[name] ?? "") as string | number;
+    const cls = `input ${bad.has(name) ? "border-red-500 ring-2 ring-red-100" : ""}`;
+    return (
+      <label className="block space-y-1">
+        <span className="text-sm font-medium">{t(name)}</span>
+        {opts.textarea ? (
+          <textarea name={name} defaultValue={value} dir={opts.dir} rows={2} className={cls} />
+        ) : (
+          <input name={name} type={opts.type ?? "text"} defaultValue={value} dir={opts.dir} className={cls} />
+        )}
+      </label>
+    );
+  };
+
+  return (
+    <form action={action} className="space-y-6">
+      <Section title={t("identity")}>
+        {text("storeNameAr", { dir: "rtl" })}
+        {text("storeNameEn", { dir: "ltr" })}
+        {text("taglineAr", { dir: "rtl" })}
+        {text("taglineEn", { dir: "ltr" })}
+        {text("logoUrl", { dir: "ltr", type: "url" })}
+        {text("faviconUrl", { dir: "ltr", type: "url" })}
+        <p className="text-xs text-neutral-500 md:col-span-2">{t("uploadHint")}</p>
+      </Section>
+
+      <Section title={t("appearance")}>
+        <ColorField name="primaryColor" label={t("primaryColor")} initial={settings.primaryColor} />
+        <ColorField name="accentColor" label={t("accentColor")} initial={settings.accentColor} />
+      </Section>
+
+      <Section title={t("contact")}>
+        {text("phone", { dir: "ltr", type: "tel" })}
+        {text("whatsapp", { dir: "ltr", type: "tel" })}
+        {text("email", { dir: "ltr", type: "email" })}
+        <div className="hidden md:block" />
+        {text("addressAr", { dir: "rtl", textarea: true })}
+        {text("addressEn", { dir: "ltr", textarea: true })}
+      </Section>
+
+      <Section title={t("social")}>
+        {text("instagramUrl", { dir: "ltr", type: "url" })}
+        {text("facebookUrl", { dir: "ltr", type: "url" })}
+        {text("tiktokUrl", { dir: "ltr", type: "url" })}
+      </Section>
+
+      <Section title={t("inventory")}>
+        <label className="block space-y-1">
+          <span className="text-sm font-medium">{t("currencyCode")}</span>
+          <select name="currencyCode" defaultValue={settings.currencyCode} className="input">
+            <option value="ILS">₪ ILS</option>
+            <option value="JOD">JOD</option>
+            <option value="USD">$ USD</option>
+            <option value="EUR">€ EUR</option>
+          </select>
+        </label>
+        {text("lowStockThreshold", { type: "number" })}
+      </Section>
+
+      <div className="sticky bottom-0 flex items-center gap-3 border-t bg-neutral-50/90 py-4 backdrop-blur">
+        <button type="submit" disabled={pending} className="btn-primary min-w-28">
+          {pending ? tc("saving") : tc("save")}
+        </button>
+        {state?.ok && <span className="text-sm text-green-700">✓ {tc("saved")}</span>}
+        {state && !state.ok && (
+          <span role="alert" className="text-sm text-red-600">
+            {state.error === "invalid" ? t("invalid") : tc("errorGeneric")}
+          </span>
+        )}
+      </div>
+    </form>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <fieldset className="rounded-2xl border bg-white p-5">
+      <legend className="px-2 text-base font-semibold">{title}</legend>
+      <div className="grid gap-4 md:grid-cols-2">{children}</div>
+    </fieldset>
+  );
+}
+
+function ColorField({ name, label, initial }: { name: string; label: string; initial: string }) {
+  const [value, setValue] = useState(initial);
+  return (
+    <label className="block space-y-1">
+      <span className="text-sm font-medium">{label}</span>
+      <div className="flex items-center gap-2">
+        <input
+          type="color"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          className="h-10 w-14 cursor-pointer rounded border"
+          aria-label={label}
+        />
+        <input
+          name={name}
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          pattern="^#[0-9a-fA-F]{6}$"
+          dir="ltr"
+          className="input font-mono"
+        />
+      </div>
+    </label>
+  );
+}

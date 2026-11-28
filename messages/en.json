@@ -1,0 +1,71 @@
+{
+  "common": {
+    "language": "العربية",
+    "save": "Save",
+    "saving": "Saving…",
+    "saved": "Saved",
+    "logout": "Log out",
+    "viewStore": "View store",
+    "soon": "Soon",
+    "errorGeneric": "Something went wrong, please try again"
+  },
+  "store": {
+    "welcome": "Welcome to {name}",
+    "comingSoon": "Our store is getting ready. See you soon!",
+    "contactUs": "Contact us"
+  },
+  "admin": {
+    "panel": "Admin panel",
+    "nav": {
+      "dashboard": "Dashboard",
+      "products": "Products",
+      "inventory": "Inventory",
+      "orders": "Orders",
+      "shipping": "Shipping",
+      "customers": "Customers",
+      "settings": "Settings"
+    },
+    "login": {
+      "title": "Admin login",
+      "email": "Email",
+      "password": "Password",
+      "submit": "Log in",
+      "invalid": "Wrong email or password",
+      "tooMany": "Too many attempts, wait a minute and try again"
+    },
+    "dashboard": {
+      "title": "Dashboard",
+      "hello": "Hi {name} 👋",
+      "intro": "This is your store's control panel. Start with the store settings; the other sections will be added step by step.",
+      "goSettings": "Store settings"
+    },
+    "settings": {
+      "title": "Store settings",
+      "identity": "Store identity",
+      "appearance": "Look & colors",
+      "contact": "Contact info",
+      "social": "Social media",
+      "inventory": "Inventory & currency",
+      "storeNameAr": "Store name (Arabic)",
+      "storeNameEn": "Store name (English)",
+      "taglineAr": "Tagline (Arabic)",
+      "taglineEn": "Tagline (English)",
+      "logoUrl": "Logo URL",
+      "faviconUrl": "Favicon URL",
+      "uploadHint": "Direct image upload comes with the Products phase",
+      "primaryColor": "Primary color",
+      "accentColor": "Accent color",
+      "phone": "Phone",
+      "whatsapp": "WhatsApp",
+      "email": "Email",
+      "addressAr": "Address (Arabic)",
+      "addressEn": "Address (English)",
+      "instagramUrl": "Instagram",
+      "facebookUrl": "Facebook",
+      "tiktokUrl": "TikTok",
+      "currencyCode": "Currency",
+      "lowStockThreshold": "Low-stock alert at",
+      "invalid": "Some fields are invalid, please check them"
+    }
+  }
+}

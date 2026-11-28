@@ -1,0 +1,82 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { db, schema } from "@/db";
+import { AuthError, requireUser } from "@/lib/auth";
+
+export type SettingsState =
+  | { ok: true; at: number }
+  | { ok: false; error: "invalid" | "forbidden" | "generic"; fields?: string[] }
+  | undefined;
+
+const optionalText = (max: number) =>
+  z.string().trim().max(max).transform((v) => (v === "" ? null : v));
+const optionalUrl = z
+  .string()
+  .trim()
+  .max(500)
+  .refine((v) => v === "" || /^https?:\/\//i.test(v), "url")
+  .transform((v) => (v === "" ? null : v));
+const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+const phone = z
+  .string()
+  .trim()
+  .max(32)
+  .refine((v) => v === "" || /^\+?[0-9\s-]{6,20}$/.test(v), "phone")
+  .transform((v) => (v === "" ? null : v));
+
+const SettingsSchema = z.object({
+  storeNameAr: z.string().trim().min(1).max(120),
+  storeNameEn: z.string().trim().min(1).max(120),
+  taglineAr: optionalText(255),
+  taglineEn: optionalText(255),
+  logoUrl: optionalUrl,
+  faviconUrl: optionalUrl,
+  primaryColor: hex,
+  accentColor: hex,
+  phone,
+  whatsapp: phone,
+  email: z
+    .string()
+    .trim()
+    .max(160)
+    .refine((v) => v === "" || z.email().safeParse(v).success, "email")
+    .transform((v) => (v === "" ? null : v)),
+  addressAr: optionalText(500),
+  addressEn: optionalText(500),
+  instagramUrl: optionalUrl,
+  facebookUrl: optionalUrl,
+  tiktokUrl: optionalUrl,
+  currencyCode: z.enum(["ILS", "JOD", "USD", "EUR"]),
+  lowStockThreshold: z.coerce.number().int().min(0).max(1000),
+});
+
+export async function saveSettings(_prev: SettingsState, formData: FormData): Promise<SettingsState> {
+  try {
+    await requireUser("admin");
+  } catch (e) {
+    if (e instanceof AuthError) return { ok: false, error: "forbidden" };
+    throw e;
+  }
+
+  const parsed = SettingsSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) {
+    return { ok: false, error: "invalid", fields: parsed.error.issues.map((i) => String(i.path[0])) };
+  }
+
+  try {
+    await db
+      .insert(schema.settings)
+      .values({ id: 1, ...parsed.data })
+      .onConflictDoUpdate({ target: schema.settings.id, set: parsed.data });
+  } catch (e) {
+    console.error("saveSettings failed", e);
+    return { ok: false, error: "generic" };
+  }
+
+  // Store name, colors and contact info appear on every page.
+  revalidatePath("/", "layout");
+  return { ok: true, at: Date.now() };
+}
+
