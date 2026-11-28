@@ -37,8 +37,8 @@ const SaleSchema = z.object({
 });
 
 function done(locale: string, msg: string): never {
-  revalidatePath("/[locale]/admin/sales", "layout");
-  revalidatePath("/[locale]/admin/products/[id]", "page");
+  revalidatePath("/[locale]/admin/(panel)/sales", "layout");
+  revalidatePath("/[locale]/admin/(panel)/products/[id]", "page");
   redirect(`/${locale === "en" ? "en" : "ar"}/admin/sales?${msg}=1`);
 }
 

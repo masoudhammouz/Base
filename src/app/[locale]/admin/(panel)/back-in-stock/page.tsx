@@ -14,7 +14,7 @@ async function markNotified(fd: FormData) {
   "use server";
   await requireUser("staff");
   await db.update(schema.backInStockRequests).set({ notifiedAt: new Date() }).where(eq(schema.backInStockRequests.id, Number(fd.get("id"))));
-  revalidatePath("/[locale]/admin/back-in-stock", "page");
+  revalidatePath("/[locale]/admin/(panel)/back-in-stock", "page");
 }
 
 export default async function BackInStockPage({ params }: PageProps<"/[locale]/admin/back-in-stock">) {

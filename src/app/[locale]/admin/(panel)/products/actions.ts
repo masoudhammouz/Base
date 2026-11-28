@@ -6,7 +6,7 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
 import { adminAction, UserError, zf } from "@/lib/action";
-import { requireUser } from "@/lib/auth";
+import { AuthError, requireUser } from "@/lib/auth";
 import { invalidate } from "@/lib/cache";
 import { moveStock } from "@/lib/inventory";
 import { formDataObject, slugify } from "@/lib/utils";
@@ -181,46 +181,86 @@ export async function addProductImages(productId: number, urls: string[]) {
     .where(eq(schema.productImages.productId, productId));
   await db.insert(schema.productImages).values(clean.map((url, i) => ({ productId, url, sortOrder: max + 1 + i })));
   invalidate("catalog");
-  revalidatePath("/[locale]/admin/products/[id]", "page");
+  revalidatePath("/[locale]/admin/(panel)/products/[id]", "page");
 }
 
-export async function updateProductImage(fd: FormData) {
-  await requireUser("admin");
-  const id = Number(fd.get("id"));
-  const productId = Number(fd.get("productId"));
-  const color = String(fd.get("attributeValueId") ?? "");
-  const move = String(fd.get("move") ?? "");
+/**
+ * Image actions for the admin images manager (images-manager.tsx). Called
+ * from a client component, so they return a result instead of throwing: the
+ * UI shows pending → saved / error for every tap.
+ */
+export type ImageActionResult = { ok: true } | { ok: false; message: string };
 
-  if (move) {
+const ImageRef = z.object({ productId: z.number().int().positive(), imageId: z.number().int().positive() });
+const ImageMove = ImageRef.extend({ to: z.enum(["up", "down", "first"]) });
+const ImageColor = ImageRef.extend({ attributeValueId: z.number().int().positive().nullable() });
+
+async function imageAction<S extends z.ZodType>(schemaIn: S, input: unknown, fn: (d: z.infer<S>) => Promise<string | void>): Promise<ImageActionResult> {
+  try {
+    await requireUser("admin");
+  } catch (e) {
+    if (e instanceof AuthError) return { ok: false, message: "غير مسموح / Not allowed" };
+    throw e;
+  }
+  const parsed = schemaIn.safeParse(input);
+  if (!parsed.success) return { ok: false, message: "طلب غير صحيح / Invalid request" };
+  try {
+    const err = await fn(parsed.data);
+    if (err) return { ok: false, message: err };
+  } catch (e) {
+    console.error("image action failed", e);
+    return { ok: false, message: "صار خطأ، جرّب كمان مرة / Something went wrong, try again" };
+  }
+  invalidate("catalog");
+  revalidatePath("/[locale]/admin/(panel)/products/[id]", "page");
+  return { ok: true };
+}
+
+/** Move an image one step earlier/later, or to the front (= main image). Order is saved as sortOrder 0..n. */
+export async function moveProductImage(input: { productId: number; imageId: number; to: "up" | "down" | "first" }) {
+  return imageAction(ImageMove, input, async ({ productId, imageId, to }) => {
     const images = await db.query.productImages.findMany({
       where: eq(schema.productImages.productId, productId),
       orderBy: (i, { asc }) => [asc(i.sortOrder), asc(i.id)],
+      columns: { id: true },
     });
-    const idx = images.findIndex((i) => i.id === id);
-    const swap = move === "up" ? idx - 1 : idx + 1;
-    if (idx >= 0 && swap >= 0 && swap < images.length) {
-      [images[idx], images[swap]] = [images[swap], images[idx]];
-      await db.transaction(async (tx) => {
-        for (const [i, im] of images.entries()) {
-          await tx.update(schema.productImages).set({ sortOrder: i }).where(eq(schema.productImages.id, im.id));
-        }
-      });
+    const idx = images.findIndex((i) => i.id === imageId);
+    if (idx < 0) return "الصورة مش موجودة / Image not found";
+    const order = images.map((i) => i.id);
+    if (to === "first") {
+      order.splice(idx, 1);
+      order.unshift(imageId);
+    } else {
+      const swap = to === "up" ? idx - 1 : idx + 1;
+      if (swap < 0 || swap >= order.length) return;
+      [order[idx], order[swap]] = [order[swap], order[idx]];
     }
-  } else {
-    await db
-      .update(schema.productImages)
-      .set({ attributeValueId: color ? Number(color) : null })
-      .where(and(eq(schema.productImages.id, id), eq(schema.productImages.productId, productId)));
-  }
-  invalidate("catalog");
-  revalidatePath("/[locale]/admin/products/[id]", "page");
+    await db.transaction(async (tx) => {
+      for (const [i, id] of order.entries()) await tx.update(schema.productImages).set({ sortOrder: i }).where(eq(schema.productImages.id, id));
+    });
+  });
 }
 
-export async function deleteProductImage(fd: FormData) {
-  await requireUser("admin");
-  await db.delete(schema.productImages).where(eq(schema.productImages.id, Number(fd.get("id"))));
-  invalidate("catalog");
-  revalidatePath("/[locale]/admin/products/[id]", "page");
+/** Link an image to a color value (null = all colors). */
+export async function setProductImageColor(input: { productId: number; imageId: number; attributeValueId: number | null }) {
+  return imageAction(ImageColor, input, async ({ productId, imageId, attributeValueId }) => {
+    const res = await db
+      .update(schema.productImages)
+      .set({ attributeValueId })
+      .where(and(eq(schema.productImages.id, imageId), eq(schema.productImages.productId, productId)))
+      .returning({ id: schema.productImages.id });
+    if (!res.length) return "الصورة مش موجودة / Image not found";
+  });
+}
+
+export async function removeProductImage(input: { productId: number; imageId: number }) {
+  return imageAction(ImageRef, input, async ({ productId, imageId }) => {
+    const res = await db
+      .delete(schema.productImages)
+      .where(and(eq(schema.productImages.id, imageId), eq(schema.productImages.productId, productId)))
+      .returning({ id: schema.productImages.id });
+    if (!res.length) return "الصورة مش موجودة / Image not found";
+  });
 }
 
 /* ───────────── Product-level ───────────── */

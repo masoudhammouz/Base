@@ -42,7 +42,7 @@ async function saveZone(fd: FormData) {
   if (id) await db.update(schema.shippingZones).set(values).where(eq(schema.shippingZones.id, Number(id)));
   else await db.insert(schema.shippingZones).values(values);
   invalidate("zones");
-  revalidatePath("/[locale]/admin/shipping", "page");
+  revalidatePath("/[locale]/admin/(panel)/shipping", "page");
 }
 
 export default async function ShippingPage({ params }: PageProps<"/[locale]/admin/shipping">) {

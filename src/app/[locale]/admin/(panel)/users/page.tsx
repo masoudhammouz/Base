@@ -26,7 +26,7 @@ async function addUser(fd: FormData) {
   const exists = await db.query.users.findFirst({ where: eq(schema.users.email, d.data.email) });
   if (exists) redirect(`/${locale}/admin/users?error=exists`);
   await db.insert(schema.users).values({ name: d.data.name, email: d.data.email, role: d.data.role, passwordHash: await hashPassword(d.data.password) });
-  revalidatePath("/[locale]/admin/users", "page");
+  revalidatePath("/[locale]/admin/(panel)/users", "page");
   redirect(`/${locale}/admin/users?saved=1`);
 }
 
@@ -46,7 +46,7 @@ async function updateUser(fd: FormData) {
     patch.passwordHash = await hashPassword(pw);
   }
   await db.update(schema.users).set(patch).where(eq(schema.users.id, id));
-  revalidatePath("/[locale]/admin/users", "page");
+  revalidatePath("/[locale]/admin/(panel)/users", "page");
   redirect(`/${locale}/admin/users?saved=1`);
 }
 

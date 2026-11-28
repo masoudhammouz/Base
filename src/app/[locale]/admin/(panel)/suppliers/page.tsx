@@ -27,7 +27,7 @@ async function saveSupplier(fd: FormData) {
   const values = { name: v.name, phone: v.phone || null, country: v.country || null, notes: v.notes || null };
   if (id) await db.update(schema.suppliers).set(values).where(eq(schema.suppliers.id, Number(id)));
   else await db.insert(schema.suppliers).values(values);
-  revalidatePath("/[locale]/admin/suppliers", "page");
+  revalidatePath("/[locale]/admin/(panel)/suppliers", "page");
 }
 
 export default async function SuppliersPage({ params, searchParams }: PageProps<"/[locale]/admin/suppliers">) {

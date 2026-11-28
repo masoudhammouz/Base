@@ -28,5 +28,5 @@ export const adjustStock = adminAction("staff", AdjustSchema, async (d, user) =>
   }
   if (before.stockQuantity === 0 && before.stockQuantity + delta > 0) await notifyBackInStock([d.variantId]);
   invalidate("catalog");
-  revalidatePath("/[locale]/admin/inventory/[id]", "page");
+  revalidatePath("/[locale]/admin/(panel)/inventory/[id]", "page");
 });

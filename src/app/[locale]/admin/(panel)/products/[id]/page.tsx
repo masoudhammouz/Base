@@ -5,7 +5,6 @@ import { db, schema } from "@/db";
 import { requirePageUser } from "@/lib/auth";
 import { tr } from "@/lib/t";
 import { pick } from "@/lib/localized";
-import { img } from "@/lib/images";
 import { cloudinaryConfigured } from "@/lib/cloudinary";
 import { getSettings } from "@/lib/settings";
 import { variantLabel } from "@/lib/variants";
@@ -16,15 +15,8 @@ import { Badge, Card, PageHeader } from "@/components/ui";
 import { ConfirmForm } from "@/components/form";
 import { ProductForm } from "../product-form";
 import { ImagesUploader } from "../images-uploader";
-import {
-  deleteProduct,
-  deleteProductImage,
-  deleteVariant,
-  duplicateProduct,
-  generateVariants,
-  updateProductImage,
-  updateVariant,
-} from "../actions";
+import { ImagesManager } from "../images-manager";
+import { deleteProduct, deleteVariant, duplicateProduct, generateVariants, updateVariant } from "../actions";
 
 export default async function ProductEditPage({ params, searchParams }: PageProps<"/[locale]/admin/products/[id]">) {
   const { locale, id } = await params;
@@ -231,50 +223,11 @@ export default async function ProductEditPage({ params, searchParams }: PageProp
 
           <Card title={t("الصور", "Images")}>
             <ImagesUploader productId={product.id} canUpload={cloudinaryConfigured()} />
-            {product.images.length > 0 && (
-              <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4">
-                {product.images.map((im, i) => (
-                  <div key={im.id} className="space-y-2 rounded-xl border p-2">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={img(im.url, 320)} alt="" className="aspect-[3/4] w-full rounded-lg object-cover" />
-                    {i === 0 && <Badge color="primary">{t("الرئيسية", "Main")}</Badge>}
-                    {colorAttr && (
-                      <form action={updateProductImage} className="flex gap-1">
-                        <input type="hidden" name="id" value={im.id} />
-                        <input type="hidden" name="productId" value={product.id} />
-                        <select name="attributeValueId" defaultValue={im.attributeValueId ?? ""} className="input py-1 text-xs">
-                          <option value="">{t("كل الألوان", "All colors")}</option>
-                          {colorAttr.values.map((c) => (
-                            <option key={c.id} value={c.id}>
-                              {pick(c, "value", locale)}
-                            </option>
-                          ))}
-                        </select>
-                        <button className="btn-secondary px-2 py-1 text-xs">✓</button>
-                      </form>
-                    )}
-                    <div className="flex items-center justify-between">
-                      <div className="flex gap-1">
-                        {(["up", "down"] as const).map((m) => (
-                          <form key={m} action={updateProductImage}>
-                            <input type="hidden" name="id" value={im.id} />
-                            <input type="hidden" name="productId" value={product.id} />
-                            <input type="hidden" name="move" value={m} />
-                            <button className="btn-secondary px-2 py-0.5 text-xs" aria-label={m}>
-                              {m === "up" ? (locale === "ar" ? "→" : "←") : locale === "ar" ? "←" : "→"}
-                            </button>
-                          </form>
-                        ))}
-                      </div>
-                      <ConfirmForm action={deleteProductImage} confirmText={t("حذف الصورة؟", "Delete image?")}>
-                        <input type="hidden" name="id" value={im.id} />
-                        <button className="text-xs text-red-600">{t("حذف", "Delete")}</button>
-                      </ConfirmForm>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
+            <ImagesManager
+              productId={product.id}
+              images={product.images.map((im) => ({ id: im.id, url: im.url, attributeValueId: im.attributeValueId }))}
+              colors={colorAttr ? colorAttr.values.map((c) => ({ id: c.id, label: pick(c, "value", locale) })) : null}
+            />
           </Card>
         </>
       )}

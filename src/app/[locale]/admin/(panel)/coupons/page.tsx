@@ -51,7 +51,7 @@ async function saveCoupon(fd: FormData) {
   if (clash && String(clash.id) !== v.id) redirect(`/${locale}/admin/coupons?error=exists`);
   if (v.id) await db.update(schema.coupons).set(values).where(eq(schema.coupons.id, Number(v.id)));
   else await db.insert(schema.coupons).values(values);
-  revalidatePath("/[locale]/admin/coupons", "page");
+  revalidatePath("/[locale]/admin/(panel)/coupons", "page");
   redirect(`/${locale}/admin/coupons`);
 }
 

@@ -70,7 +70,7 @@ export async function undoLast(sessionId: number): Promise<UndoActionResult> {
     const user = await requireUser("staff");
     const sid = id.parse(sessionId);
     const res = await st.undoLast(user.id, sid);
-    revalidatePath("/[locale]/admin/stocktake", "page");
+    revalidatePath("/[locale]/admin/(panel)/stocktake", "page");
     return { ok: true, ...res };
   } catch (e) {
     return { ok: false, message: errorMessage(e) };

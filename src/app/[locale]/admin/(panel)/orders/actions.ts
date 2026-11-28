@@ -24,7 +24,7 @@ export async function setOrderStatus(fd: FormData) {
     console.error(e);
     back(fd, id, "?error=status");
   }
-  revalidatePath("/[locale]/admin/orders", "layout");
+  revalidatePath("/[locale]/admin/(panel)/orders", "layout");
   back(fd, id, "?saved=1");
 }
 
@@ -50,7 +50,7 @@ export async function updateOrderMeta(fd: FormData) {
     patch.exchangeRequestNote = null;
   }
   await db.update(schema.orders).set(patch).where(eq(schema.orders.id, id));
-  revalidatePath("/[locale]/admin/orders", "layout");
+  revalidatePath("/[locale]/admin/(panel)/orders", "layout");
   back(fd, id, "?saved=1");
 }
 
@@ -63,7 +63,7 @@ export async function saveOrderItems(orderId: number, items: { variantId: number
     console.error(e);
     return { error: "failed" };
   }
-  revalidatePath("/[locale]/admin/orders", "layout");
+  revalidatePath("/[locale]/admin/(panel)/orders", "layout");
   redirect(`/${locale === "en" ? "en" : "ar"}/admin/orders/${orderId}?saved=1`);
 }
 
@@ -137,6 +137,6 @@ export async function createManualOrder(input: z.infer<typeof ManualSchema>) {
       .set({ exchangeRequestedAt: null })
       .where(and(eq(schema.orders.id, d.exchangeOfOrderId)));
   }
-  revalidatePath("/[locale]/admin/orders", "layout");
+  revalidatePath("/[locale]/admin/(panel)/orders", "layout");
   redirect(`/${d.locale}/admin/orders/${orderId}?created=1`);
 }

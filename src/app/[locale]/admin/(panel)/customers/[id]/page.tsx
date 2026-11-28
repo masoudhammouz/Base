@@ -26,7 +26,7 @@ async function updateCustomer(fd: FormData) {
     patch.blockReason = null;
   }
   await db.update(schema.customers).set(patch).where(eq(schema.customers.id, id));
-  revalidatePath("/[locale]/admin/customers/[id]", "page");
+  revalidatePath("/[locale]/admin/(panel)/customers/[id]", "page");
 }
 
 export default async function CustomerPage({ params }: PageProps<"/[locale]/admin/customers/[id]">) {
