@@ -176,6 +176,11 @@ export type HomePageProps = {
   categories: HomeCategory[];
   /** True when `categories` is the admin's hand-picked list. */
   categoriesPicked: boolean;
+  /**
+   * The full visible category tree (top level → children), each node with
+   * productCount — the same tree the Header and Footer get. Names are nameAr/nameEn.
+   */
+  categoryTree: CategoryNode[];
   newArrivals: ProductCardData[];
   /** Hand-picked products (admin → Home page), else products flagged "featured". */
   featured: ProductCardData[];

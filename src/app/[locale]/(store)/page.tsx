@@ -59,6 +59,7 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
       }))}
       categories={(pickedCats.length ? pickedCats : tree).map(toHomeCat)}
       categoriesPicked={pickedCats.length > 0}
+      categoryTree={tree}
       newArrivals={card(latest.items)}
       featured={card(featuredItems)}
       featuredPicked={!!picked?.items.length}
