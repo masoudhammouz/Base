@@ -82,6 +82,7 @@ export async function Listing({
             {g.values.map((val) => (
               <label
                 key={val.id}
+                data-filter-chip=""
                 className="flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary has-[:checked]:text-white"
               >
                 <input type="checkbox" name="v" value={val.id} defaultChecked={selected.has(val.id)} className="sr-only" />
@@ -128,7 +129,8 @@ export async function Listing({
         <aside className="hidden lg:block">{filterForm}</aside>
 
         <div>
-          <div className="mb-4 flex items-center justify-between gap-3">
+          {/* data-* hooks let store themes (src/custom/theme.css) style the toolbar and chips without class selectors. */}
+          <div data-listing-toolbar="" className="mb-4 flex items-center justify-between gap-3">
             <details className="lg:hidden">
               <summary className="btn-secondary cursor-pointer list-none">
                 {t("فلترة", "Filters")}

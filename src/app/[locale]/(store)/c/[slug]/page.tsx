@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
-import { getCategory } from "@/lib/catalog";
+import { getCategory, getCategoryTree } from "@/lib/catalog";
 import { pick } from "@/lib/localized";
 import { img } from "@/lib/images";
 import { Listing } from "@/components/store/listing";
@@ -23,7 +23,7 @@ export default async function CategoryPage({ params, searchParams }: PageProps<"
   const { locale, slug } = await params;
   const sp = await searchParams;
   setRequestLocale(locale);
-  const c = await getCategory(decodeURIComponent(slug));
+  const [c, tree] = await Promise.all([getCategory(decodeURIComponent(slug)), getCategoryTree()]);
   if (!c) notFound();
   return (
     <Listing
@@ -46,6 +46,7 @@ export default async function CategoryPage({ params, searchParams }: PageProps<"
             parent: c.parent ? { id: c.parent.id, slug: c.parent.slug, name: pick(c.parent, "name", locale) } : null,
             productCount: c.productCount,
           }}
+          categoryTree={tree}
         />
       }
     />

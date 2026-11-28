@@ -211,6 +211,12 @@ export type CategoryHeaderProps = {
     /** Published products in this category and its sub-categories. */
     productCount: number;
   };
+  /**
+   * The full visible category tree (top level → children, with productCount) —
+   * the same one Header/Footer/HomePage get. Lets a header link related
+   * categories (e.g. the same team under other parents). Names are nameAr/nameEn.
+   */
+  categoryTree: CategoryNode[];
 };
 
 /* ───────────── Product page ───────────── */
