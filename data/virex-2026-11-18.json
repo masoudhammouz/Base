@@ -1,0 +1,116 @@
+{
+  "supplier": "VIREX",
+  "reference": "VIREX-2026-11-18",
+  "egpPerIls": 17.52,
+  "shippingPerPieceIls": 4.8,
+  "colors": [
+    { "code": "BLK", "en": "Black", "ar": "أسود", "hex": "#111111" },
+    { "code": "CHR", "en": "Charcoal", "ar": "رمادي غامق", "hex": "#3A3A3C" },
+    { "code": "NVY", "en": "Navy", "ar": "كحلي", "hex": "#1E2A44" },
+    { "code": "CRM", "en": "Cream", "ar": "سكري", "hex": "#F1E9DA" },
+    { "code": "PNK", "en": "Pink", "ar": "بينك", "hex": "#F3A6C0" },
+    { "code": "LGR", "en": "Light Gray", "ar": "رمادي فاتح", "hex": "#C9CACC" },
+    { "code": "PTR", "en": "Petrol", "ar": "بترولي", "hex": "#1F4E5A" },
+    { "code": "BRG", "en": "Burgundy", "ar": "بيرجندي", "hex": "#6B1A2C" }
+  ],
+  "categories": [
+    { "slug": "hoodies", "ar": "هوديز", "en": "Hoodies", "sort": 0 },
+    { "slug": "sweatshirts", "ar": "راوند", "en": "Sweatshirts", "sort": 1 },
+    { "slug": "jackets", "ar": "جاكيتات", "en": "Jackets", "sort": 2 },
+    { "slug": "pants", "ar": "بناطيل", "en": "Pants", "sort": 3 }
+  ],
+  "products": [
+    {
+      "slug": "virex-plain-hoodie",
+      "skuPrefix": "HD",
+      "category": "hoodies",
+      "nameAr": "هودي سادة",
+      "nameEn": "Plain Hoodie",
+      "descriptionAr": "هودي سادة بقصّة واسعة مريحة، قماش ثقيل ودافئ للشتاء. بيتنسّق مع البنطلون بنفس اللون كطقم.",
+      "descriptionEn": "Plain relaxed-fit hoodie in a heavy, warm fabric. Pairs with the matching pants as a set.",
+      "sellPrice": 109,
+      "unitCostEGP": 580,
+      "lines": {
+        "BLK": { "S": 4, "M": 10, "L": 11, "XL": 7 },
+        "CHR": { "S": 3, "M": 8, "L": 8, "XL": 5 },
+        "NVY": { "S": 2, "M": 5, "L": 5, "XL": 3 },
+        "CRM": { "S": 4, "M": 6, "L": 4, "XL": 1 }
+      }
+    },
+    {
+      "slug": "people-poison-hoodie",
+      "skuPrefix": "HDPP",
+      "category": "hoodies",
+      "nameAr": "هودي People Poison",
+      "nameEn": "People Poison Hoodie",
+      "descriptionAr": "هودي مطبوع بتصميم People Poison، لون بترولي. قطعة وحدة بس.",
+      "descriptionEn": "Printed People Poison hoodie in petrol blue. One piece only.",
+      "sellPrice": 129,
+      "unitCostEGP": 640,
+      "lines": { "PTR": { "L": 1 } }
+    },
+    {
+      "slug": "virex-define-your-style-hoodie",
+      "skuPrefix": "HDVX",
+      "category": "hoodies",
+      "nameAr": "هودي VIREX Define Your Style",
+      "nameEn": "VIREX Define Your Style Hoodie",
+      "descriptionAr": "هودي مطبوع بتصميم VIREX Define Your Style، لون بيرجندي. قطعة وحدة بس.",
+      "descriptionEn": "Printed VIREX Define Your Style hoodie in burgundy. One piece only.",
+      "sellPrice": 129,
+      "unitCostEGP": 640,
+      "lines": { "BRG": { "M": 1 } }
+    },
+    {
+      "slug": "virex-plain-sweatshirt",
+      "skuPrefix": "SW",
+      "category": "sweatshirts",
+      "nameAr": "راوند سادة",
+      "nameEn": "Plain Sweatshirt",
+      "descriptionAr": "سويت شيرت (راوند) سادة بقصّة واسعة، ناعم ودافئ، مناسب للبس اليومي.",
+      "descriptionEn": "Plain relaxed-fit crewneck sweatshirt, soft and warm for everyday wear.",
+      "sellPrice": 89,
+      "unitCostEGP": 485,
+      "lines": {
+        "BLK": { "S": 2, "M": 4, "L": 3, "XL": 2 },
+        "NVY": { "S": 1, "M": 3, "L": 3, "XL": 1 },
+        "CRM": { "S": 3, "M": 4, "L": 2, "XL": 1 },
+        "PNK": { "S": 4, "M": 5, "L": 2 }
+      }
+    },
+    {
+      "slug": "virex-zip-jacket",
+      "skuPrefix": "JK",
+      "category": "jackets",
+      "nameAr": "جاكيت سحّاب",
+      "nameEn": "Zip-Up Jacket",
+      "descriptionAr": "جاكيت بسحّاب وكابيشون، قماش ثقيل ودافئ. بيتنسّق مع البنطلون بنفس اللون كطقم كامل.",
+      "descriptionEn": "Hooded zip-up jacket in a heavy, warm fabric. Pairs with the matching pants as a full set.",
+      "sellPrice": 119,
+      "unitCostEGP": 685,
+      "lines": {
+        "BLK": { "S": 2, "M": 4, "L": 3, "XL": 3 },
+        "CHR": { "S": 1, "M": 3, "L": 3, "XL": 2 },
+        "NVY": { "S": 1, "M": 3, "L": 2, "XL": 1 },
+        "LGR": { "S": 1, "M": 2 }
+      }
+    },
+    {
+      "slug": "virex-sweatpants",
+      "skuPrefix": "PT",
+      "category": "pants",
+      "nameAr": "بنطلون رياضي",
+      "nameEn": "Sweatpants",
+      "descriptionAr": "بنطلون رياضي واسع ومريح بخصر مطاط. بيتنسّق مع الهودي أو الجاكيت بنفس اللون.",
+      "descriptionEn": "Relaxed sweatpants with an elastic waist. Pairs with the matching hoodie or jacket.",
+      "sellPrice": 89,
+      "unitCostEGP": 515,
+      "lines": {
+        "BLK": { "S": 3, "M": 5, "L": 4, "XL": 4 },
+        "CHR": { "S": 2, "M": 3, "L": 4, "XL": 2 },
+        "NVY": { "S": 1, "M": 3, "L": 3, "XL": 2 },
+        "LGR": { "S": 2, "M": 2, "L": 1 }
+      }
+    }
+  ]
+}
