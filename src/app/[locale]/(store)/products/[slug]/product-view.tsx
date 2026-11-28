@@ -6,7 +6,7 @@ import type { ProductDetail, Zone } from "@/lib/catalog";
 import { useT } from "@/lib/use-t";
 import { img, srcSet } from "@/lib/images";
 import { formatPrice, waLink } from "@/lib/utils";
-import { recommendSize, type Fit } from "@/lib/size-assistant";
+import { chartHasHeights, chartHasWeights, recommendSize, type Fit } from "@/lib/size-assistant";
 import { useCart } from "@/components/store/cart";
 import { requestBackInStock } from "../../actions";
 
@@ -433,7 +433,9 @@ function SizeDialog({
   const [height, setHeight] = useState("");
   const [weight, setWeight] = useState("");
   const [fit, setFit] = useState<Fit>("regular");
-  const hasRanges = chart.rows.some((r) => r.heightMin != null || r.weightMin != null || r.heightMax != null || r.weightMax != null);
+  const hasHeights = chartHasHeights(chart);
+  const hasWeights = chartHasWeights(chart);
+  const hasRanges = hasHeights || hasWeights;
   const result = recommendSize(chart, Number(height), Number(weight), fit);
 
   return (
@@ -457,15 +459,19 @@ function SizeDialog({
 
         {tab === "assistant" && hasRanges ? (
           <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-3">
-              <label className="space-y-1 text-sm">
-                <span className="font-medium">{t("طولك (سم)", "Height (cm)")}</span>
-                <input type="number" inputMode="numeric" value={height} onChange={(e) => setHeight(e.target.value)} placeholder="175" className="input" />
-              </label>
-              <label className="space-y-1 text-sm">
-                <span className="font-medium">{t("وزنك (كغ)", "Weight (kg)")}</span>
-                <input type="number" inputMode="numeric" value={weight} onChange={(e) => setWeight(e.target.value)} placeholder="70" className="input" />
-              </label>
+            <div className={`grid gap-3 ${hasHeights && hasWeights ? "grid-cols-2" : "grid-cols-1"}`}>
+              {hasHeights && (
+                <label className="space-y-1 text-sm">
+                  <span className="font-medium">{t("طولك (سم)", "Height (cm)")}</span>
+                  <input type="number" inputMode="numeric" value={height} onChange={(e) => setHeight(e.target.value)} placeholder="175" className="input" />
+                </label>
+              )}
+              {hasWeights && (
+                <label className="space-y-1 text-sm">
+                  <span className="font-medium">{t("وزنك (كغ)", "Weight (kg)")}</span>
+                  <input type="number" inputMode="numeric" value={weight} onChange={(e) => setWeight(e.target.value)} placeholder="70" className="input" />
+                </label>
+              )}
             </div>
             <div>
               <p className="mb-2 text-sm font-medium">{t("كيف بتحب اللبسة؟", "How do you like it to fit?")}</p>
@@ -493,7 +499,9 @@ function SizeDialog({
                 </button>
               </div>
             ) : (
-              <p className="text-center text-sm text-neutral-500">{t("دخّل طولك ووزنك", "Enter your height and weight")}</p>
+              <p className="text-center text-sm text-neutral-500">
+                {hasHeights && hasWeights ? t("دخّل طولك ووزنك", "Enter your height and weight") : hasHeights ? t("دخّل طولك", "Enter your height") : t("دخّل وزنك", "Enter your weight")}
+              </p>
             )}
           </div>
         ) : (
@@ -507,8 +515,8 @@ function SizeDialog({
                       {locale === "ar" ? c.labelAr : c.labelEn}
                     </th>
                   ))}
-                  {hasRanges && <th className="p-2">{t("الطول", "Height")}</th>}
-                  {hasRanges && <th className="p-2">{t("الوزن", "Weight")}</th>}
+                  {hasHeights && <th className="p-2">{t("طول الشخص", "Height")}</th>}
+                  {hasWeights && <th className="p-2">{t("الوزن (كغ)", "Weight (kg)")}</th>}
                 </tr>
               </thead>
               <tbody className="divide-y">
@@ -520,12 +528,12 @@ function SizeDialog({
                         {r.values[c.key] ?? "—"}
                       </td>
                     ))}
-                    {hasRanges && (
+                    {hasHeights && (
                       <td className="p-2 text-xs" dir="ltr">
                         {r.heightMin ?? ""}–{r.heightMax ?? ""}
                       </td>
                     )}
-                    {hasRanges && (
+                    {hasWeights && (
                       <td className="p-2 text-xs" dir="ltr">
                         {r.weightMin ?? ""}–{r.weightMax ?? ""}
                       </td>
@@ -535,6 +543,7 @@ function SizeDialog({
               </tbody>
             </table>
             <p className="mt-2 text-xs text-neutral-500">{t("القياسات بالسنتيمتر", "Measurements in cm")}</p>
+            <p className="mt-1 text-xs text-neutral-500">{t("القياسات للقطعة وهي ممدودة، وممكن تختلف ±1–2 سم", "Garment measured flat; may vary by ±1–2 cm")}</p>
           </div>
         )}
       </div>

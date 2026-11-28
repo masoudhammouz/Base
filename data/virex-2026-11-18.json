@@ -105,11 +105,12 @@
       "descriptionEn": "Relaxed sweatpants with an elastic waist. Pairs with the matching hoodie or jacket.",
       "sellPrice": 89,
       "unitCostEGP": 515,
+      "sizes": ["M", "L", "XL"],
       "lines": {
-        "BLK": { "S": 3, "M": 5, "L": 4, "XL": 4 },
-        "CHR": { "S": 2, "M": 3, "L": 4, "XL": 2 },
-        "NVY": { "S": 1, "M": 3, "L": 3, "XL": 2 },
-        "LGR": { "S": 2, "M": 2, "L": 1 }
+        "BLK": { "M": 8, "L": 4, "XL": 4 },
+        "CHR": { "M": 5, "L": 4, "XL": 2 },
+        "NVY": { "M": 4, "L": 3, "XL": 2 },
+        "LGR": { "M": 4, "L": 1 }
       }
     }
   ]

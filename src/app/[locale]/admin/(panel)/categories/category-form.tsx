@@ -89,9 +89,12 @@ const PRESET_COLUMNS = [
   { key: "length", labelAr: "الطول", labelEn: "Length" },
   { key: "shoulder", labelAr: "الكتف", labelEn: "Shoulder" },
   { key: "sleeve", labelAr: "الكم", labelEn: "Sleeve" },
-  { key: "waist", labelAr: "الخصر", labelEn: "Waist" },
+  { key: "width", labelAr: "العرض (من إبط لإبط)", labelEn: "Width (pit to pit)" },
+  { key: "waist", labelAr: "الوسط (عرض)", labelEn: "Waist (flat)" },
   { key: "hip", labelAr: "الورك", labelEn: "Hip" },
+  { key: "thigh", labelAr: "الفخذ العلوي", labelEn: "Thigh" },
   { key: "inseam", labelAr: "طول الرجل", labelEn: "Inseam" },
+  { key: "legOpening", labelAr: "عرض الرجل", labelEn: "Leg opening" },
 ];
 
 function num(v: string): number | null {

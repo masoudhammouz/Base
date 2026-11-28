@@ -37,11 +37,14 @@ type OrderFile = {
     sellPrice: number;
     unitCostEGP: number;
     /** colorCode → size → quantity */
+    /** Sizes this product comes in (variants are created for each). Default S/M/L/XL. */
+    sizes?: SizeCode[];
     lines: Record<string, Record<SizeCode, number>>;
   }[];
 };
 
-const SIZES = ["S", "M", "L", "XL"] as const;
+const DEFAULT_SIZES: SizeCode[] = ["S", "M", "L", "XL"];
+const sizesOf = (p: OrderFile["products"][number]) => p.sizes ?? DEFAULT_SIZES;
 
 /* ───────────── DB ───────────── */
 
@@ -88,7 +91,8 @@ function validate(o: OrderFile) {
     for (const [color, sizes] of Object.entries(p.lines)) {
       if (!colorCodes.has(color)) errors.push(`${p.slug}: unknown color code "${color}"`);
       for (const [size, qty] of Object.entries(sizes)) {
-        if (!(SIZES as readonly string[]).includes(size)) errors.push(`${p.slug}/${color}: unknown size "${size}"`);
+        if (!sizesOf(p).includes(size))
+          errors.push(`${p.slug}/${color}: size "${size}" is not in this product's sizes [${sizesOf(p).join(", ")}]`);
         if (!Number.isInteger(qty) || qty < 0) errors.push(`${p.slug}/${color}/${size}: bad quantity ${qty}`);
       }
     }
@@ -105,12 +109,12 @@ async function attributeId(tx: Tx, code: string) {
   return a.id;
 }
 
-/** Map of size code → attribute value id (S/M/L/XL must already exist). */
-async function sizeValueIds(tx: Tx) {
+/** Map of size code → attribute value id for every size used in the file (must already exist). */
+async function sizeValueIds(tx: Tx, o: OrderFile) {
   const sizeAttr = await attributeId(tx, "size");
   const vals = await tx.query.attributeValues.findMany({ where: eq(schema.attributeValues.attributeId, sizeAttr) });
   const map = new Map<string, number>();
-  for (const s of SIZES) {
+  for (const s of new Set(o.products.flatMap(sizesOf))) {
     const v = vals.find((x) => x.valueEn.toLowerCase() === s.toLowerCase());
     if (!v) throw new Error(`Size value "${s}" not found under attribute "size".`);
     map.set(s, v.id);
@@ -155,7 +159,7 @@ async function importCatalog(o: OrderFile) {
       }
     }
 
-    const sizeId = await sizeValueIds(tx);
+    const sizeId = await sizeValueIds(tx, o);
 
     // Categories
     const categoryId = new Map<string, number>();
@@ -201,7 +205,7 @@ async function importCatalog(o: OrderFile) {
       let already = 0;
       for (const colorCode of Object.keys(p.lines)) {
         const cId = colorId.get(colorCode)!;
-        for (const size of SIZES) {
+        for (const size of sizesOf(p)) {
           const sId = sizeId.get(size)!;
           if (await findVariant(tx, productId, cId, sId)) {
             already++;
@@ -248,7 +252,7 @@ async function receive(o: OrderFile) {
 
     const colorAttr = await attributeId(tx, "color");
     const colors = await tx.query.attributeValues.findMany({ where: eq(schema.attributeValues.attributeId, colorAttr) });
-    const sizeId = await sizeValueIds(tx);
+    const sizeId = await sizeValueIds(tx, o);
 
     // Resolve every line to a variant first, so nothing is written if one is missing.
     type Line = { product: string; sku: string; variantId: number; qty: number; unitCost: number };
