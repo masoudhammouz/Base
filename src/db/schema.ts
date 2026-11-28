@@ -27,6 +27,20 @@ import {
   varchar,
 } from "drizzle-orm/pg-core";
 
+export type SizeChart = {
+  /** Measurement columns, e.g. chest / length (cm). */
+  columns: { key: string; labelAr: string; labelEn: string }[];
+  /** One row per size: { size: "M", values: { chest: 104, length: 72 }, heightMin, heightMax, weightMin, weightMax } */
+  rows: {
+    size: string;
+    values: Record<string, number | null>;
+    heightMin?: number | null;
+    heightMax?: number | null;
+    weightMin?: number | null;
+    weightMax?: number | null;
+  }[];
+};
+
 const money = (name: string) => numeric(name, { precision: 10, scale: 2, mode: "string" });
 const timestamps = {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -59,6 +73,8 @@ export const orderStatus = pgEnum("order_status", [
 ]);
 export const paymentMethod = pgEnum("payment_method", ["cod"]);
 export const paymentStatus = pgEnum("payment_status", ["unpaid", "paid", "refunded"]);
+export const orderSource = pgEnum("order_source", ["website", "instagram", "whatsapp", "other"]);
+export const couponType = pgEnum("coupon_type", ["percent", "fixed", "free_shipping"]);
 
 /* ───────────────────────── Store settings (single row) ───────────────────────── */
 
@@ -82,6 +98,12 @@ export const settings = pgTable("settings", {
   facebookUrl: text("facebook_url"),
   tiktokUrl: text("tiktok_url"),
   lowStockThreshold: integer("low_stock_threshold").notNull().default(3),
+  announcementAr: varchar("announcement_ar", { length: 200 }),
+  announcementEn: varchar("announcement_en", { length: 200 }),
+  /** Days after delivery during which an exchange can be requested. */
+  exchangeDays: integer("exchange_days").notNull().default(1),
+  metaPixelId: varchar("meta_pixel_id", { length: 40 }),
+  gaMeasurementId: varchar("ga_measurement_id", { length: 40 }),
   /** Which delivery company adapter is active: "manual" or a provider id. */
   shippingProvider: varchar("shipping_provider", { length: 40 }).notNull().default("manual"),
   /** Provider credentials / options (API key, account id...). Never sent to the browser. */
@@ -113,6 +135,8 @@ export const categories = pgTable("categories", {
   descriptionAr: text("description_ar"),
   descriptionEn: text("description_en"),
   imageUrl: text("image_url"),
+  /** Size guide + size-assistant ranges for products in this category. */
+  sizeChart: jsonb("size_chart").$type<SizeChart>(),
   sortOrder: integer("sort_order").notNull().default(0),
   isActive: boolean("is_active").notNull().default(true),
   ...timestamps,
@@ -154,8 +178,17 @@ export const products = pgTable("products", {
   costPrice: money("cost_price"),
   status: productStatus("status").notNull().default("draft"),
   isFeatured: boolean("is_featured").notNull().default(false),
+  /** e.g. "الموديل طوله 180 سم ولابس L" */
+  modelInfoAr: varchar("model_info_ar", { length: 200 }),
+  modelInfoEn: varchar("model_info_en", { length: 200 }),
+  videoUrl: text("video_url"),
+  /** Units sold (kept up to date by orders) — used for "best selling" sort. */
+  salesCount: integer("sales_count").notNull().default(0),
   ...timestamps,
-}, (t) => [index("products_category_idx").on(t.categoryId), index("products_status_idx").on(t.status)]);
+}, (t) => [
+  index("products_category_idx").on(t.categoryId),
+  index("products_status_idx").on(t.status, t.createdAt),
+]);
 
 export const productImages = pgTable("product_images", {
   id: serial("id").primaryKey(),
@@ -216,6 +249,66 @@ export const stockMovements = pgTable("stock_movements", {
   createdAt: timestamps.createdAt,
 }, (t) => [index("stock_movements_variant_idx").on(t.variantId, t.createdAt)]);
 
+export const purchases = pgTable("purchases", {
+  id: serial("id").primaryKey(),
+  supplierId: integer("supplier_id").references(() => suppliers.id, { onDelete: "set null" }),
+  reference: varchar("reference", { length: 80 }),
+  purchasedAt: timestamp("purchased_at", { withTimezone: true }).notNull().defaultNow(),
+  note: text("note"),
+  total: money("total").notNull().default("0"),
+  userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+  createdAt: timestamps.createdAt,
+});
+
+export const purchaseItems = pgTable("purchase_items", {
+  id: serial("id").primaryKey(),
+  purchaseId: integer("purchase_id").notNull().references(() => purchases.id, { onDelete: "cascade" }),
+  variantId: integer("variant_id").notNull().references(() => productVariants.id, { onDelete: "restrict" }),
+  quantity: integer("quantity").notNull(),
+  unitCost: money("unit_cost").notNull(),
+}, (t) => [index("purchase_items_purchase_idx").on(t.purchaseId)]);
+
+export const backInStockRequests = pgTable("back_in_stock_requests", {
+  id: serial("id").primaryKey(),
+  variantId: integer("variant_id").notNull().references(() => productVariants.id, { onDelete: "cascade" }),
+  phone: varchar("phone", { length: 32 }),
+  email: varchar("email", { length: 160 }),
+  customerId: integer("customer_id").references(() => customers.id, { onDelete: "set null" }),
+  notifiedAt: timestamp("notified_at", { withTimezone: true }),
+  createdAt: timestamps.createdAt,
+}, (t) => [index("back_in_stock_variant_idx").on(t.variantId)]);
+
+/* ───────────────────────── Content ───────────────────────── */
+
+export const banners = pgTable("banners", {
+  id: serial("id").primaryKey(),
+  titleAr: varchar("title_ar", { length: 160 }),
+  titleEn: varchar("title_en", { length: 160 }),
+  subtitleAr: varchar("subtitle_ar", { length: 255 }),
+  subtitleEn: varchar("subtitle_en", { length: 255 }),
+  imageDesktop: text("image_desktop").notNull(),
+  imageMobile: text("image_mobile"),
+  linkUrl: text("link_url"),
+  sortOrder: integer("sort_order").notNull().default(0),
+  isActive: boolean("is_active").notNull().default(true),
+  startsAt: timestamp("starts_at", { withTimezone: true }),
+  endsAt: timestamp("ends_at", { withTimezone: true }),
+  createdAt: timestamps.createdAt,
+});
+
+export const pages = pgTable("pages", {
+  id: serial("id").primaryKey(),
+  slug: varchar("slug", { length: 120 }).notNull().unique(),
+  titleAr: varchar("title_ar", { length: 200 }).notNull(),
+  titleEn: varchar("title_en", { length: 200 }).notNull(),
+  bodyAr: text("body_ar").notNull().default(""),
+  bodyEn: text("body_en").notNull().default(""),
+  showInFooter: boolean("show_in_footer").notNull().default(true),
+  sortOrder: integer("sort_order").notNull().default(0),
+  isActive: boolean("is_active").notNull().default(true),
+  ...timestamps,
+});
+
 /* ───────────────────────── Shipping ───────────────────────── */
 
 export const shippingZones = pgTable("shipping_zones", {
@@ -240,9 +333,53 @@ export const orderNumberSeq = pgSequence("order_number_seq", { startWith: 100001
 export const customers = pgTable("customers", {
   id: serial("id").primaryKey(),
   name: varchar("name", { length: 160 }).notNull(),
+  /** Normalized phone (digits only, local format 05XXXXXXXX). */
   phone: varchar("phone", { length: 32 }).notNull().unique(),
-  email: varchar("email", { length: 160 }),
+  email: varchar("email", { length: 160 }).unique(),
+  /** Null = guest customer (never registered). */
+  passwordHash: text("password_hash"),
+  isBlocked: boolean("is_blocked").notNull().default(false),
+  blockReason: text("block_reason"),
   notes: text("notes"),
+  lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
+  ...timestamps,
+});
+
+export const customerAddresses = pgTable("customer_addresses", {
+  id: serial("id").primaryKey(),
+  customerId: integer("customer_id").notNull().references(() => customers.id, { onDelete: "cascade" }),
+  label: varchar("label", { length: 60 }),
+  shippingZoneId: integer("shipping_zone_id").references(() => shippingZones.id, { onDelete: "set null" }),
+  city: varchar("city", { length: 120 }),
+  address: text("address").notNull(),
+  isDefault: boolean("is_default").notNull().default(false),
+  createdAt: timestamps.createdAt,
+}, (t) => [index("customer_addresses_customer_idx").on(t.customerId)]);
+
+export const customerNotifications = pgTable("customer_notifications", {
+  id: serial("id").primaryKey(),
+  customerId: integer("customer_id").notNull().references(() => customers.id, { onDelete: "cascade" }),
+  titleAr: varchar("title_ar", { length: 200 }).notNull(),
+  titleEn: varchar("title_en", { length: 200 }).notNull(),
+  bodyAr: text("body_ar"),
+  bodyEn: text("body_en"),
+  orderId: integer("order_id").references(() => orders.id, { onDelete: "cascade" }),
+  readAt: timestamp("read_at", { withTimezone: true }),
+  createdAt: timestamps.createdAt,
+}, (t) => [index("customer_notifications_customer_idx").on(t.customerId, t.createdAt)]);
+
+export const coupons = pgTable("coupons", {
+  id: serial("id").primaryKey(),
+  code: varchar("code", { length: 40 }).notNull().unique(),
+  type: couponType("type").notNull(),
+  /** Percent (0-100) or fixed amount. Ignored for free_shipping. */
+  value: money("value").notNull().default("0"),
+  minOrderTotal: money("min_order_total"),
+  maxUses: integer("max_uses"),
+  usedCount: integer("used_count").notNull().default(0),
+  startsAt: timestamp("starts_at", { withTimezone: true }),
+  expiresAt: timestamp("expires_at", { withTimezone: true }),
+  isActive: boolean("is_active").notNull().default(true),
   ...timestamps,
 });
 
@@ -267,6 +404,16 @@ export const orders = pgTable("orders", {
   discount: money("discount").notNull().default("0"),
   total: money("total").notNull(),
   locale: varchar("locale", { length: 5 }).notNull().default("ar"),
+  source: orderSource("source").notNull().default("website"),
+  couponId: integer("coupon_id").references(() => coupons.id, { onDelete: "set null" }),
+  couponCode: varchar("coupon_code", { length: 40 }),
+  /** Set on exchange orders: the original order being exchanged. */
+  exchangeOfOrderId: integer("exchange_of_order_id"),
+  exchangeRequestedAt: timestamp("exchange_requested_at", { withTimezone: true }),
+  exchangeRequestNote: text("exchange_request_note"),
+  deliveredAt: timestamp("delivered_at", { withTimezone: true }),
+  /** When the delivery company handed the collected cash to the store. */
+  codCollectedAt: timestamp("cod_collected_at", { withTimezone: true }),
   /** Delivery-company integration fields. */
   shipmentProvider: varchar("shipment_provider", { length: 40 }),
   shipmentTrackingNumber: varchar("shipment_tracking_number", { length: 120 }),
@@ -351,6 +498,7 @@ export const ordersRelations = relations(orders, ({ one, many }) => ({
   zone: one(shippingZones, { fields: [orders.shippingZoneId], references: [shippingZones.id] }),
   items: many(orderItems),
   history: many(orderStatusHistory),
+  coupon: one(coupons, { fields: [orders.couponId], references: [coupons.id] }),
 }));
 
 export const orderItemsRelations = relations(orderItems, ({ one }) => ({
@@ -362,7 +510,30 @@ export const orderStatusHistoryRelations = relations(orderStatusHistory, ({ one 
   order: one(orders, { fields: [orderStatusHistory.orderId], references: [orders.id] }),
 }));
 
-export const customersRelations = relations(customers, ({ many }) => ({ orders: many(orders) }));
+export const customersRelations = relations(customers, ({ many }) => ({
+  orders: many(orders),
+  addresses: many(customerAddresses),
+  notifications: many(customerNotifications),
+}));
+
+export const purchasesRelations = relations(purchases, ({ one, many }) => ({
+  supplier: one(suppliers, { fields: [purchases.supplierId], references: [suppliers.id] }),
+  items: many(purchaseItems),
+}));
+export const purchaseItemsRelations = relations(purchaseItems, ({ one }) => ({
+  purchase: one(purchases, { fields: [purchaseItems.purchaseId], references: [purchases.id] }),
+  variant: one(productVariants, { fields: [purchaseItems.variantId], references: [productVariants.id] }),
+}));
+export const customerAddressesRelations = relations(customerAddresses, ({ one }) => ({
+  customer: one(customers, { fields: [customerAddresses.customerId], references: [customers.id] }),
+  zone: one(shippingZones, { fields: [customerAddresses.shippingZoneId], references: [shippingZones.id] }),
+}));
+export const backInStockRequestsRelations = relations(backInStockRequests, ({ one }) => ({
+  variant: one(productVariants, { fields: [backInStockRequests.variantId], references: [productVariants.id] }),
+}));
 
 export type Settings = typeof settings.$inferSelect;
+export type Category = typeof categories.$inferSelect;
+export type Product = typeof products.$inferSelect;
+export type Order = typeof orders.$inferSelect;
 export type User = typeof users.$inferSelect;

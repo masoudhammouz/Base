@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import { db, schema } from "@/db";
@@ -55,4 +56,16 @@ export async function requireUser(minRole: Role = "staff") {
   if (!user) throw new AuthError("unauthenticated");
   if (rank[user.role] < rank[minRole]) throw new AuthError("forbidden");
   return user;
+}
+
+/** For admin PAGES: redirects instead of throwing. */
+export async function requirePageUser(locale: string, minRole: Role = "staff") {
+  const user = await getCurrentUser();
+  if (!user) redirect(`/${locale}/admin/login`);
+  if (rank[user.role] < rank[minRole]) redirect(`/${locale}/admin`);
+  return user;
+}
+
+export function hasRole(user: { role: Role }, minRole: Role) {
+  return rank[user.role] >= rank[minRole];
 }

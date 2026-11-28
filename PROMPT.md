@@ -1,0 +1,130 @@
+# PROMPT — Base Clothing Store + Warehouse (full specification)
+
+Use this file as the single source of truth for building, extending or re-creating the project.
+Paste it into any AI coding tool together with the repository.
+
+---
+
+## 1. Role & goal
+
+You are a senior full-stack engineer. Build a **production-ready online clothing store with a built-in
+warehouse (inventory) system**, fully controlled from an admin panel, for a small Palestinian fashion
+business that sells **online only** (traffic mostly from Instagram, paid ads, WhatsApp).
+
+The project is a **reusable template**: every new store is a copy (Git fork) with its own database and
+`.env`. Nothing store-specific may be hard-coded — it lives in DB settings or `.env`.
+
+First store: **Base** (بيس).
+
+## 2. Non-negotiable principles
+
+1. **Responsive on every device** — mobile-first; tested at 360px, 768px, 1280px, 1920px, in Arabic (RTL) and English (LTR).
+2. **Very fast** — < 2 s first load on 4G, Lighthouse mobile ≥ 90. Server Components by default, minimal client JS,
+   optimized images (Cloudinary `f_auto,q_auto`, responsive widths, lazy loading), cached storefront pages revalidated on admin edits.
+3. **Simple** — product → size → cart → checkout in 3 steps; no annoying popups; each admin screen does one job.
+4. **Complete** — every feature normally expected on a clothing site (see §5), "later" items clearly marked.
+5. **Safe** — every server action re-checks auth & role; zod validation on all input; stock can never go negative;
+   prices always recomputed on the server; no secrets sent to the browser.
+
+## 3. Tech stack (fixed)
+
+| Layer | Choice |
+|---|---|
+| Language | TypeScript (strict) |
+| Framework | Next.js 16 App Router, Server Components, Server Actions, `proxy.ts` (formerly middleware) |
+| Database | PostgreSQL (Neon in production) |
+| ORM / migrations | Drizzle ORM + drizzle-kit (SQL migrations committed in `drizzle/`) |
+| i18n | next-intl, locales `ar` (default, RTL) and `en`, URLs `/ar/...`, `/en/...` |
+| Styling | Tailwind CSS v4, font IBM Plex Sans Arabic (self-hosted via @fontsource) |
+| Auth | Own implementation: bcrypt + signed JWT (jose) in httpOnly cookies. Separate cookies for admins and customers |
+| Images | Cloudinary (signed direct upload from browser; delivery with transformations) |
+| Email | Resend HTTP API (optional; if no key, emails are skipped and logged) |
+| Hosting | Vercel + Neon; domain bought at the end |
+
+## 4. Business rules (decided)
+
+- Currency: ₪ ILS (configurable). Payment: **cash on delivery only**.
+- Delivery zones & prices (admin-editable): **West Bank 20 ₪, Jerusalem 30 ₪, 48 areas (الداخل) 70 ₪**. Optional free-shipping threshold per zone.
+- Delivery company: **Busta (بوسطة)**. No public API found → manual flow now (print waybill, type tracking number);
+  pluggable `ShippingProvider` adapter interface ready for an API later.
+- **Stock is deducted the moment the customer places the order**; restored on cancel / refused delivery / exchange return.
+  Overselling is impossible (row locks + `CHECK stock >= 0`).
+- **Exchange policy**: customer must report within **1 day of delivery**; **no refunds**; customer pays the exchange delivery fee.
+- Customer accounts are **optional**: guest checkout by phone, or account (orders, saved addresses, notifications, exchange requests).
+- Order sources: website, Instagram, WhatsApp, other (admin creates manual orders so all sales go through stock & reports).
+- Meta Pixel + Google Analytics IDs configurable in settings (paid ads are used).
+
+## 5. Features
+
+### 5.1 Storefront (customer)
+- Announcement bar (admin text, both languages).
+- Header: logo, category menu, search, account, cart count; mobile drawer menu.
+- Home: banners (mobile + desktop image, link, schedule), category tiles, featured products, new arrivals.
+- Category page: filters (size, color, price range, in-stock only), sort (newest, price ↑/↓, best selling), pagination.
+- Product card: image (second image on hover), name, price, old price, badges (New, Sale %, Last pieces, Sold out).
+- Product page: gallery that switches by color, zoom, optional video; color & size pickers (sold-out sizes crossed out),
+  "only N left" when low; **size guide** (cm table per category) + **model info** ("model is 180 cm wearing L");
+  **size assistant** (height, weight, preferred fit tight/regular/loose → recommended size from the category's size ranges);
+  delivery price per zone + exchange policy under the add-to-cart button; **notify me when available** for sold-out sizes;
+  share link with OG image; WhatsApp "ask about this product"; related products.
+- Search with live suggestions (Arabic & English names, SKU).
+- Cart (persisted in the browser), zone-based delivery fee, coupon code, free-shipping progress.
+- Checkout (single page): name, phone, alt phone, zone, city, address, note; account holders get saved addresses.
+  Server re-validates stock & prices inside a transaction.
+- Order confirmation (order number, summary, WhatsApp button) and order tracking (order number + phone, or from account).
+- Customer account: register/login (phone or email + password), orders & statuses, addresses, in-site notifications
+  (+ email when configured), request exchange within the allowed window.
+- Static pages managed by admin: About, Exchange policy, Delivery, Contact.
+- Floating WhatsApp button. SEO: metadata, OG images, sitemap.xml, robots.txt, hreflang.
+- Later: wishlist, recently viewed, reviews with photos, "complete the look".
+
+### 5.2 Admin
+- Login, roles **owner > admin > staff** (staff: orders + inventory only, never sees cost/profit; only owner manages users).
+- Dashboard: today's orders, pending orders, month sales, low-stock list, uncollected COD.
+- Settings: identity, logo, colors, contacts, socials, currency, low-stock threshold, announcement bar, exchange days,
+  Meta Pixel ID, GA ID, shipping provider.
+- Categories (2 levels, image, order, active) + **size chart** per category (measurement columns × sizes, and height/weight
+  ranges per size for the assistant).
+- Attributes & values (Size, Color with hex, any new attribute).
+- Products: bilingual name/description, category, price, compare-at price, cost, status (draft/active/archived),
+  featured, model info, video URL; **variant matrix** generated from chosen sizes × colors (auto SKU, initial stock,
+  optional price override); images (upload, order, link to color); duplicate product; search & filters.
+- Inventory: all variants with stock (filters: low, out, category), manual adjustment with mandatory reason,
+  movement history per variant, low-stock alerts, stock value (cost & retail).
+- Suppliers + **purchase receipts** (supplier, date, items, qty, unit cost → stock in).
+- Shipping zones CRUD.
+- Orders: list (filters: status, date, zone, source; search number/phone), detail, status changes with history,
+  internal notes, edit items before shipping (stock auto-adjusted), tracking number, mark COD collected,
+  printable invoice/waybill, WhatsApp confirmation message link, **manual order** creation, **exchange order** linked to original.
+- Customers: profile, orders, total spent, notes, **blocklist** (warn on new orders).
+- Back-in-stock requests list (notify when restocked).
+- Coupons: percent / fixed / free shipping, min order, expiry, usage limit.
+- Banners, static pages.
+- Reports: sales by period & source, profit (owner/admin), best sellers by product/size/color, stock value; CSV export.
+- Users: owner adds admins/staff, disables accounts, resets passwords.
+- Later: Excel import, barcode labels, stocktake, activity log, dead-stock report, Busta API.
+
+## 6. Data model (PostgreSQL, Drizzle)
+
+Bilingual columns `xxxAr` / `xxxEn`; money `numeric(10,2)`; timestamps with time zone.
+
+settings (single row) · users (admins) · customers (phone unique, optional email/password, blocked) ·
+customer_addresses · customer_notifications · categories (parent, size_chart jsonb) · attributes · attribute_values ·
+products · product_images · product_variants (sku, price override, stock, CHECK ≥ 0) · variant_attribute_values ·
+suppliers · purchases · purchase_items · stock_movements (signed qty, stock_after, type, refs) · shipping_zones ·
+coupons · orders (number sequence, source, status, totals, coupon, shipment fields, exchange_of_order_id) ·
+order_items (snapshots) · order_status_history · banners · pages · back_in_stock_requests.
+
+## 7. Conventions
+
+- `src/app/[locale]/(store)/…` storefront, `src/app/[locale]/admin/…` admin, `src/lib/*` domain logic, `src/db/*` schema.
+- All stock changes go through **one function** (`lib/inventory.ts → moveStock`) inside a DB transaction.
+- All texts in `messages/ar.json` and `messages/en.json`; no hard-coded UI strings.
+- `npm run setup` = migrate + seed (settings, Size/Color, zones, owner). Safe to re-run.
+- Commit migrations; never edit an applied migration.
+
+## 8. Definition of done
+
+Typecheck, lint and `next build` pass; browser test of: admin login → create category/size chart → product with
+variants → storefront browse/filter → size assistant → cart → checkout → stock decreased → admin changes status →
+cancel restores stock → customer account sees order; both languages; mobile width.
