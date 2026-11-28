@@ -65,6 +65,20 @@ export type AnnouncementBarProps = {
 
 export type FooterPage = { slug: string; title: string };
 
+/** An active delivery zone (admin → Shipping), in the admin's order. */
+export type ShippingZoneInfo = {
+  id: number;
+  /** Localized name. */
+  name: string;
+  nameAr: string;
+  nameEn: string;
+  price: number;
+  /** Order subtotal from which delivery to this zone is free (null = never). */
+  freeShippingThreshold: number | null;
+  estimatedDaysMin: number | null;
+  estimatedDaysMax: number | null;
+};
+
 export type FooterProps = {
   locale: Locale;
   storeName: string;
@@ -72,6 +86,10 @@ export type FooterProps = {
   categories: CategoryNode[];
   /** Static pages marked "show in footer". */
   pages: FooterPage[];
+  /** Active delivery zones with prices. */
+  zones: ShippingZoneInfo[];
+  /** Days after delivery during which an exchange can be requested (settings). */
+  exchangeDays: number;
   settings: StoreSettings;
 };
 
@@ -138,6 +156,8 @@ export type HomeCategory = {
   name: string;
   imageUrl: string | null;
   accentColor: string | null;
+  /** Published products in this category and its sub-categories. */
+  productCount: number;
 };
 
 export type HomePageProps = {
@@ -163,6 +183,10 @@ export type HomePageProps = {
   bestSellers: ProductCardData[];
   /** Cheapest delivery zone price (null = no zones). */
   minDeliveryFee: number | null;
+  /** Active delivery zones with prices. */
+  zones: ShippingZoneInfo[];
+  /** Days after delivery during which an exchange can be requested (settings). */
+  exchangeDays: number;
   /** `src/custom/home-extra.tsx`, already rendered. Place it wherever you like. */
   extra: ReactNode;
 };
@@ -179,6 +203,8 @@ export type CategoryHeaderProps = {
     imageUrl: string | null;
     accentColor: string | null;
     parent: { id: number; slug: string; name: string } | null;
+    /** Published products in this category and its sub-categories. */
+    productCount: number;
   };
 };
 

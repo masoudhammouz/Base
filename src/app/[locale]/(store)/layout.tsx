@@ -1,7 +1,8 @@
 import Script from "next/script";
 import { setRequestLocale } from "next-intl/server";
 import { getSettings, toPublicSettings } from "@/lib/settings";
-import { getCategoryTree, getFooterPages } from "@/lib/catalog";
+import { getCategoryTree, getFooterPages, getShippingZones } from "@/lib/catalog";
+import { toZoneInfo } from "@/core/slot-data";
 import { getRunningSales } from "@/lib/sales";
 import { announcementMessages } from "@/lib/home-content";
 import { pick } from "@/lib/localized";
@@ -17,7 +18,7 @@ export default async function StoreLayout({ children, params }: LayoutProps<"/[l
   const { locale } = await params;
   setRequestLocale(locale);
   const t = tr(locale);
-  const [s, tree, pages, running] = await Promise.all([getSettings(), getCategoryTree(), getFooterPages(), getRunningSales()]);
+  const [s, tree, pages, running, zones] = await Promise.all([getSettings(), getCategoryTree(), getFooterPages(), getRunningSales(), getShippingZones()]);
   const settings = toPublicSettings(s);
   // The "Sale" link shows only while at least one sale is running.
   const showSale = running.length > 0;
@@ -38,6 +39,8 @@ export default async function StoreLayout({ children, params }: LayoutProps<"/[l
         tagline={pick(s, "tagline", locale)}
         categories={tree}
         pages={pages.map((p) => ({ slug: p.slug, title: pick(p, "title", locale) }))}
+        zones={toZoneInfo(zones, locale)}
+        exchangeDays={s.exchangeDays}
         settings={settings}
       />
 

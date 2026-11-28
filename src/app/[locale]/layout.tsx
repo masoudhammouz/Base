@@ -5,6 +5,7 @@ import { setRequestLocale } from "next-intl/server";
 import { localeDir, routing } from "@/i18n/routing";
 import { getSettings } from "@/lib/settings";
 import { pick } from "@/lib/localized";
+import { absoluteUrl, defaultOgImages } from "@/lib/site-url";
 import { fontOrDefault, radiusOrDefault, RADIUS_VARS } from "@/lib/theme";
 import { fonts } from "@/custom/fonts";
 import "../globals.css";
@@ -15,10 +16,15 @@ export async function generateMetadata({ params }: LayoutProps<"/[locale]">): Pr
   const { locale } = await params;
   const s = await getSettings();
   const name = pick(s, "storeName", locale);
+  // Favicon / default share image: full URL or a site path, resolved against NEXT_PUBLIC_SITE_URL.
+  const icon = absoluteUrl(s.faviconUrl);
+  const ogImages = defaultOgImages(s.ogImageUrl);
   return {
     title: { default: name, template: `%s | ${name}` },
     description: pick(s, "tagline", locale) || undefined,
-    icons: s.faviconUrl ? { icon: s.faviconUrl } : undefined,
+    icons: icon ? { icon } : undefined,
+    // Pages that set their own openGraph replace this one; pages without one inherit it.
+    openGraph: ogImages ? { images: ogImages } : undefined,
   };
 }
 

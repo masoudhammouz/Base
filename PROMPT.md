@@ -81,8 +81,9 @@ First store: **Base** (بيس).
 ### 5.2 Admin
 - Login, roles **owner > admin > staff** (staff: orders + inventory only, never sees cost/profit; only owner manages users).
 - Dashboard: today's orders, pending orders, month sales, low-stock list, uncollected COD.
-- Settings: identity, logo, colors, contacts, socials, currency, low-stock threshold, announcement bar, exchange days,
-  Meta Pixel ID, GA ID, shipping provider.
+- Settings: identity, logo, favicon and default share image (og:image; full URL or a site path like `/custom/favicon.svg`,
+  resolved against `NEXT_PUBLIC_SITE_URL`), colors, contacts, socials, currency, low-stock threshold, announcement bar,
+  exchange days, Meta Pixel ID, GA ID, shipping provider.
 - Categories (2 levels, image, order, active) + **size chart** per category (measurement columns × sizes, and height/weight
   ranges per size for the assistant).
 - Attributes & values (Size, Color with hex, any new attribute).

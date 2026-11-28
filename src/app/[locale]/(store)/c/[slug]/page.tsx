@@ -44,6 +44,7 @@ export default async function CategoryPage({ params, searchParams }: PageProps<"
             imageUrl: c.imageUrl,
             accentColor: c.accentColor,
             parent: c.parent ? { id: c.parent.id, slug: c.parent.slug, name: pick(c.parent, "name", locale) } : null,
+            productCount: c.productCount,
           }}
         />
       }

@@ -8,10 +8,11 @@ import type { PublicSettings } from "@/lib/settings";
 import { normalizeHomeSections } from "@/lib/theme";
 import { saveSettings } from "./actions";
 import { LookFields } from "./look-fields";
+import { ImageInput } from "@/components/admin/image-input";
 
 type Field = keyof PublicSettings;
 
-export function SettingsForm({ settings }: { settings: PublicSettings }) {
+export function SettingsForm({ settings, canUpload }: { settings: PublicSettings; canUpload: boolean }) {
   const t = useTranslations("admin.settings");
   const tc = useTranslations("common");
   const tt = useT();
@@ -41,7 +42,17 @@ export function SettingsForm({ settings }: { settings: PublicSettings }) {
         {text("taglineAr", { dir: "rtl" })}
         {text("taglineEn", { dir: "ltr" })}
         {text("logoUrl", { dir: "ltr", type: "url" })}
-        {text("faviconUrl", { dir: "ltr", type: "url" })}
+        {text("faviconUrl", { dir: "ltr" })}
+        <div className="space-y-1 md:col-span-2">
+          <span className={`text-sm font-medium ${bad.has("ogImageUrl") ? "text-red-600" : ""}`}>{tt("صورة المشاركة الافتراضية (og:image)", "Default share image (og:image)")}</span>
+          <ImageInput name="ogImageUrl" defaultValue={settings.ogImageUrl} folder="settings" canUpload={canUpload} />
+          <p className="text-xs text-neutral-500">
+            {tt(
+              "بتظهر لما حدا يشارك رابط صفحة ما إلها صورة. الأفضل 1200×630. الأيقونة والصورة بتقبل رابط كامل أو مسار بالموقع مثل /custom/favicon.svg",
+              "Shown when someone shares a page that has no image of its own. Best at 1200×630. The favicon and this image accept a full URL or a site path like /custom/favicon.svg",
+            )}
+          </p>
+        </div>
         <p className="text-xs text-neutral-500 md:col-span-2">{t("uploadHint")}</p>
       </Section>
 

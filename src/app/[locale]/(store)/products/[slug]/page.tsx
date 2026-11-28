@@ -5,6 +5,7 @@ import { getProduct, getShippingZones, listProducts } from "@/lib/catalog";
 import { getSettings } from "@/lib/settings";
 import { pick } from "@/lib/localized";
 import { img } from "@/lib/images";
+import { defaultOgImages } from "@/lib/site-url";
 import { tr } from "@/lib/t";
 import { Link } from "@/i18n/navigation";
 import { ProductGrid } from "@/components/store/product-card";
@@ -14,7 +15,7 @@ import { ProductView } from "./product-view";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/products/[slug]">): Promise<Metadata> {
   const { locale, slug } = await params;
-  const p = await getProduct(decodeURIComponent(slug));
+  const [p, s] = await Promise.all([getProduct(decodeURIComponent(slug)), getSettings()]);
   if (!p) return {};
   const name = pick(p, "name", locale);
   const desc = (pick(p, "description", locale) || name).slice(0, 160);
@@ -22,7 +23,8 @@ export async function generateMetadata({ params }: PageProps<"/[locale]/products
   return {
     title: name,
     description: desc,
-    openGraph: { title: name, description: desc, images: image ? [{ url: img(image, 1200), width: 1200 }] : undefined, type: "website" },
+    // This openGraph replaces the layout's, so fall back to the default share image here.
+    openGraph: { title: name, description: desc, images: image ? [{ url: img(image, 1200), width: 1200 }] : defaultOgImages(s.ogImageUrl), type: "website" },
     alternates: { languages: { ar: `/ar/products/${p.slug}`, en: `/en/products/${p.slug}` } },
   };
 }

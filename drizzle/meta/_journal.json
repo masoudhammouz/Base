@@ -43,6 +43,13 @@
       "when": 1795903435751,
       "tag": "0005_home_content",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795905683660,
+      "tag": "0006_og_image",
+      "breakpoints": true
     }
   ]
 }

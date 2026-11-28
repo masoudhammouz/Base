@@ -1,0 +1,1 @@
+ALTER TABLE "settings" ADD COLUMN "og_image_url" text;

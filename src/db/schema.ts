@@ -90,7 +90,10 @@ export const settings = pgTable("settings", {
   taglineAr: varchar("tagline_ar", { length: 255 }),
   taglineEn: varchar("tagline_en", { length: 255 }),
   logoUrl: text("logo_url"),
+  /** Favicon: full URL or a site path ("/custom/favicon.svg"). */
   faviconUrl: text("favicon_url"),
+  /** Site-wide default share image (og:image) for pages without their own: full URL or a site path. */
+  ogImageUrl: text("og_image_url"),
   primaryColor: varchar("primary_color", { length: 9 }).notNull().default("#111827"),
   accentColor: varchar("accent_color", { length: 9 }).notNull().default("#C2410C"),
   /** Look & colors (see src/lib/theme.ts). */

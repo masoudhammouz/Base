@@ -6,6 +6,7 @@ import { db, schema } from "@/db";
 import { AuthError, requireUser } from "@/lib/auth";
 import { invalidate } from "@/lib/cache";
 import { FONTS, normalizeHomeSections, RADII } from "@/lib/theme";
+import { isUrlOrPath } from "@/lib/site-url";
 
 export type SettingsState =
   | { ok: true; at: number }
@@ -19,6 +20,13 @@ const optionalUrl = z
   .trim()
   .max(500)
   .refine((v) => v === "" || /^https?:\/\//i.test(v), "url")
+  .transform((v) => (v === "" ? null : v));
+/** Full URL or a path on this site ("/custom/favicon.svg"). */
+const optionalUrlOrPath = z
+  .string()
+  .trim()
+  .max(500)
+  .refine(isUrlOrPath, "url")
   .transform((v) => (v === "" ? null : v));
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 const phone = z
@@ -34,7 +42,8 @@ const SettingsSchema = z.object({
   taglineAr: optionalText(255),
   taglineEn: optionalText(255),
   logoUrl: optionalUrl,
-  faviconUrl: optionalUrl,
+  faviconUrl: optionalUrlOrPath,
+  ogImageUrl: optionalUrlOrPath,
   primaryColor: hex,
   accentColor: hex,
   fontFamily: z.enum(FONTS),

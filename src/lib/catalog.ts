@@ -54,10 +54,21 @@ export type CategoryNode = {
   imageUrl: string | null;
   accentColor: string | null;
   parentId: number | null;
+  /** Published products in this category and its active sub-categories. */
+  productCount: number;
   children: CategoryNode[];
 };
 
 /* ───────────── Categories ───────────── */
+
+/** Published products of the outer `categories` row, including its active sub-categories (correlated). */
+function publishedProductsOfCategory(select: SQL): SQL {
+  const c = qcol(schema.categories);
+  return sql`(select ${select} from ${p} pp
+    where pp.status = 'active'
+      and (pp.category_id = ${c}
+        or pp.category_id in (select ch.id from ${schema.categories} ch where ch.parent_id = ${c} and ch.is_active)))`;
+}
 
 /**
  * Storefront visibility of a category row (outer query on `categories`):
@@ -67,13 +78,7 @@ export type CategoryNode = {
  * manual hide switch.
  */
 export function categoryIsVisible(): SQL {
-  const c = qcol(schema.categories);
-  return sql`(${schema.categories.isActive} and exists (
-    select 1 from ${p} pp
-    where pp.status = 'active'
-      and (pp.category_id = ${c}
-        or pp.category_id in (select ch.id from ${schema.categories} ch where ch.parent_id = ${c} and ch.is_active))
-  ))`;
+  return sql`(${schema.categories.isActive} and exists ${publishedProductsOfCategory(sql`1`)})`;
 }
 
 export const getCategoryTree = unstable_cache(
@@ -87,11 +92,12 @@ export const getCategoryTree = unstable_cache(
         imageUrl: schema.categories.imageUrl,
         accentColor: schema.categories.accentColor,
         parentId: schema.categories.parentId,
+        productCount: sql<number>`${publishedProductsOfCategory(sql`count(*)::int`)}`,
       })
       .from(schema.categories)
       .where(categoryIsVisible())
       .orderBy(asc(schema.categories.sortOrder), asc(schema.categories.id));
-    const nodes = rows.map((r) => ({ ...r, children: [] as CategoryNode[] }));
+    const nodes = rows.map((r) => ({ ...r, productCount: Number(r.productCount), children: [] as CategoryNode[] }));
     const byId = new Map(nodes.map((n) => [n.id, n]));
     const roots: CategoryNode[] = [];
     for (const n of nodes) {
@@ -101,7 +107,7 @@ export const getCategoryTree = unstable_cache(
     }
     return roots;
   },
-  ["category-tree"],
+  ["category-tree-v2"],
   { tags: [TAGS.catalog], revalidate: 3600 },
 );
 
@@ -121,11 +127,16 @@ export const getCategory = unstable_cache(
           columns: { id: true, slug: true, nameAr: true, nameEn: true },
         })
       : undefined;
+    const ids = [c.id, ...children.map((x) => x.id)];
+    const [count] = await db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(p)
+      .where(and(eq(p.status, "active"), inArray(p.categoryId, ids)));
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { createdAt, updatedAt, ...rest } = c;
-    return { ...rest, parent: parent ?? null, ids: [c.id, ...children.map((x) => x.id)] };
+    return { ...rest, parent: parent ?? null, ids, productCount: Number(count?.n ?? 0) };
   },
-  ["category"],
+  ["category-v2"],
   { tags: [TAGS.catalog], revalidate: 3600 },
 );
 
