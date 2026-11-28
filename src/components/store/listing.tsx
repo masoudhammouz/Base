@@ -17,7 +17,6 @@ export function parseListingParams(sp: SP): ProductQuery & { valueIds: number[] 
     minPrice: num("min"),
     maxPrice: num("max"),
     inStock: sp.stock === "1",
-    onSale: sp.sale === "1",
     sort,
     page: Math.max(1, Number(sp.page) || 1),
     perPage: 24,
@@ -31,6 +30,8 @@ export async function Listing({
   categoryIds,
   basePath,
   locale,
+  onSale = false,
+  empty,
 }: {
   title: string;
   description?: string | null;
@@ -38,9 +39,13 @@ export async function Listing({
   categoryIds?: number[];
   basePath: string;
   locale: string;
+  /** Only products in a running automatic sale (the /sale page). */
+  onSale?: boolean;
+  /** Message when nothing matches (default: "no products match these filters"). */
+  empty?: string;
 }) {
   const t = tr(locale);
-  const query = parseListingParams(sp);
+  const query = { ...parseListingParams(sp), onSale };
   const [s, { items, total }, filters] = await Promise.all([
     getSettings(),
     listProducts({ ...query, categoryIds }),
@@ -63,7 +68,6 @@ export async function Listing({
   const filterForm = (
     <form id="filters" className="space-y-6" action={`/${locale}${basePath}`}>
       {query.q && <input type="hidden" name="q" value={query.q} />}
-      {query.onSale && <input type="hidden" name="sale" value="1" />}
       <input type="hidden" name="sort" value={query.sort} />
       {filters.map((g) => (
         <fieldset key={g.id}>
@@ -97,7 +101,7 @@ export async function Listing({
       <div className="flex gap-2">
         <button className="btn-primary flex-1">{t("تطبيق", "Apply")}</button>
         {activeFilters > 0 && (
-          <a href={`/${locale}${basePath}${query.q ? `?q=${encodeURIComponent(query.q)}` : query.onSale ? "?sale=1" : ""}`} className="btn-secondary">
+          <a href={`/${locale}${basePath}${query.q ? `?q=${encodeURIComponent(query.q)}` : ""}`} className="btn-secondary">
             {t("مسح", "Clear")}
           </a>
         )}
@@ -143,7 +147,7 @@ export async function Listing({
           </div>
 
           {items.length === 0 ? (
-            <p className="py-20 text-center text-neutral-500">{t("ما لقينا منتجات بهالفلترة.", "No products match these filters.")}</p>
+            <p className="py-20 text-center text-neutral-500">{empty ?? t("ما لقينا منتجات بهالفلترة.", "No products match these filters.")}</p>
           ) : (
             <ProductGrid>
               {items.map((p, i) => (

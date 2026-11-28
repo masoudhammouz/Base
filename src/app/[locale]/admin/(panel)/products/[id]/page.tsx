@@ -9,7 +9,8 @@ import { img } from "@/lib/images";
 import { cloudinaryConfigured } from "@/lib/cloudinary";
 import { getSettings } from "@/lib/settings";
 import { variantLabel } from "@/lib/variants";
-import { formatPrice } from "@/lib/utils";
+import { formatDate, formatPrice } from "@/lib/utils";
+import { bestSale, getRunningSalesFresh } from "@/lib/sales";
 import { Link } from "@/i18n/navigation";
 import { Badge, Card, PageHeader } from "@/components/ui";
 import { ConfirmForm } from "@/components/form";
@@ -56,6 +57,10 @@ export default async function ProductEditPage({ params, searchParams }: PageProp
     }),
   ]);
   const colorAttr = attributes.find((a) => a.type === "color");
+  // Is this product in a sale right now, and at what price?
+  const running = product ? await getRunningSalesFresh() : [];
+  const inSale = product ? bestSale(running, product.id, product.categoryId, Number(product.price)) : null;
+  const inSaleRule = inSale ? running.find((r) => r.id === inSale.sale.id) : undefined;
   const usedValueIds = new Set(product?.variants.flatMap((v) => v.options.map((o) => o.attributeValueId)) ?? []);
 
   const errors: Record<string, [string, string]> = {
@@ -102,6 +107,20 @@ export default async function ProductEditPage({ params, searchParams }: PageProp
         </p>
       )}
       {err && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{t(err[0], err[1])}</p>}
+      {product &&
+        (inSale ? (
+          <p className="rounded-lg bg-accent/10 p-3 text-sm">
+            🏷️ {t("ضمن تخفيض شغّال الآن:", "In a running sale now:")}{" "}
+            <Link href={`/admin/sales/${inSale.sale.id}`} className="link font-semibold">
+              {pick(inSale.sale, "name", locale)}
+            </Link>{" "}
+            · {t("السعر", "Price")} <b>{formatPrice(inSale.price, s.currencyCode, locale)}</b> {t("بدل", "instead of")}{" "}
+            <span className="line-through">{formatPrice(product.price, s.currencyCode, locale)}</span>
+            {inSaleRule?.endsAt && <span className="text-neutral-500"> · {t("لحد", "until")} {formatDate(new Date(inSaleRule.endsAt), locale)}</span>}
+          </p>
+        ) : (
+          <p className="rounded-lg bg-neutral-50 p-3 text-sm text-neutral-500">{t("مش ضمن أي تخفيض شغّال الآن.", "Not in any running sale right now.")}</p>
+        ))}
 
       <ProductForm product={product ?? null} categories={categories.map((c) => ({ id: c.id, nameAr: c.nameAr, nameEn: c.nameEn, parentId: c.parentId }))} />
 

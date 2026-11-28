@@ -103,10 +103,12 @@ export async function createOrder(input: CreateOrderInput) {
   let discount = Math.max(0, Math.min(subtotal, input.extraDiscount ?? 0));
   let couponId: number | null = null;
   let couponCode: string | null = null;
+  let couponDiscount = 0;
   let freeShipping = false;
   if (input.couponCode?.trim()) {
-    const c = await evaluateCoupon(input.couponCode, subtotal);
+    const c = await evaluateCoupon(input.couponCode, lines);
     if (!c.ok) throw new OrderError("coupon", c.reason);
+    couponDiscount = Math.min(subtotal, c.discount);
     discount = Math.min(subtotal, discount + c.discount);
     couponId = c.coupon.id;
     couponCode = c.coupon.code;
@@ -154,6 +156,7 @@ export async function createOrder(input: CreateOrderInput) {
         subtotal: money(subtotal),
         shippingFee: money(fee),
         discount: money(discount),
+        couponDiscount: money(couponDiscount),
         total: money(total),
         locale: input.locale === "en" ? "en" : "ar",
         source: input.source ?? "website",
@@ -173,6 +176,10 @@ export async function createOrder(input: CreateOrderInput) {
         variantLabelEn: l.labelEn,
         sku: l.sku,
         unitPrice: l.unitPrice,
+        originalUnitPrice: l.regularPrice,
+        saleId: l.sale?.id ?? null,
+        saleNameAr: l.sale?.nameAr ?? null,
+        saleNameEn: l.sale?.nameEn ?? null,
         unitCost: l.unitCost,
         quantity: l.qty,
         lineTotal: l.lineTotal,
@@ -332,6 +339,11 @@ export async function updateOrderItems(orderId: number, wanted: CartLine[], user
         variantLabelEn: old?.variantLabelEn ?? l!.labelEn,
         sku: old?.sku ?? l!.sku,
         unitPrice: unit,
+        // Existing lines keep their sale snapshot; new lines get today's sale.
+        originalUnitPrice: old ? old.originalUnitPrice : l!.regularPrice,
+        saleId: old ? old.saleId : (l!.sale?.id ?? null),
+        saleNameAr: old ? old.saleNameAr : (l!.sale?.nameAr ?? null),
+        saleNameEn: old ? old.saleNameEn : (l!.sale?.nameEn ?? null),
         unitCost: old?.unitCost ?? l?.unitCost ?? null,
         quantity: qty,
         lineTotal: money(lineTotal),

@@ -114,7 +114,7 @@ export default async function BannerPage({ params, searchParams }: PageProps<"/[
           <Field label={t("نص فرعي (إنجليزي)", "Subtitle (English)")}>
             <input name="subtitleEn" defaultValue={b?.subtitleEn ?? ""} dir="ltr" className="input" />
           </Field>
-          <Field label={t("الرابط عند الكبس", "Link")} hint={t("مثلاً /c/hoodies أو /shop?sale=1", "e.g. /c/hoodies or /shop?sale=1")}>
+          <Field label={t("الرابط عند الكبس", "Link")} hint={t("مثلاً /c/hoodies أو /sale", "e.g. /c/hoodies or /sale")}>
             <input name="linkUrl" defaultValue={b?.linkUrl ?? ""} dir="ltr" className="input" />
           </Field>
           <Field label={t("الترتيب", "Order")}>

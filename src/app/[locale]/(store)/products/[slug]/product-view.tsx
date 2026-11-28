@@ -6,6 +6,7 @@ import type { ProductDetail, Zone } from "@/lib/catalog";
 import { useT } from "@/lib/use-t";
 import { img, srcSet } from "@/lib/images";
 import { formatPrice, waLink } from "@/lib/utils";
+import { saleBadge } from "@/lib/sale-badge";
 import { chartHasHeights, chartHasWeights, recommendSize, type Fit } from "@/lib/size-assistant";
 import { useCart } from "@/components/store/cart";
 import { requestBackInStock } from "../../actions";
@@ -62,8 +63,13 @@ export function ProductView({ product, settings, zones }: { product: ProductDeta
   }, [colorAttr, product.images, selected]);
   const mainImage = images[Math.min(imageIdx, images.length - 1)];
 
-  const price = variant?.price ?? product.price;
-  const sale = product.compareAtPrice && Number(product.compareAtPrice) > Number(price);
+  // Real sale (per variant) wins; otherwise the manual "was" price, display only.
+  const regular = variant?.price ?? product.price;
+  const autoSale = variant ? variant.sale : product.sale;
+  const price = (variant ? variant.salePrice : product.salePrice) ?? regular;
+  const was = autoSale ? regular : product.compareAtPrice && Number(product.compareAtPrice) > Number(regular) ? product.compareAtPrice : null;
+  const sale = !!was;
+  const badge = autoSale ? saleBadge(autoSale, locale, settings.currency) : was ? `-${Math.round((1 - Number(price) / Number(was)) * 100)}%` : "";
   const totalStock = product.variants.reduce((s, v) => s + v.stock, 0);
   const soldOut = totalStock === 0 || (variant && variant.stock === 0);
 
@@ -89,7 +95,8 @@ export function ProductView({ product, settings, zones }: { product: ProductDeta
         nameEn: product.nameEn,
         labelAr: labelFor(variant, "ar"),
         labelEn: labelFor(variant, "en"),
-        price: variant.price,
+        price: variant.salePrice ?? variant.price,
+        regularPrice: variant.price,
         image: mainImage?.url ?? product.images[0]?.url ?? null,
         max: variant.stock,
       },
@@ -98,7 +105,7 @@ export function ProductView({ product, settings, zones }: { product: ProductDeta
     setHint("");
     try {
       // Meta Pixel AddToCart (if installed)
-      (window as unknown as { fbq?: (...a: unknown[]) => void }).fbq?.("track", "AddToCart", { value: Number(variant.price) * qty, currency: settings.currency });
+      (window as unknown as { fbq?: (...a: unknown[]) => void }).fbq?.("track", "AddToCart", { value: Number(variant.salePrice ?? variant.price) * qty, currency: settings.currency });
     } catch {}
   };
 
@@ -158,13 +165,12 @@ export function ProductView({ product, settings, zones }: { product: ProductDeta
             <span className={`text-2xl font-bold ${sale ? "text-accent" : ""}`}>{formatPrice(price, settings.currency, locale)}</span>
             {sale && (
               <>
-                <span className="text-neutral-400 line-through">{formatPrice(product.compareAtPrice!, settings.currency, locale)}</span>
-                <span className="rounded-full bg-accent/10 px-2 py-0.5 text-sm font-bold text-accent">
-                  -{Math.round((1 - Number(price) / Number(product.compareAtPrice)) * 100)}%
-                </span>
+                <span className="text-neutral-400 line-through">{formatPrice(was!, settings.currency, locale)}</span>
+                <span className="rounded-full bg-accent/10 px-2 py-0.5 text-sm font-bold text-accent">{badge}</span>
               </>
             )}
           </p>
+          {autoSale && <p className="text-sm font-medium text-accent">🏷️ {locale === "ar" ? autoSale.nameAr : autoSale.nameEn}</p>}
         </div>
 
         {colorAttr && (

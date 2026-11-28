@@ -132,7 +132,7 @@ function SearchOverlay({ onClose }: { onClose: () => void }) {
   );
 }
 
-export function MobileMenu({ tree, storeName }: { tree: CategoryNode[]; storeName: string }) {
+export function MobileMenu({ tree, storeName, showSale = false }: { tree: CategoryNode[]; storeName: string; showSale?: boolean }) {
   const t = useT();
   const locale = useLocale();
   const [open, setOpen] = useState(false);
@@ -161,9 +161,11 @@ export function MobileMenu({ tree, storeName }: { tree: CategoryNode[]; storeNam
               <Link href="/shop" className="block rounded-lg px-3 py-3 font-medium hover:bg-neutral-50">
                 {t("كل المنتجات", "All products")}
               </Link>
-              <Link href="/shop?sale=1" className="block rounded-lg px-3 py-3 font-medium text-accent hover:bg-neutral-50">
-                {t("العروض", "Sale")}
-              </Link>
+              {showSale && (
+                <Link href="/sale" className="block rounded-lg px-3 py-3 font-medium text-accent hover:bg-neutral-50">
+                  {t("العروض", "Sale")}
+                </Link>
+              )}
               {tree.map((c) => (
                 <details key={c.id} className="group">
                   <summary className="flex cursor-pointer list-none items-center justify-between rounded-lg px-3 py-3 font-medium hover:bg-neutral-50">

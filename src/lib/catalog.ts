@@ -5,6 +5,8 @@ import { db, schema } from "@/db";
 import { q as qcol } from "@/db/qualify";
 import type { SizeChart } from "@/db/schema";
 import { TAGS } from "./cache";
+import type { SaleTag } from "./sale-badge";
+import { bestSale, effectivePriceSql, getRunningSales, type SaleRule } from "./sales";
 
 const p = schema.products;
 const v = schema.productVariants;
@@ -14,8 +16,14 @@ export type ProductCard = {
   slug: string;
   nameAr: string;
   nameEn: string;
+  /** Regular (base) price. */
   price: string;
+  /** Manual "was" price, display only. Ignored while a real sale applies. */
   compareAtPrice: string | null;
+  categoryId: number | null;
+  /** Base price after the best running sale (null = not in a sale). */
+  salePrice: string | null;
+  sale: SaleTag | null;
   isNew: boolean;
   stock: number;
   image1: string | null;
@@ -122,6 +130,7 @@ const cardFields = {
   nameEn: p.nameEn,
   price: p.price,
   compareAtPrice: p.compareAtPrice,
+  categoryId: p.categoryId,
   isNew: sql<boolean>`(${p.createdAt} > now() - interval '14 days')`,
   stock: sql<number>`(select coalesce(sum(vv.stock_quantity),0)::int from ${v} vv where vv.product_id = ${qcol(p)} and vv.is_active)`,
   image1: sql<string | null>`(select url from ${schema.productImages} i where i.product_id = ${qcol(p)} order by i.sort_order, i.id limit 1)`,
@@ -135,17 +144,30 @@ const cardFields = {
   ), '[]'::json)`,
 };
 
-async function _listProducts(query: ProductQuery): Promise<{ items: ProductCard[]; total: number }> {
+/** Card with the best running sale applied (same rule as the SQL price). */
+export function withSale<T extends { id: number; categoryId: number | null; price: string }>(item: T, rules: SaleRule[]) {
+  const best = bestSale(rules, item.id, item.categoryId, Number(item.price));
+  return { ...item, salePrice: best ? best.price.toFixed(2) : null, sale: best?.sale ?? null };
+}
+
+/**
+ * `rules` = the sales running now. It is part of the cache key, so the moment
+ * a sale starts or ends the listing is recomputed (never served stale).
+ */
+async function _listProducts(query: ProductQuery, rules: SaleRule[]): Promise<{ items: ProductCard[]; total: number }> {
   const perPage = Math.min(60, query.perPage ?? 24);
   const page = Math.max(1, query.page ?? 1);
   const where: SQL[] = [eq(p.status, "active")];
+  // Price after sales: used for the sale filter, the price filter and price sorting.
+  const price = effectivePriceSql(rules, p.price, p.id, p.categoryId);
 
   if (query.categoryIds?.length) where.push(inArray(p.categoryId, query.categoryIds));
   if (query.featured) where.push(eq(p.isFeatured, true));
-  if (query.onSale) where.push(sql`${p.compareAtPrice} is not null and ${p.compareAtPrice} > ${p.price}`);
+  // Only real sales count; a manual compareAtPrice is display-only.
+  if (query.onSale) where.push(rules.length ? sql`${price} < ${p.price}` : sql`false`);
   if (query.excludeId) where.push(sql`${p.id} <> ${query.excludeId}`);
-  if (query.minPrice != null) where.push(sql`${p.price} >= ${query.minPrice}`);
-  if (query.maxPrice != null) where.push(sql`${p.price} <= ${query.maxPrice}`);
+  if (query.minPrice != null) where.push(sql`${price} >= ${query.minPrice}`);
+  if (query.maxPrice != null) where.push(sql`${price} <= ${query.maxPrice}`);
   if (query.q) {
     const like = `%${query.q}%`;
     where.push(
@@ -181,9 +203,9 @@ async function _listProducts(query: ProductQuery): Promise<{ items: ProductCard[
 
   const order =
     query.sort === "price_asc"
-      ? [asc(p.price), desc(p.id)]
+      ? [asc(price), desc(p.id)]
       : query.sort === "price_desc"
-        ? [desc(p.price), desc(p.id)]
+        ? [desc(price), desc(p.id)]
         : query.sort === "best"
           ? [desc(p.salesCount), desc(p.id)]
           : [desc(p.createdAt), desc(p.id)];
@@ -199,10 +221,14 @@ async function _listProducts(query: ProductQuery): Promise<{ items: ProductCard[
       .offset((page - 1) * perPage),
     db.select({ total: sql<number>`count(*)::int` }).from(p).where(cond),
   ]);
-  return { items: items.map((i) => ({ ...i, colors: (i.colors ?? []).filter((c) => c.hex) })), total };
+  return { items: items.map((i) => withSale({ ...i, colors: (i.colors ?? []).filter((c) => c.hex) }, rules)), total };
 }
 
-export const listProducts = unstable_cache(_listProducts, ["list-products"], { tags: [TAGS.catalog], revalidate: 600 });
+const cachedListProducts = unstable_cache(_listProducts, ["list-products"], { tags: [TAGS.catalog], revalidate: 600 });
+
+export async function listProducts(query: ProductQuery) {
+  return cachedListProducts(query, await getRunningSales());
+}
 
 /** Sizes & colors available in a set of categories (for the filter sidebar). */
 export const getFilterOptions = unstable_cache(
@@ -242,7 +268,7 @@ export const getFilterOptions = unstable_cache(
 
 /* ───────────── Product page ───────────── */
 
-export type ProductDetail = NonNullable<Awaited<ReturnType<typeof _getProduct>>>;
+export type ProductDetail = NonNullable<Awaited<ReturnType<typeof getProduct>>>;
 
 async function _getProduct(slug: string) {
   const product = await db.query.products.findFirst({
@@ -297,7 +323,23 @@ async function _getProduct(slug: string) {
   };
 }
 
-export const getProduct = unstable_cache(_getProduct, ["product"], { tags: [TAGS.catalog], revalidate: 600 });
+const cachedProduct = unstable_cache(_getProduct, ["product"], { tags: [TAGS.catalog], revalidate: 600 });
+
+/** Product page data with the running sales applied per variant (at request time, on top of the cache). */
+export async function getProduct(slug: string) {
+  const [product, rules] = await Promise.all([cachedProduct(slug), getRunningSales()]);
+  if (!product) return null;
+  const base = bestSale(rules, product.id, product.categoryId, Number(product.price));
+  return {
+    ...product,
+    salePrice: base ? base.price.toFixed(2) : null,
+    sale: base?.sale ?? null,
+    variants: product.variants.map((x) => {
+      const best = bestSale(rules, product.id, product.categoryId, Number(x.price));
+      return { ...x, salePrice: best ? best.price.toFixed(2) : null, sale: best?.sale ?? null };
+    }),
+  };
+}
 
 /* ───────────── Content ───────────── */
 

@@ -3,6 +3,7 @@ import Script from "next/script";
 import { setRequestLocale } from "next-intl/server";
 import { getSettings } from "@/lib/settings";
 import { getCategoryTree, getFooterPages } from "@/lib/catalog";
+import { getRunningSales } from "@/lib/sales";
 import { pick } from "@/lib/localized";
 import { img } from "@/lib/images";
 import { tr } from "@/lib/t";
@@ -16,7 +17,9 @@ export default async function StoreLayout({ children, params }: LayoutProps<"/[l
   const { locale } = await params;
   setRequestLocale(locale);
   const t = tr(locale);
-  const [s, tree, pages] = await Promise.all([getSettings(), getCategoryTree(), getFooterPages()]);
+  const [s, tree, pages, running] = await Promise.all([getSettings(), getCategoryTree(), getFooterPages(), getRunningSales()]);
+  // The "Sale" link shows only while at least one sale is running.
+  const showSale = running.length > 0;
   const name = pick(s, "storeName", locale);
   const announcement = pick(s, "announcement", locale);
 
@@ -27,7 +30,7 @@ export default async function StoreLayout({ children, params }: LayoutProps<"/[l
       <header className="sticky top-0 z-40 border-b bg-white/95 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-3 sm:px-6">
           <div className="flex items-center gap-1">
-            <MobileMenu tree={tree} storeName={name} />
+            <MobileMenu tree={tree} storeName={name} showSale={showSale} />
             <Link href="/" className="flex items-center" aria-label={name}>
               {s.logoUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -55,9 +58,11 @@ export default async function StoreLayout({ children, params }: LayoutProps<"/[l
                 )}
               </div>
             ))}
-            <Link href="/shop?sale=1" className="rounded-lg px-3 py-2 text-sm font-medium text-accent hover:bg-neutral-100">
-              {t("العروض", "Sale")}
-            </Link>
+            {showSale && (
+              <Link href="/sale" className="rounded-lg px-3 py-2 text-sm font-medium text-accent hover:bg-neutral-100">
+                {t("العروض", "Sale")}
+              </Link>
+            )}
           </nav>
 
           <HeaderActions />

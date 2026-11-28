@@ -24,6 +24,7 @@ const CouponSchema = z.object({
   startsAt: z.string(),
   expiresAt: z.string(),
   isActive: z.string().optional(),
+  excludeSaleItems: z.string().optional(),
   locale: z.string(),
 });
 
@@ -44,6 +45,7 @@ async function saveCoupon(fd: FormData) {
     startsAt: v.startsAt ? new Date(v.startsAt) : null,
     expiresAt: v.expiresAt ? new Date(`${v.expiresAt}T23:59:59`) : null,
     isActive: v.isActive === "on",
+    excludeSaleItems: v.excludeSaleItems === "on",
   };
   const clash = await db.query.coupons.findFirst({ where: eq(schema.coupons.code, values.code) });
   if (clash && String(clash.id) !== v.id) redirect(`/${locale}/admin/coupons?error=exists`);
@@ -107,6 +109,10 @@ export default async function CouponsPage({ params, searchParams }: PageProps<"/
             <span>{t("ينتهي", "Expires")}</span>
             <input type="date" name="expiresAt" defaultValue={d(editing?.expiresAt ?? null)} className="input" />
           </label>
+          <label className="flex items-center gap-1 self-end pb-2 text-sm sm:col-span-2">
+            <input type="checkbox" name="excludeSaleItems" defaultChecked={editing?.excludeSaleItems ?? false} />
+            {t("ما بينطبق على المنتجات المخفّضة (التخفيضات التلقائية)", "Does not apply to discounted items (automatic sales)")}
+          </label>
           <div className="flex items-end gap-3">
             <label className="flex items-center gap-1 pb-2 text-sm">
               <input type="checkbox" name="isActive" defaultChecked={editing?.isActive ?? true} />
@@ -121,7 +127,10 @@ export default async function CouponsPage({ params, searchParams }: PageProps<"/
           {coupons.map((c) => (
             <tr key={c.id}>
               <Td className="font-mono font-semibold">{c.code}</Td>
-              <Td>{c.type === "percent" ? `${Number(c.value)}%` : c.type === "fixed" ? c.value : t("توصيل مجاني", "Free shipping")}</Td>
+              <Td>
+                {c.type === "percent" ? `${Number(c.value)}%` : c.type === "fixed" ? c.value : t("توصيل مجاني", "Free shipping")}
+                {c.excludeSaleItems && <span className="block text-xs text-neutral-500">{t("بدون المخفّض", "Excl. sale items")}</span>}
+              </Td>
               <Td>
                 {c.usedCount}
                 {c.maxUses ? ` / ${c.maxUses}` : ""}

@@ -77,6 +77,8 @@ export const paymentStatus = pgEnum("payment_status", ["unpaid", "paid", "refund
 export const orderSource = pgEnum("order_source", ["website", "instagram", "whatsapp", "other"]);
 export const couponType = pgEnum("coupon_type", ["percent", "fixed", "free_shipping"]);
 export const stocktakeStatus = pgEnum("stocktake_status", ["open", "closed"]);
+export const saleDiscountType = pgEnum("sale_discount_type", ["percent", "fixed"]);
+export const saleScope = pgEnum("sale_scope", ["all", "categories", "products"]);
 
 /* ───────────────────────── Store settings (single row) ───────────────────────── */
 
@@ -195,6 +197,7 @@ export const products = pgTable("products", {
 }, (t) => [
   index("products_category_idx").on(t.categoryId),
   index("products_status_idx").on(t.status, t.createdAt),
+  index("products_status_price_idx").on(t.status, t.price),
 ]);
 
 export const productImages = pgTable("product_images", {
@@ -414,8 +417,38 @@ export const coupons = pgTable("coupons", {
   startsAt: timestamp("starts_at", { withTimezone: true }),
   expiresAt: timestamp("expires_at", { withTimezone: true }),
   isActive: boolean("is_active").notNull().default(true),
+  /** When on, the coupon only discounts items that are NOT in an automatic sale. */
+  excludeSaleItems: boolean("exclude_sale_items").notNull().default(false),
   ...timestamps,
 });
+
+/**
+ * Automatic discounts (no code needed). Prices are computed at request time
+ * from the sales running "now" (src/lib/sales.ts). Never stacked: a product
+ * gets the single biggest discount among the sales covering it.
+ */
+export const sales = pgTable("sales", {
+  id: serial("id").primaryKey(),
+  nameAr: varchar("name_ar", { length: 160 }).notNull(),
+  nameEn: varchar("name_en", { length: 160 }).notNull(),
+  type: saleDiscountType("type").notNull(),
+  /** Percent (0-100) or fixed amount off each unit. */
+  value: money("value").notNull(),
+  startsAt: timestamp("starts_at", { withTimezone: true }).notNull().defaultNow(),
+  /** null → runs until switched off. */
+  endsAt: timestamp("ends_at", { withTimezone: true }),
+  isActive: boolean("is_active").notNull().default(true),
+  scope: saleScope("scope").notNull().default("all"),
+  /** scope = categories (their sub-categories are included automatically). */
+  categoryIds: integer("category_ids").array().notNull().default(sql`'{}'::integer[]`),
+  /** scope = products */
+  productIds: integer("product_ids").array().notNull().default(sql`'{}'::integer[]`),
+  excludedProductIds: integer("excluded_product_ids").array().notNull().default(sql`'{}'::integer[]`),
+  /** Optional badge; empty → "-20%" / "-15₪". */
+  badgeAr: varchar("badge_ar", { length: 40 }),
+  badgeEn: varchar("badge_en", { length: 40 }),
+  ...timestamps,
+}, (t) => [index("sales_active_idx").on(t.isActive, t.endsAt)]);
 
 export const orders = pgTable("orders", {
   id: serial("id").primaryKey(),
@@ -436,6 +469,8 @@ export const orders = pgTable("orders", {
   subtotal: money("subtotal").notNull(),
   shippingFee: money("shipping_fee").notNull().default("0"),
   discount: money("discount").notNull().default("0"),
+  /** The coupon's part of `discount` (the rest is manual discount / exchange credit). */
+  couponDiscount: money("coupon_discount").notNull().default("0"),
   total: money("total").notNull(),
   locale: varchar("locale", { length: 5 }).notNull().default("ar"),
   source: orderSource("source").notNull().default("website"),
@@ -470,7 +505,14 @@ export const orderItems = pgTable("order_items", {
   variantLabelAr: varchar("variant_label_ar", { length: 200 }),
   variantLabelEn: varchar("variant_label_en", { length: 200 }),
   sku: varchar("sku", { length: 80 }).notNull(),
+  /** Price charged per unit (after an automatic sale, before coupons). */
   unitPrice: money("unit_price").notNull(),
+  /** Regular price before the sale; null on orders from before sales existed (= unitPrice). */
+  originalUnitPrice: money("original_unit_price"),
+  /** Sale snapshot: plain values (no FK) so editing/deleting a sale never changes past orders. */
+  saleId: integer("sale_id"),
+  saleNameAr: varchar("sale_name_ar", { length: 160 }),
+  saleNameEn: varchar("sale_name_en", { length: 160 }),
   unitCost: money("unit_cost"),
   quantity: integer("quantity").notNull(),
   lineTotal: money("line_total").notNull(),
@@ -580,4 +622,5 @@ export type Settings = typeof settings.$inferSelect;
 export type Category = typeof categories.$inferSelect;
 export type Product = typeof products.$inferSelect;
 export type Order = typeof orders.$inferSelect;
+export type Sale = typeof sales.$inferSelect;
 export type User = typeof users.$inferSelect;

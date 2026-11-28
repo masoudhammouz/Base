@@ -81,7 +81,12 @@ export async function OrderDetails({
                   {locale === "ar" ? it.variantLabelAr : it.variantLabelEn} × {it.quantity}
                 </span>
               </span>
-              <span>{formatPrice(it.lineTotal, currency, locale)}</span>
+              <span className="text-end">
+                {formatPrice(it.lineTotal, currency, locale)}
+                {it.originalUnitPrice && Number(it.originalUnitPrice) > Number(it.unitPrice) && (
+                  <span className="block text-xs text-neutral-400 line-through">{formatPrice(Number(it.originalUnitPrice) * it.quantity, currency, locale)}</span>
+                )}
+              </span>
             </li>
           ))}
         </ul>

@@ -39,7 +39,7 @@ export function useFreshCart() {
         }
         const qty = Math.min(it.qty, f.available);
         if (qty < it.qty) msgs.push(t(`«${nm}»: المتوفر ${f.available} بس`, `"${nm}": only ${f.available} available`));
-        next.push({ ...it, qty, price: f.unitPrice, max: f.available, image: it.image ?? f.image });
+        next.push({ ...it, qty, price: f.unitPrice, regularPrice: f.regularPrice, max: f.available, image: it.image ?? f.image });
       }
       cart.replace(next);
       setNotices(msgs);
@@ -48,6 +48,16 @@ export function useFreshCart() {
   }, [cart, checked, locale, t]);
 
   return { ...cart, checked, notices };
+}
+
+/** Regular unit price when the line is in a sale, else null. */
+export function wasPrice(i: CartItem) {
+  return i.regularPrice && Number(i.regularPrice) > Number(i.price) ? Number(i.regularPrice) : null;
+}
+
+/** "You saved X" from automatic sales. */
+export function cartSavings(items: CartItem[]) {
+  return Math.round(items.reduce((s, i) => s + ((wasPrice(i) ?? Number(i.price)) - Number(i.price)) * i.qty, 0) * 100) / 100;
 }
 
 export function CartView({ zones, currency }: { zones: Zone[]; currency: string }) {
@@ -69,6 +79,7 @@ export function CartView({ zones, currency }: { zones: Zone[]; currency: string 
     );
 
   const subtotal = cart.items.reduce((s, i) => s + Number(i.price) * i.qty, 0);
+  const saved = cartSavings(cart.items);
   const zone = zones.find((z) => z.id === zoneId);
   const free = zone?.freeShippingThreshold && subtotal >= Number(zone.freeShippingThreshold);
   const fee = zone ? (free ? 0 : Number(zone.price)) : null;
@@ -109,7 +120,10 @@ export function CartView({ zones, currency }: { zones: Zone[]; currency: string 
                     +
                   </button>
                 </div>
-                <span className="font-bold">{formatPrice(Number(i.price) * i.qty, currency, locale)}</span>
+                <span className="flex flex-col items-end">
+                  <span className={`font-bold ${wasPrice(i) ? "text-accent" : ""}`}>{formatPrice(Number(i.price) * i.qty, currency, locale)}</span>
+                  {wasPrice(i) && <span className="text-xs text-neutral-400 line-through">{formatPrice(wasPrice(i)! * i.qty, currency, locale)}</span>}
+                </span>
               </div>
             </div>
             <button type="button" onClick={() => cart.remove(i.variantId)} className="self-start p-1 text-neutral-400 hover:text-red-600" aria-label={t("حذف", "Remove")}>
@@ -149,6 +163,11 @@ export function CartView({ zones, currency }: { zones: Zone[]; currency: string 
             <dt>{t("الإجمالي", "Total")}</dt>
             <dd>{formatPrice(subtotal + (fee ?? 0), currency, locale)}</dd>
           </div>
+          {saved > 0 && (
+            <p className="rounded-lg bg-green-50 p-2 text-center text-sm font-medium text-green-700">
+              🎉 {t(`وفّرت ${formatPrice(saved, currency, locale)}`, `You saved ${formatPrice(saved, currency, locale)}`)}
+            </p>
+          )}
         </dl>
         <Link href={zoneId ? `/checkout?zone=${zoneId}` : "/checkout"} className="btn-primary w-full py-3 text-base">
           {t("إتمام الطلب", "Checkout")}

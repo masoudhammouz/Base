@@ -39,6 +39,7 @@ export default async function ReportsPage({ params, searchParams }: PageProps<"/
         orders: sql<number>`count(*)::int`,
         revenue: sql<string>`coalesce(sum(${o.total}),0)`,
         discount: sql<string>`coalesce(sum(${o.discount}),0)`,
+        couponDiscount: sql<string>`coalesce(sum(${o.couponDiscount}),0)`,
         shipping: sql<string>`coalesce(sum(${o.shippingFee}),0)`,
         subtotal: sql<string>`coalesce(sum(${o.subtotal}),0)`,
       })
@@ -49,6 +50,8 @@ export default async function ReportsPage({ params, searchParams }: PageProps<"/
         units: sql<number>`coalesce(sum(${oi.quantity}),0)::int`,
         cost: sql<string>`coalesce(sum(coalesce(${oi.unitCost},0) * ${oi.quantity}),0)`,
         missingCost: sql<number>`count(*) filter (where ${oi.unitCost} is null)::int`,
+        // Automatic sales: regular price minus charged price (old rows have no original price → 0).
+        saleDiscount: sql<string>`coalesce(sum(greatest(0, coalesce(${oi.originalUnitPrice}, ${oi.unitPrice}) - ${oi.unitPrice}) * ${oi.quantity}),0)`,
       })
       .from(oi)
       .innerJoin(o, sql`${o.id} = ${oi.orderId}`)
@@ -141,6 +144,16 @@ export default async function ReportsPage({ params, searchParams }: PageProps<"/
           hint={items.missingCost ? t(`${items.missingCost} صنف بدون تكلفة`, `${items.missingCost} items without cost`) : `${t("التكلفة", "Cost")}: ${money(items.cost)}`}
         />
         <Stat label={t("متوسط الطلب", "Avg. order")} value={money(totals.orders ? Number(totals.revenue) / totals.orders : 0)} hint={`${items.units} ${t("قطعة", "units")}`} />
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Stat label={t("خصومات التخفيضات التلقائية", "Automatic sale discounts")} value={money(items.saleDiscount)} hint={t("الفرق عن السعر الأصلي", "Off the regular price")} />
+        <Stat label={t("خصومات الكوبونات", "Coupon discounts")} value={money(totals.couponDiscount)} />
+        <Stat
+          label={t("خصومات أخرى", "Other discounts")}
+          value={money(Math.max(0, Number(totals.discount) - Number(totals.couponDiscount)))}
+          hint={t("خصم يدوي وقيمة التبديل", "Manual discount & exchange credit")}
+        />
       </div>
 
       <Card title={t("المبيعات اليومية", "Daily sales")}>

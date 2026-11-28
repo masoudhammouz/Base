@@ -29,6 +29,13 @@
       "when": 1795895469783,
       "tag": "0003_theme_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795899692249,
+      "tag": "0004_sales",
+      "breakpoints": true
     }
   ]
 }

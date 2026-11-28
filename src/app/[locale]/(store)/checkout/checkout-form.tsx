@@ -8,7 +8,7 @@ import type { Zone } from "@/lib/catalog";
 import { useT } from "@/lib/use-t";
 import { img } from "@/lib/images";
 import { formatPrice } from "@/lib/utils";
-import { useFreshCart } from "../cart/cart-view";
+import { cartSavings, useFreshCart, wasPrice } from "../cart/cart-view";
 import { checkCoupon, placeOrder } from "../actions";
 
 type Address = { id: number; label: string | null; zoneId: number | null; city: string | null; address: string };
@@ -65,6 +65,7 @@ export function CheckoutForm({
 
   const subtotal = cart.items.reduce((s, i) => s + Number(i.price) * i.qty, 0);
   const discount = coupon ? Math.min(subtotal, coupon.discount) : 0;
+  const saved = cartSavings(cart.items);
   const zone = zones.find((z) => z.id === f.zoneId);
   const freeByThreshold = zone?.freeShippingThreshold && subtotal - discount >= Number(zone.freeShippingThreshold);
   const fee = zone ? (coupon?.freeShipping || freeByThreshold ? 0 : Number(zone.price)) : 0;
@@ -74,7 +75,10 @@ export function CheckoutForm({
   const applyCoupon = () =>
     start(async () => {
       setCouponMsg("");
-      const r = await checkCoupon(couponInput, subtotal);
+      const r = await checkCoupon(
+        couponInput,
+        cart.items.map((i) => ({ variantId: i.variantId, qty: i.qty })),
+      );
       if (r.ok) {
         setCoupon({ code: r.code, discount: r.discount, freeShipping: r.freeShipping });
         setCouponMsg(t("تم تطبيق الكوبون ✓", "Coupon applied ✓"));
@@ -83,7 +87,9 @@ export function CheckoutForm({
         setCouponMsg(
           r.reason === "min_order"
             ? t(`الحد الأدنى للطلب ${r.minOrder}`, `Minimum order ${r.minOrder}`)
-            : r.reason === "expired"
+            : r.reason === "sale_items"
+              ? t("الكوبون ما بينطبق على المنتجات المخفّضة", "This coupon doesn't apply to discounted items")
+              : r.reason === "expired"
               ? t("الكوبون منتهي", "Coupon expired")
               : r.reason === "used_up"
                 ? t("الكوبون استُخدم بالكامل", "Coupon fully used")
@@ -238,7 +244,10 @@ export function CheckoutForm({
                 <p className="line-clamp-1">{locale === "ar" ? i.nameAr : i.nameEn}</p>
                 <p className="text-xs text-neutral-500">{locale === "ar" ? i.labelAr : i.labelEn}</p>
               </div>
-              <span>{formatPrice(Number(i.price) * i.qty, currency, locale)}</span>
+              <span className="flex flex-col items-end">
+                <span>{formatPrice(Number(i.price) * i.qty, currency, locale)}</span>
+                {wasPrice(i) && <span className="text-xs text-neutral-400 line-through">{formatPrice(wasPrice(i)! * i.qty, currency, locale)}</span>}
+              </span>
             </li>
           ))}
         </ul>
@@ -272,6 +281,11 @@ export function CheckoutForm({
             <dt>{t("الإجمالي", "Total")}</dt>
             <dd>{formatPrice(total, currency, locale)}</dd>
           </div>
+          {saved + discount > 0 && (
+            <p className="rounded-lg bg-green-50 p-2 text-center text-sm font-medium text-green-700">
+              🎉 {t(`وفّرت ${formatPrice(saved + discount, currency, locale)}`, `You saved ${formatPrice(saved + discount, currency, locale)}`)}
+            </p>
+          )}
         </dl>
 
         {error && (

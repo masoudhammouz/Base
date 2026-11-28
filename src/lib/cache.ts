@@ -7,6 +7,7 @@ export const TAGS = {
   catalog: "catalog", // categories, products, variants, stock
   content: "content", // banners, pages
   zones: "zones",
+  sales: "sales", // automatic discounts (short-lived list, see lib/sales.ts)
 } as const;
 
 /** Call after a write so the storefront shows fresh data on the very next request. */

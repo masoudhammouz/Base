@@ -68,7 +68,7 @@ export function ProductForm({ product, categories }: { product: Product | null; 
           <input name="price" defaultValue={product?.price ?? ""} inputMode="decimal" className="input" required />
           <FieldError state={state} name="price" />
         </Field>
-        <Field label={t("السعر قبل الخصم", "Compare-at price")} hint={t("بيبين مشطوب إذا أعلى من السعر", "Shown crossed-out")}>
+        <Field label={t("السعر قبل الخصم", "Compare-at price")} hint={t("للعرض فقط (بيبين مشطوب). للتخفيض الحقيقي استخدم صفحة التخفيضات.", "Display only (shown crossed-out). For a real discount use the Sales page.")}>
           <input name="compareAtPrice" defaultValue={product?.compareAtPrice ?? ""} inputMode="decimal" className="input" />
           <FieldError state={state} name="compareAtPrice" />
         </Field>

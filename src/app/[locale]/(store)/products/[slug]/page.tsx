@@ -50,7 +50,7 @@ export default async function ProductPage({ params }: PageProps<"/[locale]/produ
     offers: {
       "@type": "Offer",
       priceCurrency: s.currencyCode,
-      price: product.price,
+      price: product.salePrice ?? product.price,
       availability: product.variants.some((v) => v.stock > 0) ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
       url: `${site}/${locale}/products/${product.slug}`,
     },

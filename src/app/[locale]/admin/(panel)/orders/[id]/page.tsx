@@ -149,9 +149,15 @@ export default async function OrderAdminPage({ params, searchParams }: PageProps
                       <span className="block text-xs text-neutral-500">
                         {locale === "ar" ? i.variantLabelAr : i.variantLabelEn} · <span dir="ltr">{i.sku}</span>
                       </span>
+                      {i.saleId && (
+                        <span className="block text-xs text-accent">🏷️ {locale === "ar" ? i.saleNameAr || i.saleNameEn : i.saleNameEn || i.saleNameAr}</span>
+                      )}
                     </span>
-                    <span className="whitespace-nowrap">
+                    <span className="whitespace-nowrap text-end">
                       {i.quantity} × {formatPrice(i.unitPrice, cur, locale)}
+                      {i.originalUnitPrice && Number(i.originalUnitPrice) > Number(i.unitPrice) && (
+                        <span className="block text-xs text-neutral-400 line-through">{formatPrice(i.originalUnitPrice, cur, locale)}</span>
+                      )}
                     </span>
                   </li>
                 ))}

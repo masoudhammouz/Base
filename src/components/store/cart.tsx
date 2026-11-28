@@ -10,7 +10,10 @@ export type CartItem = {
   nameEn: string;
   labelAr: string;
   labelEn: string;
+  /** Unit price charged (after an automatic sale). */
   price: string;
+  /** Regular unit price (missing on carts saved before sales existed). */
+  regularPrice?: string;
   image: string | null;
   max: number;
 };

@@ -2,6 +2,7 @@ import { Link } from "@/i18n/navigation";
 import type { ProductCard as Card } from "@/lib/catalog";
 import { img, srcSet } from "@/lib/images";
 import { formatPrice } from "@/lib/utils";
+import { saleBadge } from "@/lib/sale-badge";
 import { tr } from "@/lib/t";
 
 export function ProductCard({
@@ -19,8 +20,12 @@ export function ProductCard({
 }) {
   const t = tr(locale);
   const name = locale === "ar" ? p.nameAr : p.nameEn;
-  const sale = p.compareAtPrice && Number(p.compareAtPrice) > Number(p.price);
-  const pct = sale ? Math.round((1 - Number(p.price) / Number(p.compareAtPrice)) * 100) : 0;
+  // A real sale wins; otherwise the manual "was" price (display only) as before.
+  const manual = !p.sale && !!p.compareAtPrice && Number(p.compareAtPrice) > Number(p.price);
+  const sale = !!p.sale || manual;
+  const now = p.sale && p.salePrice ? p.salePrice : p.price;
+  const was = p.sale ? p.price : manual ? p.compareAtPrice! : null;
+  const badge = p.sale ? saleBadge(p.sale, locale, currency) : manual ? `-${Math.round((1 - Number(p.price) / Number(p.compareAtPrice)) * 100)}%` : "";
   const soldOut = p.stock === 0;
 
   return (
@@ -54,7 +59,7 @@ export function ProductCard({
             <span className="rounded-full bg-neutral-900 px-2 py-0.5 text-[11px] font-medium text-white">{t("نفدت الكمية", "Sold out")}</span>
           ) : (
             <>
-              {sale && <span className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-bold text-white">-{pct}%</span>}
+              {sale && <span className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-bold text-white">{badge}</span>}
               {p.isNew && <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-medium text-neutral-900 shadow-sm">{t("جديد", "New")}</span>}
               {p.stock <= lowStock && <span className="rounded-full bg-amber-500 px-2 py-0.5 text-[11px] font-medium text-white">{t("آخر القطع", "Last pieces")}</span>}
             </>
@@ -64,8 +69,8 @@ export function ProductCard({
       <div className="mt-2 space-y-1">
         <h3 className="line-clamp-1 text-sm text-neutral-800">{name}</h3>
         <p className="flex items-baseline gap-2 text-sm">
-          <span className={`font-bold ${sale ? "text-accent" : ""}`}>{formatPrice(p.price, currency, locale)}</span>
-          {sale && <span className="text-xs text-neutral-400 line-through">{formatPrice(p.compareAtPrice!, currency, locale)}</span>}
+          <span className={`font-bold ${sale ? "text-accent" : ""}`}>{formatPrice(now, currency, locale)}</span>
+          {was && <span className="text-xs text-neutral-400 line-through">{formatPrice(was, currency, locale)}</span>}
         </p>
         {p.colors.length > 1 && (
           <div className="flex gap-1">

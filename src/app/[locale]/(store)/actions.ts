@@ -11,6 +11,7 @@ import { hashPassword, verifyPassword } from "@/lib/auth";
 import { createOrder, OrderError, orderToken } from "@/lib/orders";
 import { evaluateCoupon, priceLines, type PricedLine } from "@/lib/pricing";
 import { getSettings } from "@/lib/settings";
+import { bestSale, getRunningSales } from "@/lib/sales";
 import { normalizePhone } from "@/lib/utils";
 import type { ActionState } from "@/lib/action-types";
 
@@ -33,8 +34,11 @@ export async function searchSuggest(q: string) {
   const term = q.trim().slice(0, 60);
   if (term.length < 2) return [];
   const p = schema.products;
-  return db
+  const [rows, rules] = await Promise.all([
+    db
     .select({
+      id: p.id,
+      categoryId: p.categoryId,
       slug: p.slug,
       nameAr: p.nameAr,
       nameEn: p.nameEn,
@@ -44,7 +48,13 @@ export async function searchSuggest(q: string) {
     .from(p)
     .where(and(eq(p.status, "active"), or(ilike(p.nameAr, `%${term}%`), ilike(p.nameEn, `%${term}%`))))
     .orderBy(desc(p.salesCount))
-    .limit(6);
+    .limit(6),
+    getRunningSales(),
+  ]);
+  return rows.map(({ id, categoryId, ...r }) => {
+    const best = bestSale(rules, id, categoryId, Number(r.price));
+    return { ...r, price: best ? best.price.toFixed(2) : r.price, regularPrice: r.price };
+  });
 }
 
 /* ───────────── Cart ───────────── */
@@ -57,9 +67,13 @@ export async function refreshCart(lines: { variantId: number; qty: number }[]): 
   return (await priceLines(parsed.data)).lines;
 }
 
-export async function checkCoupon(code: string, subtotal: number) {
+/** Validates a coupon against the cart, re-priced here (sale prices, excluded sale items). */
+export async function checkCoupon(code: string, cartLines: { variantId: number; qty: number }[]) {
   if (await limited("coupon", 20, 60_000)) return { ok: false as const, reason: "rate" as const };
-  const r = await evaluateCoupon(code.slice(0, 40), Math.max(0, Number(subtotal) || 0));
+  const parsed = LinesSchema.safeParse(cartLines);
+  if (!parsed.success) return { ok: false as const, reason: "not_found" as const };
+  const { lines } = await priceLines(parsed.data);
+  const r = await evaluateCoupon(String(code).slice(0, 40), lines);
   if (!r.ok) return { ok: false as const, reason: r.reason, minOrder: r.minOrder };
   return { ok: true as const, code: r.coupon.code, discount: r.discount, freeShipping: r.freeShipping };
 }
