@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { eq } from "drizzle-orm";
 import { db, schema } from "@/db";
+import { categoryIsVisible } from "@/lib/catalog";
 
 export const dynamic = "force-dynamic";
 
@@ -8,7 +9,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const site = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
   const [products, categories, pages] = await Promise.all([
     db.select({ slug: schema.products.slug, updatedAt: schema.products.updatedAt }).from(schema.products).where(eq(schema.products.status, "active")),
-    db.select({ slug: schema.categories.slug }).from(schema.categories).where(eq(schema.categories.isActive, true)),
+    db.select({ slug: schema.categories.slug }).from(schema.categories).where(categoryIsVisible()),
     db.select({ slug: schema.pages.slug }).from(schema.pages).where(eq(schema.pages.isActive, true)),
   ]);
   const entry = (path: string, lastModified?: Date): MetadataRoute.Sitemap[number] => ({

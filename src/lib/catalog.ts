@@ -35,6 +35,23 @@ export type CategoryNode = {
 
 /* ───────────── Categories ───────────── */
 
+/**
+ * Storefront visibility of a category row (outer query on `categories`):
+ * active, and at least one published (active) product in it or in one of its
+ * active sub-categories. Empty categories are hidden from the store; the admin
+ * panel doesn't use this and still lists everything. `isActive` stays the
+ * manual hide switch.
+ */
+export function categoryIsVisible(): SQL {
+  const c = qcol(schema.categories);
+  return sql`(${schema.categories.isActive} and exists (
+    select 1 from ${p} pp
+    where pp.status = 'active'
+      and (pp.category_id = ${c}
+        or pp.category_id in (select ch.id from ${schema.categories} ch where ch.parent_id = ${c} and ch.is_active))
+  ))`;
+}
+
 export const getCategoryTree = unstable_cache(
   async (): Promise<CategoryNode[]> => {
     const rows = await db
@@ -47,7 +64,7 @@ export const getCategoryTree = unstable_cache(
         parentId: schema.categories.parentId,
       })
       .from(schema.categories)
-      .where(eq(schema.categories.isActive, true))
+      .where(categoryIsVisible())
       .orderBy(asc(schema.categories.sortOrder), asc(schema.categories.id));
     const nodes = rows.map((r) => ({ ...r, children: [] as CategoryNode[] }));
     const byId = new Map(nodes.map((n) => [n.id, n]));
@@ -66,13 +83,13 @@ export const getCategoryTree = unstable_cache(
 export const getCategory = unstable_cache(
   async (slug: string) => {
     const c = await db.query.categories.findFirst({
-      where: and(eq(schema.categories.slug, slug), eq(schema.categories.isActive, true)),
+      where: and(eq(schema.categories.slug, slug), categoryIsVisible()),
     });
     if (!c) return null;
     const children = await db
       .select({ id: schema.categories.id })
       .from(schema.categories)
-      .where(and(eq(schema.categories.parentId, c.id), eq(schema.categories.isActive, true)));
+      .where(and(eq(schema.categories.parentId, c.id), categoryIsVisible()));
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { createdAt, updatedAt, ...rest } = c;
     return { ...rest, ids: [c.id, ...children.map((x) => x.id)] };
