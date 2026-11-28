@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, ilike, or, sql, type SQL } from "drizzle-orm";
 import { setRequestLocale } from "next-intl/server";
 import { db, schema } from "@/db";
+import { q as qcol } from "@/db/qualify";
 import { requirePageUser } from "@/lib/auth";
 import { tr } from "@/lib/t";
 import { pick } from "@/lib/localized";
@@ -32,7 +33,7 @@ export default async function ProductsPage({ params, searchParams }: PageProps<"
       or(
         ilike(p.nameAr, `%${q}%`),
         ilike(p.nameEn, `%${q}%`),
-        sql`exists (select 1 from ${schema.productVariants} v where v.product_id = ${p.id} and v.sku ilike ${`%${q}%`})`,
+        sql`exists (select 1 from ${schema.productVariants} v where v.product_id = ${qcol(p)} and v.sku ilike ${`%${q}%`})`,
       )!,
     );
   }
@@ -44,9 +45,9 @@ export default async function ProductsPage({ params, searchParams }: PageProps<"
     db
       .select({
         p,
-        image: sql<string | null>`(select url from ${schema.productImages} i where i.product_id = ${p.id} order by sort_order, id limit 1)`,
-        stock: sql<number>`(select coalesce(sum(stock_quantity),0)::int from ${schema.productVariants} v where v.product_id = ${p.id} and v.is_active)`,
-        variants: sql<number>`(select count(*)::int from ${schema.productVariants} v where v.product_id = ${p.id})`,
+        image: sql<string | null>`(select url from ${schema.productImages} i where i.product_id = ${qcol(p)} order by sort_order, id limit 1)`,
+        stock: sql<number>`(select coalesce(sum(stock_quantity),0)::int from ${schema.productVariants} v where v.product_id = ${qcol(p)} and v.is_active)`,
+        variants: sql<number>`(select count(*)::int from ${schema.productVariants} v where v.product_id = ${qcol(p)})`,
         categoryAr: schema.categories.nameAr,
         categoryEn: schema.categories.nameEn,
       })

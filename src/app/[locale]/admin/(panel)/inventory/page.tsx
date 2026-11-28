@@ -1,6 +1,7 @@
 import { and, asc, eq, ilike, lte, or, sql, type SQL } from "drizzle-orm";
 import { setRequestLocale } from "next-intl/server";
 import { db, schema } from "@/db";
+import { q as qcol } from "@/db/qualify";
 import { hasRole, requirePageUser } from "@/lib/auth";
 import { tr } from "@/lib/t";
 import { pick } from "@/lib/localized";
@@ -38,7 +39,7 @@ export default async function InventoryPage({ params, searchParams }: PageProps<
       from ${schema.variantAttributeValues} vav
       join ${schema.attributeValues} av on av.id = vav.attribute_value_id
       join ${schema.attributes} a on a.id = av.attribute_id
-      where vav.variant_id = ${v.id})`;
+      where vav.variant_id = ${qcol(v)})`;
 
   const [rows, [{ total }], [totals], categories] = await Promise.all([
     db

@@ -5,6 +5,7 @@ import { headers } from "next/headers";
 import { and, desc, eq, ilike, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
+import { q as qcol } from "@/db/qualify";
 import { createCustomerSession, destroyCustomerSession, getCurrentCustomer } from "@/lib/customer-auth";
 import { hashPassword, verifyPassword } from "@/lib/auth";
 import { createOrder, OrderError, orderToken } from "@/lib/orders";
@@ -38,7 +39,7 @@ export async function searchSuggest(q: string) {
       nameAr: p.nameAr,
       nameEn: p.nameEn,
       price: p.price,
-      image: sql<string | null>`(select url from ${schema.productImages} i where i.product_id = ${p.id} order by i.sort_order, i.id limit 1)`,
+      image: sql<string | null>`(select url from ${schema.productImages} i where i.product_id = ${qcol(p)} order by i.sort_order, i.id limit 1)`,
     })
     .from(p)
     .where(and(eq(p.status, "active"), or(ilike(p.nameAr, `%${term}%`), ilike(p.nameEn, `%${term}%`))))

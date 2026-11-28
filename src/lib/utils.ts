@@ -29,7 +29,7 @@ export function money(n: number): string {
 }
 
 export function formatPrice(amount: string | number, currency: string, locale: string) {
-  return new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-US", {
+  return new Intl.NumberFormat(locale === "ar" ? "ar-u-nu-latn" : "en-US", {
     style: "currency",
     currency,
     maximumFractionDigits: Number(amount) % 1 === 0 ? 0 : 2,
@@ -38,7 +38,7 @@ export function formatPrice(amount: string | number, currency: string, locale: s
 
 export function formatDate(d: Date | string | null | undefined, locale: string, withTime = true) {
   if (!d) return "";
-  return new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", {
+  return new Intl.DateTimeFormat(locale === "ar" ? "ar-u-nu-latn" : "en-GB", {
     dateStyle: "medium",
     ...(withTime ? { timeStyle: "short" } : {}),
     timeZone: "Asia/Hebron",

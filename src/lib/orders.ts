@@ -22,6 +22,23 @@ export const STATUS_LABELS: Record<OrderStatus, [string, string]> = {
   returned: ["مرتجع (رفض الاستلام)", "Returned (refused)"],
 };
 
+export const STATUS_COLORS: Record<OrderStatus, "amber" | "blue" | "green" | "red" | "gray"> = {
+  pending: "amber",
+  confirmed: "blue",
+  processing: "blue",
+  shipped: "blue",
+  delivered: "green",
+  cancelled: "gray",
+  returned: "red",
+};
+
+export const SOURCE_LABELS: Record<OrderSource, [string, string]> = {
+  website: ["الموقع", "Website"],
+  instagram: ["إنستغرام", "Instagram"],
+  whatsapp: ["واتساب", "WhatsApp"],
+  other: ["أخرى", "Other"],
+};
+
 /** Allowed next statuses. */
 export const TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
   pending: ["confirmed", "processing", "shipped", "cancelled"],
@@ -259,4 +276,92 @@ async function emailStatus(orderId: number) {
   } catch (e) {
     console.error("emailStatus", e);
   }
+}
+
+const EDITABLE: OrderStatus[] = ["pending", "confirmed", "processing"];
+export function isEditable(status: OrderStatus) {
+  return EDITABLE.includes(status);
+}
+
+/**
+ * Replace the items of an order that hasn't shipped yet.
+ * Stock is adjusted by the difference only. Existing lines keep their price.
+ */
+export async function updateOrderItems(orderId: number, wanted: CartLine[], userId: string) {
+  const clean = new Map<number, number>();
+  for (const l of wanted) if (l.qty > 0) clean.set(l.variantId, Math.min(99, (clean.get(l.variantId) ?? 0) + l.qty));
+  if (!clean.size) throw new OrderError("empty");
+
+  await db.transaction(async (tx) => {
+    const [order] = await tx.select().from(schema.orders).where(eq(schema.orders.id, orderId)).for("update");
+    if (!order || !isEditable(order.status)) throw new Error("Order can't be edited");
+    const current = await tx.select().from(schema.orderItems).where(eq(schema.orderItems.orderId, orderId));
+    const currentQty = new Map<number, number>();
+    for (const it of current) if (it.variantId) currentQty.set(it.variantId, (currentQty.get(it.variantId) ?? 0) + it.quantity);
+
+    const { lines } = await priceLines([...clean].map(([variantId, qty]) => ({ variantId, qty })));
+    const byVariant = new Map(lines.map((l) => [l.variantId, l]));
+
+    // Stock: apply the difference per variant.
+    const all = new Set([...currentQty.keys(), ...clean.keys()]);
+    for (const vid of all) {
+      const diff = (clean.get(vid) ?? 0) - (currentQty.get(vid) ?? 0);
+      if (diff !== 0) {
+        await moveStock(tx, { variantId: vid, delta: -diff, type: diff > 0 ? "sale" : "cancel", orderId, userId, note: "تعديل الطلب / order edit" });
+        await tx.execute(
+          sql`update ${schema.products} set sales_count = greatest(0, sales_count + ${diff}) where id = (select product_id from ${schema.productVariants} where id = ${vid})`,
+        );
+      }
+    }
+
+    await tx.delete(schema.orderItems).where(eq(schema.orderItems.orderId, orderId));
+    let subtotal = 0;
+    for (const [vid, qty] of clean) {
+      const old = current.find((c) => c.variantId === vid);
+      const l = byVariant.get(vid);
+      if (!old && !l) continue;
+      const unit = old?.unitPrice ?? l!.unitPrice;
+      const lineTotal = toNumber(unit) * qty;
+      subtotal += lineTotal;
+      await tx.insert(schema.orderItems).values({
+        orderId,
+        variantId: vid,
+        productNameAr: old?.productNameAr ?? l!.nameAr,
+        productNameEn: old?.productNameEn ?? l!.nameEn,
+        variantLabelAr: old?.variantLabelAr ?? l!.labelAr,
+        variantLabelEn: old?.variantLabelEn ?? l!.labelEn,
+        sku: old?.sku ?? l!.sku,
+        unitPrice: unit,
+        unitCost: old?.unitCost ?? l?.unitCost ?? null,
+        quantity: qty,
+        lineTotal: money(lineTotal),
+      });
+    }
+    const discount = Math.min(subtotal, toNumber(order.discount));
+    await tx
+      .update(schema.orders)
+      .set({ subtotal: money(subtotal), discount: money(discount), total: money(subtotal - discount + toNumber(order.shippingFee)) })
+      .where(eq(schema.orders.id, orderId));
+    await tx.insert(schema.orderStatusHistory).values({ orderId, fromStatus: order.status, toStatus: order.status, note: "تعديل الأصناف / items edited", userId });
+  }).catch((e) => {
+    if (e instanceof OutOfStockError) throw new OrderError("out_of_stock", [{ variantId: e.variantId, available: e.available }]);
+    throw e;
+  });
+  invalidate("catalog");
+}
+
+/** Put exchanged (returned) items of the original order back in stock. */
+export async function restockExchangeReturn(originalOrderId: number, items: { orderItemId: number; qty: number }[], userId: string) {
+  return db.transaction(async (tx) => {
+    let value = 0;
+    for (const r of items) {
+      const [it] = await tx.select().from(schema.orderItems).where(and(eq(schema.orderItems.id, r.orderItemId), eq(schema.orderItems.orderId, originalOrderId)));
+      if (!it?.variantId) continue;
+      const qty = Math.max(0, Math.min(it.quantity, r.qty));
+      if (!qty) continue;
+      value += toNumber(it.unitPrice) * qty;
+      await moveStock(tx, { variantId: it.variantId, delta: qty, type: "return", orderId: originalOrderId, userId, note: "تبديل / exchange" });
+    }
+    return value;
+  });
 }

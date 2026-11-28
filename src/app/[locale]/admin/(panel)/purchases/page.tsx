@@ -1,6 +1,7 @@
 import { desc, eq, sql } from "drizzle-orm";
 import { setRequestLocale } from "next-intl/server";
 import { db, schema } from "@/db";
+import { q as qcol } from "@/db/qualify";
 import { hasRole, requirePageUser } from "@/lib/auth";
 import { tr } from "@/lib/t";
 import { formatDate, formatPrice } from "@/lib/utils";
@@ -19,7 +20,7 @@ export default async function PurchasesPage({ params }: PageProps<"/[locale]/adm
     .select({
       p: schema.purchases,
       supplier: schema.suppliers.name,
-      units: sql<number>`(select coalesce(sum(quantity),0)::int from ${schema.purchaseItems} i where i.purchase_id = ${schema.purchases.id})`,
+      units: sql<number>`(select coalesce(sum(quantity),0)::int from ${schema.purchaseItems} i where i.purchase_id = ${qcol(schema.purchases)})`,
     })
     .from(schema.purchases)
     .leftJoin(schema.suppliers, eq(schema.suppliers.id, schema.purchases.supplierId))

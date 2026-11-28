@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { setRequestLocale } from "next-intl/server";
 import { z } from "zod";
 import { db, schema } from "@/db";
+import { q as qcol } from "@/db/qualify";
 import { requirePageUser, requireUser } from "@/lib/auth";
 import { tr } from "@/lib/t";
 import { formDataObject, formatPrice } from "@/lib/utils";
@@ -40,8 +41,8 @@ export default async function SuppliersPage({ params, searchParams }: PageProps<
   const rows = await db
     .select({
       s: schema.suppliers,
-      purchases: sql<number>`(select count(*)::int from ${schema.purchases} p where p.supplier_id = ${schema.suppliers.id})`,
-      total: sql<string>`(select coalesce(sum(total),0) from ${schema.purchases} p where p.supplier_id = ${schema.suppliers.id})`,
+      purchases: sql<number>`(select count(*)::int from ${schema.purchases} p where p.supplier_id = ${qcol(schema.suppliers)})`,
+      total: sql<string>`(select coalesce(sum(total),0) from ${schema.purchases} p where p.supplier_id = ${qcol(schema.suppliers)})`,
     })
     .from(schema.suppliers)
     .orderBy(desc(schema.suppliers.createdAt));

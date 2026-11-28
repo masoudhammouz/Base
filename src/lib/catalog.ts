@@ -2,6 +2,7 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 import { and, asc, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { db, schema } from "@/db";
+import { q as qcol } from "@/db/qualify";
 import type { SizeChart } from "@/db/schema";
 import { TAGS } from "./cache";
 
@@ -105,15 +106,15 @@ const cardFields = {
   price: p.price,
   compareAtPrice: p.compareAtPrice,
   isNew: sql<boolean>`(${p.createdAt} > now() - interval '14 days')`,
-  stock: sql<number>`(select coalesce(sum(vv.stock_quantity),0)::int from ${v} vv where vv.product_id = ${p.id} and vv.is_active)`,
-  image1: sql<string | null>`(select url from ${schema.productImages} i where i.product_id = ${p.id} order by i.sort_order, i.id limit 1)`,
-  image2: sql<string | null>`(select url from ${schema.productImages} i where i.product_id = ${p.id} order by i.sort_order, i.id offset 1 limit 1)`,
+  stock: sql<number>`(select coalesce(sum(vv.stock_quantity),0)::int from ${v} vv where vv.product_id = ${qcol(p)} and vv.is_active)`,
+  image1: sql<string | null>`(select url from ${schema.productImages} i where i.product_id = ${qcol(p)} order by i.sort_order, i.id limit 1)`,
+  image2: sql<string | null>`(select url from ${schema.productImages} i where i.product_id = ${qcol(p)} order by i.sort_order, i.id offset 1 limit 1)`,
   colors: sql<{ hex: string; nameAr: string; nameEn: string }[]>`coalesce((
     select json_agg(distinct jsonb_build_object('hex', av.color_hex, 'nameAr', av.value_ar, 'nameEn', av.value_en))
     from ${v} vv
     join ${schema.variantAttributeValues} vav on vav.variant_id = vv.id
     join ${schema.attributeValues} av on av.id = vav.attribute_value_id
-    where vv.product_id = ${p.id} and vv.is_active and av.color_hex is not null
+    where vv.product_id = ${qcol(p)} and vv.is_active and av.color_hex is not null
   ), '[]'::json)`,
 };
 
@@ -131,11 +132,11 @@ async function _listProducts(query: ProductQuery): Promise<{ items: ProductCard[
   if (query.q) {
     const like = `%${query.q}%`;
     where.push(
-      sql`(${p.nameAr} ilike ${like} or ${p.nameEn} ilike ${like} or exists (select 1 from ${v} vv where vv.product_id = ${p.id} and vv.sku ilike ${like}))`,
+      sql`(${p.nameAr} ilike ${like} or ${p.nameEn} ilike ${like} or exists (select 1 from ${v} vv where vv.product_id = ${qcol(p)} and vv.sku ilike ${like}))`,
     );
   }
   if (query.inStock) {
-    where.push(sql`exists (select 1 from ${v} vv where vv.product_id = ${p.id} and vv.is_active and vv.stock_quantity > 0)`);
+    where.push(sql`exists (select 1 from ${v} vv where vv.product_id = ${qcol(p)} and vv.is_active and vv.stock_quantity > 0)`);
   }
   if (query.valueIds?.length) {
     // Group selected values by attribute: (size M or L) AND (color black) on the SAME variant.
@@ -154,7 +155,7 @@ async function _listProducts(query: ProductQuery): Promise<{ items: ProductCard[
     );
     if (conds.length) {
       where.push(
-        sql`exists (select 1 from ${v} vv where vv.product_id = ${p.id} and vv.is_active ${
+        sql`exists (select 1 from ${v} vv where vv.product_id = ${qcol(p)} and vv.is_active ${
           query.inStock ? sql`and vv.stock_quantity > 0` : sql``
         } and ${sql.join(conds, sql` and `)})`,
       );

@@ -119,7 +119,7 @@ order_items (snapshots) · order_status_history · banners · pages · back_in_s
 
 - `src/app/[locale]/(store)/…` storefront, `src/app/[locale]/admin/…` admin, `src/lib/*` domain logic, `src/db/*` schema.
 - All stock changes go through **one function** (`lib/inventory.ts → moveStock`) inside a DB transaction.
-- All texts in `messages/ar.json` and `messages/en.json`; no hard-coded UI strings.
+- UI strings are always bilingual: `t("عربي", "English")` via `tr(locale)` / `useT()` (older screens use `messages/*.json`). Never ship a string in one language only.
 - `npm run setup` = migrate + seed (settings, Size/Color, zones, owner). Safe to re-run.
 - Commit migrations; never edit an applied migration.
 

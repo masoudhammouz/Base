@@ -1,6 +1,7 @@
 import { asc, sql } from "drizzle-orm";
 import { setRequestLocale } from "next-intl/server";
 import { db, schema } from "@/db";
+import { q as qcol } from "@/db/qualify";
 import { requirePageUser } from "@/lib/auth";
 import { tr } from "@/lib/t";
 import { pick } from "@/lib/localized";
@@ -17,7 +18,7 @@ export default async function CategoriesPage({ params }: PageProps<"/[locale]/ad
   const rows = await db
     .select({
       c: schema.categories,
-      products: sql<number>`(select count(*)::int from ${schema.products} p where p.category_id = ${schema.categories.id})`,
+      products: sql<number>`(select count(*)::int from ${schema.products} p where p.category_id = ${qcol(schema.categories)})`,
     })
     .from(schema.categories)
     .orderBy(asc(schema.categories.sortOrder), asc(schema.categories.id));

@@ -1,83 +1,45 @@
-# Clothing Store + Warehouse (template)
+# Base — Clothing Store + Warehouse (template)
 
-متجر أواعي + مخزن، عربي وإنجليزي، والأدمن بيتحكم بكل شي.
+متجر أواعي + مخزن، عربي وإنجليزي، والأدمن بيتحكم بكل شي. المواصفات الكاملة بملف **PROMPT.md**.
 هذا **قالب**: لكل متجر جديد بتعمل نسخة منه بداتابيس خاصة فيها.
 
 ## Stack
-- **Next.js 16** (App Router, Server Actions) + **TypeScript**
-- **PostgreSQL** + **Drizzle ORM** (migrations in `drizzle/`)
-- **next-intl** for Arabic (RTL) / English, URLs: `/ar/...`, `/en/...`
-- **Tailwind CSS v4**, font: IBM Plex Sans Arabic
-- Admin auth: bcrypt + signed JWT cookie (`jose`)
+Next.js 16 (App Router, Server Actions) · TypeScript · PostgreSQL (Neon) + Drizzle ORM · next-intl (ar RTL / en) · Tailwind CSS v4 · Cloudinary (images) · Resend (optional email)
 
 ## تشغيل أول مرة / First run
-
 ```bash
 npm install
-cp .env.example .env        # عدّل القيم (الداتابيس، AUTH_SECRET، حساب الأدمن)
-npm run setup               # جداول + إعدادات + مقاسات وألوان + حساب المالك
-npm run dev                 # http://localhost:3000/ar/admin
+cp .env.example .env        # DATABASE_URL, AUTH_SECRET, حساب الأدمن، (اختياري) Cloudinary
+npm run setup               # جداول + إعدادات + مقاسات وألوان + مناطق التوصيل + صفحات + حساب المالك
+npm run seed:demo           # (اختياري) منتجات تجريبية للتجربة + كوبون WELCOME10
+npm run dev                 # المتجر: http://localhost:3000/ar  — الأدمن: /ar/admin
 ```
+بعد التحديثات: `npm run setup` مرة ثانية بيطبّق أي migrations جديدة (آمن تعيده).
 
-بعد `npm run setup` امسح `SETUP_ADMIN_PASSWORD` من `.env`.
+## What's inside
+**Storefront:** home (banners, categories, new/featured/best sellers) · category & search with size/color/price/stock filters and sorting · product page (color gallery, sold-out sizes crossed, low-stock “only N left”, size guide, **size assistant** height/weight/fit, model info, delivery prices, exchange policy, notify-me, WhatsApp, share) · cart (saved in browser, re-priced from server) · one-page COD checkout with zones & coupons · order confirmation & tracking · optional customer accounts (orders, addresses, notifications, exchange requests) · static pages · sitemap, robots, OG, JSON-LD · Meta Pixel / GA.
 
-## متجر جديد من نفس القالب
+**Admin:** dashboard · orders (filters, status flow with automatic stock restore, item editing before shipping, tracking number, COD collected, WhatsApp confirmation, printable invoice/waybill, manual orders from Instagram/WhatsApp, exchange orders) · customers (history, notes, blocklist) · products (bilingual, variant matrix, images per color, duplicate) · categories with size charts · sizes & colors · inventory (adjust with reason, movement history, stock value) · purchases & suppliers · back-in-stock requests · coupons · banners · pages · reports (sales, profit, best sellers by product/size/color, source, zone, refusal rate) · CSV export · users & roles (owner/admin/staff) · settings.
 
-1. على GitHub: اعمل **fork** (أو repo جديد من القالب كـ template).
-2. أنشئ داتابيس PostgreSQL جديدة.
-3. `cp .env.example .env` وغيّر `DATABASE_URL` و`AUTH_SECRET` و`NEXT_PUBLIC_SITE_URL` واسم المتجر.
-4. `npm install && npm run setup`.
-5. من لوحة الأدمن → الإعدادات: الاسم، اللوجو، الألوان، التواصل.
-
-لسحب تحديثات القالب لمتجر موجود:
-```bash
-git remote add template <template-repo-url>   # مرة وحدة
-git pull template main
-npm run setup                                   # بيطبّق أي migrations جديدة
-```
-
-> قاعدة ذهبية: أي شي خاص بمتجر معيّن **ممنوع** ينكتب بالكود — بيروح على الإعدادات أو `.env`.
+## Rules that matter
+- Stock changes ONLY through `moveStock()` in `src/lib/inventory.ts` (atomic, never below zero, logged).
+- Stock is deducted when the customer orders; cancel/refused returns it.
+- Every admin server action checks the role; prices are always recomputed on the server.
+- UI strings are bilingual: `t("عربي", "English")`.
 
 ## Scripts
 | Command | What it does |
 |---|---|
-| `npm run dev` | Dev server |
-| `npm run setup` | Migrate + seed defaults + owner account (safe to re-run) |
-| `npm run db:generate` | Create a migration after editing `src/db/schema.ts` |
-| `npm run db:studio` | Browse the database in the browser |
-| `npm run typecheck` / `npm run lint` | Checks |
+| `npm run dev` / `build` / `start` | Next.js |
+| `npm run setup` | Migrate + seed defaults + owner (safe to re-run) |
+| `npm run seed:demo` | Demo catalog for testing |
+| `npm run db:generate` | New migration after editing `src/db/schema.ts` |
+| `npm run db:studio` | Browse the database |
+| `npm run typecheck` / `lint` | Checks |
 
-## Structure
-```
-src/
-  app/[locale]/            storefront (ar/en)
-  app/[locale]/admin/      admin panel (login, dashboard, settings…)
-  db/schema.ts             all tables (bilingual columns, variants, stock, orders)
-  i18n/                    locales & routing
-  lib/auth.ts              sessions, roles: owner > admin > staff
-  lib/settings.ts          store settings (one row, editable from admin)
-  lib/shipping/            delivery-company adapters
-  proxy.ts                 locale routing + admin route guard
-messages/ar.json, en.json  UI texts
-drizzle/                   SQL migrations
-scripts/setup.ts           first-run setup
-```
+## New store from this template
+Fork the repo → new Neon database → new `.env` → `npm install && npm run setup` → admin settings.
+Pull template updates later with `git pull template main` then `npm run setup`.
 
-## Data model highlights
-- Stock lives on **product_variants** (size × color), not on products.
-- Every stock change is a row in **stock_movements** (purchase, sale, return, cancel, adjustment) with `stock_after`, so quantities are always explainable.
-- Orders snapshot product names/prices so old orders never change.
-- `shipping_zones` hold delivery price per area + the delivery company's own area code.
-
-## Delivery company integration
-Implement `ShippingProvider` (`src/lib/shipping/types.ts`) in a new file, register it in `src/lib/shipping/index.ts`, then choose it in the admin. Default is `manual`.
-
-## Roadmap
-- [x] 1. Foundation: project, schema, ar/en + RTL, admin login, store settings
-- [ ] 2. Catalog: categories, attributes, products, variants, image upload
-- [ ] 3. Warehouse: stock in/out, suppliers, low-stock alerts, movement history
-- [ ] 4. Storefront: home, category, product page, search & filters
-- [ ] 5. Cart & checkout: COD, shipping zones
-- [ ] 6. Orders: statuses, auto stock deduction/restore, delivery company API
-- [ ] 7. Marketing: coupons, banners, pages
-- [ ] 8. Reports: sales, profit, best sellers, stock value
+## Later (not built yet)
+Wishlist · recently viewed · reviews · “complete the look” · Excel import · barcode labels · stocktake sheet · activity log · Busta API (adapter interface ready in `src/lib/shipping`).

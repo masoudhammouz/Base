@@ -11,7 +11,7 @@ export function pick<T extends object>(row: T, field: string, locale: string): s
 }
 
 export function formatMoney(amount: string | number, currency: string, locale: string) {
-  return new Intl.NumberFormat(locale === "ar" ? "ar-PS" : "en-US", {
+  return new Intl.NumberFormat(locale === "ar" ? "ar-u-nu-latn" : "en-US", {
     style: "currency",
     currency,
     maximumFractionDigits: 2,
