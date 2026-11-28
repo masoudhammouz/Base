@@ -21,6 +21,8 @@ export type MoveStockInput = {
   orderId?: number | null;
   note?: string | null;
   userId?: string | null;
+  stocktakeSessionId?: number | null;
+  revertsMovementId?: number | null;
 };
 
 /**
@@ -55,6 +57,8 @@ export async function moveStock(tx: DbOrTx, m: MoveStockInput): Promise<number> 
     orderId: m.orderId ?? null,
     note: m.note ?? null,
     userId: m.userId ?? null,
+    stocktakeSessionId: m.stocktakeSessionId ?? null,
+    revertsMovementId: m.revertsMovementId ?? null,
   });
   return row.stock;
 }

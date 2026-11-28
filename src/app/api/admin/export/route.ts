@@ -2,6 +2,7 @@ import { and, asc, desc, eq, gte, lte, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { q as qcol } from "@/db/qualify";
 import { getCurrentUser, hasRole } from "@/lib/auth";
+import { sessionSummary } from "@/lib/stocktake";
 
 function csv(rows: (string | number | null | undefined)[][]) {
   const esc = (v: string | number | null | undefined) => {
@@ -78,6 +79,21 @@ export async function GET(req: Request) {
     body = csv([
       ["name", "phone", "email", "orders", "spent", "registered", "blocked", "created"],
       ...rows.map(({ c, orders, spent }) => [c.name, c.phone, c.email, orders, spent, c.passwordHash ? 1 : 0, c.isBlocked ? 1 : 0, c.createdAt.toISOString()]),
+    ]);
+  } else if (type === "stocktake") {
+    const sid = Number(url.searchParams.get("session"));
+    if (!Number.isInteger(sid) || sid <= 0) return new Response("Bad session", { status: 400 });
+    const { rows } = await sessionSummary(sid);
+    body = csv([
+      ["sku", "product", "variant", "change", "stock_now", ...(showCost ? ["unit_cost", "value_diff"] : [])],
+      ...rows.map((r) => [
+        r.sku,
+        r.nameAr,
+        r.labelAr,
+        r.net,
+        r.stock,
+        ...(showCost ? [r.cost, r.cost ? (r.net * Number(r.cost)).toFixed(2) : ""] : []),
+      ]),
     ]);
   } else {
     return new Response("Unknown type", { status: 400 });

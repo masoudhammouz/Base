@@ -75,6 +75,7 @@ export const paymentMethod = pgEnum("payment_method", ["cod"]);
 export const paymentStatus = pgEnum("payment_status", ["unpaid", "paid", "refunded"]);
 export const orderSource = pgEnum("order_source", ["website", "instagram", "whatsapp", "other"]);
 export const couponType = pgEnum("coupon_type", ["percent", "fixed", "free_shipping"]);
+export const stocktakeStatus = pgEnum("stocktake_status", ["open", "closed"]);
 
 /* ───────────────────────── Store settings (single row) ───────────────────────── */
 
@@ -246,8 +247,35 @@ export const stockMovements = pgTable("stock_movements", {
   orderId: integer("order_id").references(() => orders.id, { onDelete: "set null" }),
   note: text("note"),
   userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+  /** Set when the movement was made from the stocktake screen. */
+  stocktakeSessionId: integer("stocktake_session_id").references(() => stocktakeSessions.id, { onDelete: "set null" }),
+  /** Set on an "undo" movement: the movement it reverses. */
+  revertsMovementId: integer("reverts_movement_id"),
   createdAt: timestamps.createdAt,
-}, (t) => [index("stock_movements_variant_idx").on(t.variantId, t.createdAt)]);
+}, (t) => [
+  index("stock_movements_variant_idx").on(t.variantId, t.createdAt),
+  index("stock_movements_stocktake_idx").on(t.stocktakeSessionId, t.userId, t.id),
+  index("stock_movements_reverts_idx").on(t.revertsMovementId),
+]);
+
+/** A stock count (الجرد). Only one session can be open at a time. */
+export const stocktakeSessions = pgTable("stocktake_sessions", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 120 }).notNull(),
+  status: stocktakeStatus("status").notNull().default("open"),
+  userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+  startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+  closedAt: timestamp("closed_at", { withTimezone: true }),
+  note: text("note"),
+}, (t) => [uniqueIndex("stocktake_one_open_idx").on(t.status).where(sql`${t.status} = 'open'`)]);
+
+/** "Counted ✓" marks per product in a session. */
+export const stocktakeProductChecks = pgTable("stocktake_product_checks", {
+  sessionId: integer("session_id").notNull().references(() => stocktakeSessions.id, { onDelete: "cascade" }),
+  productId: integer("product_id").notNull().references(() => products.id, { onDelete: "cascade" }),
+  userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+  checkedAt: timestamp("checked_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.sessionId, t.productId] })]);
 
 export const purchases = pgTable("purchases", {
   id: serial("id").primaryKey(),
@@ -491,6 +519,16 @@ export const stockMovementsRelations = relations(stockMovements, ({ one }) => ({
   supplier: one(suppliers, { fields: [stockMovements.supplierId], references: [suppliers.id] }),
   order: one(orders, { fields: [stockMovements.orderId], references: [orders.id] }),
   user: one(users, { fields: [stockMovements.userId], references: [users.id] }),
+  stocktakeSession: one(stocktakeSessions, { fields: [stockMovements.stocktakeSessionId], references: [stocktakeSessions.id] }),
+}));
+
+export const stocktakeSessionsRelations = relations(stocktakeSessions, ({ one, many }) => ({
+  user: one(users, { fields: [stocktakeSessions.userId], references: [users.id] }),
+  checks: many(stocktakeProductChecks),
+}));
+export const stocktakeProductChecksRelations = relations(stocktakeProductChecks, ({ one }) => ({
+  session: one(stocktakeSessions, { fields: [stocktakeProductChecks.sessionId], references: [stocktakeSessions.id] }),
+  product: one(products, { fields: [stocktakeProductChecks.productId], references: [products.id] }),
 }));
 
 export const ordersRelations = relations(orders, ({ one, many }) => ({

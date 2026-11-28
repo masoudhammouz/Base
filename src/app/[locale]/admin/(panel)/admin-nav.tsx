@@ -31,6 +31,7 @@ const GROUPS: Group[] = [
     en: "Warehouse",
     items: [
       { href: "/admin/inventory", ar: "الكميات", en: "Stock" },
+      { href: "/admin/stocktake", ar: "الجرد", en: "Stocktake" },
       { href: "/admin/purchases", ar: "استلام بضاعة", en: "Purchases" },
       { href: "/admin/suppliers", ar: "الموردين", en: "Suppliers" },
       { href: "/admin/back-in-stock", ar: "طلبات التوفر", en: "Restock requests" },

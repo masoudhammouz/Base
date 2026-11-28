@@ -102,7 +102,10 @@ First store: **Base** (بيس).
 - Banners, static pages.
 - Reports: sales by period & source, profit (owner/admin), best sellers by product/size/color, stock value; CSV export.
 - Users: owner adds admins/staff, disables accounts, resets passwords.
-- Later: Excel import, barcode labels, stocktake, activity log, dead-stock report, Busta API.
+- **Stocktake (الجرد)** `/admin/stocktake`: one open session at a time; product list (search name/SKU/attribute value, category, "not counted only");
+  per-product counting screen with big −/+ buttons (batched, optimistic), tap the number to type the exact count, undo last change,
+  "counted ✓" per product → next product; session summary (net change per variant, pieces added/removed, value at cost for admin+), CSV.
+- Later: Excel import, barcode labels, activity log, dead-stock report, Busta API.
 
 ## 6. Data model (PostgreSQL, Drizzle)
 
@@ -111,7 +114,8 @@ Bilingual columns `xxxAr` / `xxxEn`; money `numeric(10,2)`; timestamps with time
 settings (single row) · users (admins) · customers (phone unique, optional email/password, blocked) ·
 customer_addresses · customer_notifications · categories (parent, size_chart jsonb) · attributes · attribute_values ·
 products · product_images · product_variants (sku, price override, stock, CHECK ≥ 0) · variant_attribute_values ·
-suppliers · purchases · purchase_items · stock_movements (signed qty, stock_after, type, refs) · shipping_zones ·
+suppliers · purchases · purchase_items · stock_movements (signed qty, stock_after, type, refs, stocktake_session_id, reverts_movement_id) ·
+stocktake_sessions · stocktake_product_checks · shipping_zones ·
 coupons · orders (number sequence, source, status, totals, coupon, shipment fields, exchange_of_order_id) ·
 order_items (snapshots) · order_status_history · banners · pages · back_in_stock_requests.
 
