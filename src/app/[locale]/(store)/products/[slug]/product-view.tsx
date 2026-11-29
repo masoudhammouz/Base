@@ -7,6 +7,7 @@ import { useT } from "@/lib/use-t";
 import { img, srcSet } from "@/lib/images";
 import { formatPrice, waLink } from "@/lib/utils";
 import { displayPrice } from "@/lib/display-price";
+import { useLowStock } from "@/lib/use-low-stock";
 import { toVariantInfo } from "@/core/slot-data";
 import type { PickerAttribute } from "@/core/custom-types";
 import { VariantPicker } from "@/custom/VariantPicker";
@@ -119,6 +120,8 @@ export function ProductView({ product, settings, zones }: { product: ProductDeta
     else setHint("");
   };
   const totalStock = product.variants.reduce((s, v) => s + v.stock, 0);
+  // "Only N left" for the selected variant (shared rule: lib/low-stock.ts).
+  const stockHint = useLowStock(variant?.stock, settings.lowStock);
   const soldOut = totalStock === 0 || (variant && variant.stock === 0);
 
   const labelFor = (v: { valueIds: number[] }, loc: "ar" | "en") =>
@@ -231,13 +234,15 @@ export function ProductView({ product, settings, zones }: { product: ProductDeta
           selectedVariant={selectedInfo}
           selected={selectedValues}
           currency={settings.currency}
+          stockHint={stockHint}
+          lowStockThreshold={settings.lowStock}
         />
 
         {modelInfo && <p className="text-sm text-neutral-600">📏 {modelInfo}</p>}
 
-        {variant && variant.stock > 0 && variant.stock <= settings.lowStock && (
-          <p className="text-sm font-medium text-amber-600">
-            🔥 {t(`باقي ${variant.stock} ${variant.stock === 1 ? "قطعة" : "قطع"} بس`, `Only ${variant.stock} left`)}
+        {stockHint && (
+          <p data-stock-hint data-left={stockHint.left} className="text-sm font-medium text-amber-600">
+            🔥 {stockHint.text}
           </p>
         )}
 

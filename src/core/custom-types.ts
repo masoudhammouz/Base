@@ -21,6 +21,7 @@ import type { ReactNode } from "react";
 import type { CategoryNode, ProductDetail } from "@/lib/catalog";
 import type { PublicSettings } from "@/lib/settings";
 import type { DisplayPrice } from "@/lib/display-price";
+import type { LowStockHint } from "@/lib/low-stock";
 import type { ResolvedCountdown, ResolvedHero } from "@/lib/home-content";
 import type { HomeSectionKey } from "@/lib/theme";
 import type { CartItem } from "@/components/store/cart";
@@ -240,6 +241,14 @@ export type ProductHeroExtrasProps = {
   /** Current selection, attribute code → { id, value (localized) }. Updates live. */
   selected: Record<string, { id: number; value: string }>;
   currency: string;
+  /**
+   * "Only N left" for the selected variant (null when not low). Core already
+   * shows it under the pickers as `[data-stock-hint]`; use this to show it
+   * your own way (and hide core's with CSS). For other stock numbers, use
+   * useLowStock() from "@/lib/use-low-stock" with `lowStockThreshold`.
+   */
+  stockHint: LowStockHint | null;
+  lowStockThreshold: number;
 };
 
 export type PickerValue = {
