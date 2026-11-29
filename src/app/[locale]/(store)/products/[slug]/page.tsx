@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { NOT_FOUND_METADATA } from "@/lib/not-found";
 import { setRequestLocale } from "next-intl/server";
 import { getProduct, getShippingZones, listProducts } from "@/lib/catalog";
 import { getSettings } from "@/lib/settings";
@@ -16,7 +17,7 @@ import { ProductView } from "./product-view";
 export async function generateMetadata({ params }: PageProps<"/[locale]/products/[slug]">): Promise<Metadata> {
   const { locale, slug } = await params;
   const [p, s] = await Promise.all([getProduct(decodeURIComponent(slug)), getSettings()]);
-  if (!p) return {};
+  if (!p) return NOT_FOUND_METADATA;
   const name = pick(p, "name", locale);
   const desc = (pick(p, "description", locale) || name).slice(0, 160);
   const image = p.images[0]?.url;

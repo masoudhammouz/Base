@@ -1,3 +1,4 @@
+import { cache } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
@@ -9,10 +10,23 @@ import { getSettings } from "@/lib/settings";
 import { tr } from "@/lib/t";
 import { waLink } from "@/lib/utils";
 import { Link } from "@/i18n/navigation";
+import { NOT_FOUND_METADATA } from "@/lib/not-found";
 import { OrderDetails } from "@/components/store/order-details";
 import { ExchangeForm } from "@/components/store/exchange-form";
 
-export const metadata: Metadata = { robots: { index: false } };
+/** The order, if this visitor may see it (order link token, or the signed-in owner). Cached per request. */
+const findVisibleOrder = cache(async (number: string, token: string) => {
+  const order = await db.query.orders.findFirst({ where: eq(schema.orders.orderNumber, Number(number) || 0) });
+  if (!order) return null;
+  const customer = await getCurrentCustomer();
+  const allowed = token === orderToken(order.id) || (customer && order.customerId === customer.id);
+  return allowed ? order : null;
+});
+
+export async function generateMetadata({ params, searchParams }: PageProps<"/[locale]/orders/[number]">): Promise<Metadata> {
+  const [{ number }, sp] = await Promise.all([params, searchParams]);
+  return (await findVisibleOrder(number, String(sp.t ?? ""))) ? { robots: { index: false } } : NOT_FOUND_METADATA;
+}
 
 export default async function OrderPage({ params, searchParams }: PageProps<"/[locale]/orders/[number]">) {
   const { locale, number } = await params;
@@ -20,12 +34,9 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/[l
   setRequestLocale(locale);
   const t = tr(locale);
 
-  const order = await db.query.orders.findFirst({ where: eq(schema.orders.orderNumber, Number(number) || 0) });
-  if (!order) notFound();
   const token = String(sp.t ?? "");
-  const customer = await getCurrentCustomer();
-  const allowed = token === orderToken(order.id) || (customer && order.customerId === customer.id);
-  if (!allowed) notFound();
+  const order = await findVisibleOrder(number, token);
+  if (!order) notFound();
 
   const s = await getSettings();
   const isNew = sp.new === "1";

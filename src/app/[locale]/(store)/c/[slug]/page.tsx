@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { NOT_FOUND_METADATA } from "@/lib/not-found";
 import { setRequestLocale } from "next-intl/server";
 import { getCategory, getCategoryTree } from "@/lib/catalog";
 import { pick } from "@/lib/localized";
@@ -10,7 +11,7 @@ import { CategoryHeader } from "@/custom/CategoryHeader";
 export async function generateMetadata({ params }: PageProps<"/[locale]/c/[slug]">): Promise<Metadata> {
   const { locale, slug } = await params;
   const c = await getCategory(decodeURIComponent(slug));
-  if (!c) return {};
+  if (!c) return NOT_FOUND_METADATA;
   return {
     title: pick(c, "name", locale),
     description: pick(c, "description", locale) || undefined,
