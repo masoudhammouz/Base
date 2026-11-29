@@ -49,7 +49,8 @@ export function DefaultProductCard({ product: p, locale, priority = false }: Pro
         </div>
       </div>
       <div className="mt-2 space-y-1">
-        <h3 className="line-clamp-1 text-sm text-neutral-800">{p.name}</h3>
+        {/* Not a heading: cards sit under h1 (category) or h2 (home sections); an h3 broke the heading order. */}
+        <p className="line-clamp-1 text-sm text-neutral-800">{p.name}</p>
         <p className="flex items-baseline gap-2 text-sm">
           <span className={`font-bold ${onSale ? "text-accent" : ""}`}>{formatPrice(price, p.currency, locale)}</span>
           {was && <span className="text-xs text-neutral-400 line-through">{formatPrice(was, p.currency, locale)}</span>}
