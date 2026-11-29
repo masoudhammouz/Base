@@ -4,7 +4,7 @@ import { requirePageUser } from "@/lib/auth";
 import { tr } from "@/lib/t";
 import { pick } from "@/lib/localized";
 import { Card, PageHeader } from "@/components/ui";
-import { ConfirmForm } from "@/components/form";
+import { ConfirmForm, ActionForm } from "@/components/form";
 import { addAttribute, deleteAttributeValue, saveAttributeValue } from "./actions";
 
 export default async function AttributesPage({ params, searchParams }: PageProps<"/[locale]/admin/attributes">) {
@@ -37,7 +37,7 @@ export default async function AttributesPage({ params, searchParams }: PageProps
           <div className="space-y-2">
             {a.values.map((v) => (
               <div key={v.id} className="flex flex-wrap items-center gap-2">
-                <form action={saveAttributeValue} className="flex flex-1 flex-wrap items-center gap-2">
+                <ActionForm action={saveAttributeValue} className="flex flex-1 flex-wrap items-center gap-2">
                   <input type="hidden" name="locale" value={locale} />
                   <input type="hidden" name="id" value={v.id} />
                   <input type="hidden" name="attributeId" value={a.id} />
@@ -46,7 +46,7 @@ export default async function AttributesPage({ params, searchParams }: PageProps
                   <input name="valueEn" defaultValue={v.valueEn} dir="ltr" className="input w-32" aria-label="English" />
                   <input name="sortOrder" type="number" defaultValue={v.sortOrder} className="input w-20" aria-label="Order" />
                   <button className="btn-secondary">{t("حفظ", "Save")}</button>
-                </form>
+                </ActionForm>
                 <ConfirmForm action={deleteAttributeValue} confirmText={t("حذف القيمة؟", "Delete value?")}>
                   <input type="hidden" name="locale" value={locale} />
                   <input type="hidden" name="id" value={v.id} />
@@ -56,7 +56,7 @@ export default async function AttributesPage({ params, searchParams }: PageProps
                 </ConfirmForm>
               </div>
             ))}
-            <form action={saveAttributeValue} className="flex flex-wrap items-center gap-2 border-t pt-3">
+            <ActionForm action={saveAttributeValue} className="flex flex-wrap items-center gap-2 border-t pt-3">
               <input type="hidden" name="locale" value={locale} />
               <input type="hidden" name="attributeId" value={a.id} />
               {a.type === "color" && <input type="color" name="colorHex" defaultValue="#000000" className="h-9 w-10 rounded border" />}
@@ -64,13 +64,13 @@ export default async function AttributesPage({ params, searchParams }: PageProps
               <input name="valueEn" placeholder={t("بالإنجليزي", "English")} dir="ltr" className="input w-32" required />
               <input name="sortOrder" type="number" defaultValue={a.values.length} className="input w-20" />
               <button className="btn-primary">{t("+ إضافة", "+ Add")}</button>
-            </form>
+            </ActionForm>
           </div>
         </Card>
       ))}
 
       <Card title={t("خاصية جديدة", "New attribute")}>
-        <form action={addAttribute} className="flex flex-wrap items-center gap-2">
+        <ActionForm action={addAttribute} className="flex flex-wrap items-center gap-2">
           <input type="hidden" name="locale" value={locale} />
           <input name="nameAr" placeholder={t("مثلاً: الخامة", "e.g. Material (Arabic)")} dir="rtl" className="input w-40" required />
           <input name="nameEn" placeholder="Material" dir="ltr" className="input w-40" required />
@@ -79,7 +79,7 @@ export default async function AttributesPage({ params, searchParams }: PageProps
             <option value="color">{t("لون", "Color")}</option>
           </select>
           <button className="btn-primary">{t("إضافة", "Add")}</button>
-        </form>
+        </ActionForm>
       </Card>
     </div>
   );

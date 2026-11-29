@@ -8,6 +8,7 @@ import { requirePageUser, requireUser } from "@/lib/auth";
 import { tr } from "@/lib/t";
 import { formDataObject, formatPrice } from "@/lib/utils";
 import { getSettings } from "@/lib/settings";
+import { ActionForm } from "@/components/form";
 import { Card, PageHeader, Table, Td } from "@/components/ui";
 
 const SupplierSchema = z.object({
@@ -22,7 +23,8 @@ async function saveSupplier(fd: FormData) {
   "use server";
   await requireUser("staff");
   const d = SupplierSchema.safeParse(formDataObject(fd));
-  if (!d.success) return;
+  // ActionForm shows this as "⚠ …" instead of a false "✓ Saved".
+  if (!d.success) return { ok: false, message: "في حقول غير صحيحة، راجعها / Some fields are invalid" };
   const { id, ...v } = d.data;
   const values = { name: v.name, phone: v.phone || null, country: v.country || null, notes: v.notes || null };
   if (id) await db.update(schema.suppliers).set(values).where(eq(schema.suppliers.id, Number(id)));
@@ -49,7 +51,7 @@ export default async function SuppliersPage({ params, searchParams }: PageProps<
   const editing = rows.find((r) => r.s.id === Number(sp.edit))?.s;
 
   const form = (sup?: typeof editing) => (
-    <form action={saveSupplier} className="grid gap-3 md:grid-cols-2" key={sup?.id ?? "new"}>
+    <ActionForm action={saveSupplier} className="grid gap-3 md:grid-cols-2" key={sup?.id ?? "new"}>
       <input type="hidden" name="id" value={sup?.id ?? ""} />
       <input name="name" defaultValue={sup?.name} placeholder={t("اسم المورد", "Supplier name")} className="input" required />
       <input name="phone" defaultValue={sup?.phone ?? ""} placeholder={t("الهاتف", "Phone")} dir="ltr" className="input" />
@@ -58,7 +60,7 @@ export default async function SuppliersPage({ params, searchParams }: PageProps<
       <div>
         <button className="btn-primary">{sup ? t("حفظ", "Save") : t("+ إضافة مورد", "+ Add supplier")}</button>
       </div>
-    </form>
+    </ActionForm>
   );
 
   return (

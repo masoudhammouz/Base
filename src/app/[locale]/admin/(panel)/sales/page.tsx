@@ -9,7 +9,7 @@ import { tr } from "@/lib/t";
 import { formatDate, formatPrice } from "@/lib/utils";
 import { Link } from "@/i18n/navigation";
 import { Badge, EmptyState, LinkButton, PageHeader, Table, Td } from "@/components/ui";
-import { ConfirmForm } from "@/components/form";
+import { ConfirmForm, ActionForm } from "@/components/form";
 import { deleteSale, duplicateSale, toggleSale } from "./actions";
 
 export default async function SalesPage({ params, searchParams }: PageProps<"/[locale]/admin/sales">) {
@@ -71,16 +71,16 @@ export default async function SalesPage({ params, searchParams }: PageProps<"/[l
                     <Link href={`/admin/sales/${sale.id}`} className="link">
                       {t("تعديل", "Edit")}
                     </Link>
-                    <form action={toggleSale}>
+                    <ActionForm action={toggleSale}>
                       <input type="hidden" name="id" value={sale.id} />
                       <input type="hidden" name="locale" value={locale} />
                       <button className="link">{sale.isActive ? t("إيقاف", "Turn off") : t("تشغيل", "Turn on")}</button>
-                    </form>
-                    <form action={duplicateSale}>
+                    </ActionForm>
+                    <ActionForm action={duplicateSale}>
                       <input type="hidden" name="id" value={sale.id} />
                       <input type="hidden" name="locale" value={locale} />
                       <button className="link">{t("نسخ", "Duplicate")}</button>
-                    </form>
+                    </ActionForm>
                     <ConfirmForm action={deleteSale} confirmText={t("حذف التخفيض؟ الطلبات القديمة ما بتتأثر.", "Delete this sale? Past orders are not affected.")}>
                       <input type="hidden" name="id" value={sale.id} />
                       <input type="hidden" name="locale" value={locale} />

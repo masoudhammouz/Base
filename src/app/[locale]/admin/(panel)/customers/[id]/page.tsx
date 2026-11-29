@@ -9,6 +9,7 @@ import { getSettings } from "@/lib/settings";
 import { tr } from "@/lib/t";
 import { formatDate, formatPrice, waLink } from "@/lib/utils";
 import { Link } from "@/i18n/navigation";
+import { ActionForm } from "@/components/form";
 import { Badge, Card, PageHeader, Stat, Table, Td } from "@/components/ui";
 
 async function updateCustomer(fd: FormData) {
@@ -88,14 +89,14 @@ export default async function CustomerPage({ params }: PageProps<"/[locale]/admi
         </Table>
         <div className="space-y-6">
           <Card title={t("ملاحظات", "Notes")}>
-            <form action={updateCustomer} className="space-y-2">
+            <ActionForm action={updateCustomer} className="space-y-2">
               <input type="hidden" name="id" value={customer.id} />
               <textarea name="notes" defaultValue={customer.notes ?? ""} rows={3} className="input" />
               <button className="btn-secondary w-full">{t("حفظ", "Save")}</button>
-            </form>
+            </ActionForm>
           </Card>
           <Card title={t("القائمة السوداء", "Blocklist")}>
-            <form action={updateCustomer} className="space-y-2">
+            <ActionForm action={updateCustomer} className="space-y-2">
               <input type="hidden" name="id" value={customer.id} />
               {customer.isBlocked ? (
                 <>
@@ -110,7 +111,7 @@ export default async function CustomerPage({ params }: PageProps<"/[locale]/admi
                   <p className="text-xs text-neutral-500">{t("الزبون المحظور بيقدر يطلب، بس الطلب بيطلعلك عليه تحذير.", "Blocked customers can still order, but you'll see a warning.")}</p>
                 </>
               )}
-            </form>
+            </ActionForm>
           </Card>
           {customer.addresses.length > 0 && (
             <Card title={t("العناوين", "Addresses")}>

@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import { useT } from "@/lib/use-t";
 import { useSearchParams } from "next/navigation";
 import { login } from "./actions";
 
@@ -10,6 +11,7 @@ export function LoginForm() {
   const locale = useLocale();
   const next = useSearchParams().get("next") ?? "";
   const [state, action, pending] = useActionState(login, undefined);
+  const tt = useT();
 
   return (
     <form action={action} className="space-y-4">
@@ -29,7 +31,7 @@ export function LoginForm() {
         </p>
       )}
       <button type="submit" disabled={pending} className="btn-primary w-full">
-        {t("submit")}
+        {pending ? tt("جارٍ الدخول…", "Logging in…") : t("submit")}
       </button>
     </form>
   );

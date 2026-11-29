@@ -14,6 +14,7 @@ export function ItemsEditor({ orderId, items: initial }: { orderId: number; item
   const [items, setItems] = useState(initial);
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
+  const [saved, setSaved] = useState(false);
   const original = new Map(initial.map((i) => [i.variantId, i.qty]));
   const dirty = JSON.stringify(items.map((i) => [i.variantId, i.qty])) !== JSON.stringify(initial.map((i) => [i.variantId, i.qty]));
 
@@ -55,7 +56,16 @@ export function ItemsEditor({ orderId, items: initial }: { orderId: number; item
           )
         }
       />
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && (
+        <p role="alert" className="text-sm text-red-600">
+          ⚠ {error}
+        </p>
+      )}
+      {saved && !dirty && !pending && (
+        <p role="status" className="text-sm font-medium text-green-700">
+          ✓ {t("انحفظت الأصناف وتعدّل المخزن", "Items saved, stock adjusted")}
+        </p>
+      )}
       {dirty && (
         <button
           type="button"
@@ -64,12 +74,20 @@ export function ItemsEditor({ orderId, items: initial }: { orderId: number; item
           onClick={() =>
             start(async () => {
               setError("");
-              const r = await saveOrderItems(orderId, items.map((i) => ({ variantId: i.variantId, qty: i.qty })), locale);
-              if (r?.error) setError(r.error === "out_of_stock" ? t("الكمية مش متوفرة بالمخزن", "Not enough stock") : t("ما زبط الحفظ", "Save failed"));
+              setSaved(false);
+              let r: Awaited<ReturnType<typeof saveOrderItems>>;
+              try {
+                r = await saveOrderItems(orderId, items.map((i) => ({ variantId: i.variantId, qty: i.qty })), locale);
+              } catch {
+                setError(t("ما انحفظ — تأكد من النت وجرّب كمان مرة", "Not saved — check your connection and try again"));
+                return;
+              }
+              if (!r?.error) setSaved(true);
+              else setError(r.error === "out_of_stock" ? t("الكمية مش متوفرة بالمخزن", "Not enough stock") : t("ما زبط الحفظ", "Save failed"));
             })
           }
         >
-          {t("حفظ تعديل الأصناف (المخزن بيتعدّل)", "Save items (stock adjusts)")}
+          {pending ? t("جارٍ الحفظ…", "Saving…") : t("حفظ تعديل الأصناف (المخزن بيتعدّل)", "Save items (stock adjusts)")}
         </button>
       )}
     </div>

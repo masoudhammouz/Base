@@ -11,6 +11,7 @@ import { formatDate, formatPrice, waLink } from "@/lib/utils";
 import { Link } from "@/i18n/navigation";
 import { Badge, Card, PageHeader } from "@/components/ui";
 import { setOrderStatus, updateOrderMeta } from "../actions";
+import { ActionForm } from "@/components/form";
 import { ItemsEditor } from "./items-editor";
 
 export default async function OrderAdminPage({ params, searchParams }: PageProps<"/[locale]/admin/orders/[id]">) {
@@ -111,12 +112,12 @@ export default async function OrderAdminPage({ params, searchParams }: PageProps
             <Link href={`/admin/orders/new?exchange=${order.id}`} className="btn-primary px-3 py-1">
               {t("اعمل طلب التبديل", "Create exchange order")}
             </Link>
-            <form action={updateOrderMeta}>
+            <ActionForm action={updateOrderMeta}>
               <input type="hidden" name="id" value={order.id} />
               <input type="hidden" name="locale" value={locale} />
               <input type="hidden" name="clearExchange" value="1" />
               <button className="btn-secondary px-3 py-1">{t("تجاهل الطلب", "Dismiss")}</button>
-            </form>
+            </ActionForm>
           </div>
         </div>
       )}
@@ -226,7 +227,7 @@ export default async function OrderAdminPage({ params, searchParams }: PageProps
         <div className="space-y-6">
           <Card title={t("تغيير الحالة", "Change status")}>
             {next.length ? (
-              <form action={setOrderStatus} className="space-y-3">
+              <ActionForm action={setOrderStatus} className="space-y-3">
                 <input type="hidden" name="id" value={order.id} />
                 <input type="hidden" name="locale" value={locale} />
                 <select name="status" className="input">
@@ -239,7 +240,7 @@ export default async function OrderAdminPage({ params, searchParams }: PageProps
                 <input name="note" placeholder={t("ملاحظة (بتوصل للزبون)", "Note (sent to customer)")} className="input" />
                 <button className="btn-primary w-full">{t("تحديث الحالة", "Update status")}</button>
                 <p className="text-xs text-neutral-500">{t("الإلغاء أو الرفض بيرجّع القطع للمخزن أوتوماتيك.", "Cancel / refused puts items back in stock automatically.")}</p>
-              </form>
+              </ActionForm>
             ) : (
               <p className="text-sm text-neutral-500">{t("الطلب مغلق", "Order closed")}</p>
             )}
@@ -274,7 +275,7 @@ export default async function OrderAdminPage({ params, searchParams }: PageProps
           </Card>
 
           <Card title={t("التوصيل والتحصيل", "Shipping & COD")}>
-            <form action={updateOrderMeta} className="space-y-2">
+            <ActionForm action={updateOrderMeta} className="space-y-2">
               <input type="hidden" name="id" value={order.id} />
               <input type="hidden" name="locale" value={locale} />
               <label className="block space-y-1 text-sm">
@@ -282,36 +283,36 @@ export default async function OrderAdminPage({ params, searchParams }: PageProps
                 <input name="shipmentTrackingNumber" defaultValue={order.shipmentTrackingNumber ?? ""} dir="ltr" className="input" />
               </label>
               <button className="btn-secondary w-full">{t("حفظ", "Save")}</button>
-            </form>
+            </ActionForm>
             <div className="mt-4 border-t pt-4 text-sm">
               {order.codCollectedAt ? (
-                <form action={updateOrderMeta} className="flex items-center justify-between gap-2">
+                <ActionForm action={updateOrderMeta} className="flex items-center justify-between gap-2">
                   <input type="hidden" name="id" value={order.id} />
                   <input type="hidden" name="locale" value={locale} />
                   <input type="hidden" name="codCollected" value="0" />
                   <span className="text-green-700">✓ {t("تم التحصيل", "Collected")} {formatDate(order.codCollectedAt, locale, false)}</span>
                   <button className="text-xs text-neutral-500 underline">{t("تراجع", "Undo")}</button>
-                </form>
+                </ActionForm>
               ) : (
-                <form action={updateOrderMeta}>
+                <ActionForm action={updateOrderMeta}>
                   <input type="hidden" name="id" value={order.id} />
                   <input type="hidden" name="locale" value={locale} />
                   <input type="hidden" name="codCollected" value="1" />
                   <button className="btn-secondary w-full" disabled={order.status !== "delivered"}>
                     💵 {t("استلمت المبلغ من شركة التوصيل", "Cash received from courier")}
                   </button>
-                </form>
+                </ActionForm>
               )}
             </div>
           </Card>
 
           <Card title={t("ملاحظة داخلية", "Internal note")}>
-            <form action={updateOrderMeta} className="space-y-2">
+            <ActionForm action={updateOrderMeta} className="space-y-2">
               <input type="hidden" name="id" value={order.id} />
               <input type="hidden" name="locale" value={locale} />
               <textarea name="internalNote" defaultValue={order.internalNote ?? ""} rows={3} className="input" />
               <button className="btn-secondary w-full">{t("حفظ", "Save")}</button>
-            </form>
+            </ActionForm>
           </Card>
         </div>
       </div>

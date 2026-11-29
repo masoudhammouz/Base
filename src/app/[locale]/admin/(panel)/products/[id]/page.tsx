@@ -12,7 +12,7 @@ import { formatDate, formatPrice } from "@/lib/utils";
 import { bestSale, getRunningSalesFresh } from "@/lib/sales";
 import { Link } from "@/i18n/navigation";
 import { Badge, Card, PageHeader } from "@/components/ui";
-import { ConfirmForm } from "@/components/form";
+import { ConfirmForm, ActionForm } from "@/components/form";
 import { ProductForm } from "../product-form";
 import { ImagesUploader } from "../images-uploader";
 import { ImagesManager } from "../images-manager";
@@ -76,11 +76,11 @@ export default async function ProductEditPage({ params, searchParams }: PageProp
         actions={
           product && (
             <>
-              <form action={duplicateProduct}>
+              <ActionForm action={duplicateProduct}>
                 <input type="hidden" name="id" value={product.id} />
                 <input type="hidden" name="locale" value={locale} />
                 <button className="btn-secondary">{t("نسخ المنتج", "Duplicate")}</button>
-              </form>
+              </ActionForm>
               <ConfirmForm
                 action={deleteProduct}
                 confirmText={t("حذف المنتج؟ إذا إله مبيعات رح ينأرشف بدل الحذف.", "Delete product? If it has sales it will be archived instead.")}
@@ -120,7 +120,7 @@ export default async function ProductEditPage({ params, searchParams }: PageProp
         <>
           <Card title={t("المقاسات والألوان (المتغيرات)", "Variants (sizes & colors)")}>
             <div id="variants" />
-            <form action={generateVariants} className="space-y-4 rounded-xl bg-neutral-50 p-4">
+            <ActionForm action={generateVariants} className="space-y-4 rounded-xl bg-neutral-50 p-4">
               <input type="hidden" name="productId" value={product.id} />
               <input type="hidden" name="locale" value={locale} />
               <p className="text-sm text-neutral-600">
@@ -150,7 +150,7 @@ export default async function ProductEditPage({ params, searchParams }: PageProp
                 </label>
                 <button className="btn-primary">{t("إنشاء المتغيرات", "Create variants")}</button>
               </div>
-            </form>
+            </ActionForm>
 
             {product.variants.length > 0 && (
               <div className="mt-4 overflow-x-auto">
@@ -191,13 +191,13 @@ export default async function ProductEditPage({ params, searchParams }: PageProp
                           </td>
                           <td className="p-2">
                             <div className="flex items-center gap-2">
-                              <form id={formId} action={updateVariant}>
+                              <ActionForm id={formId} action={updateVariant}>
                                 <input type="hidden" name="id" value={v.id} />
                                 <input type="hidden" name="productId" value={product.id} />
                                 <input type="hidden" name="locale" value={locale} />
                                 <input type="hidden" name="barcode" value={v.barcode ?? ""} />
                                 <button className="btn-secondary px-3 py-1">{t("حفظ", "Save")}</button>
-                              </form>
+                              </ActionForm>
                               <ConfirmForm action={deleteVariant} confirmText={t("حذف المتغير؟ إذا إله مبيعات رح يتعطّل بدل الحذف.", "Delete variant? If it has sales it will be deactivated.")}>
                                 <input type="hidden" name="id" value={v.id} />
                                 <input type="hidden" name="productId" value={product.id} />

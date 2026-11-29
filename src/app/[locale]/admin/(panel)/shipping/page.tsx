@@ -7,6 +7,7 @@ import { requirePageUser, requireUser } from "@/lib/auth";
 import { invalidate } from "@/lib/cache";
 import { tr } from "@/lib/t";
 import { formDataObject } from "@/lib/utils";
+import { ActionForm } from "@/components/form";
 import { Card, PageHeader } from "@/components/ui";
 
 const ZoneSchema = z.object({
@@ -26,7 +27,8 @@ async function saveZone(fd: FormData) {
   "use server";
   await requireUser("admin");
   const d = ZoneSchema.safeParse(formDataObject(fd));
-  if (!d.success) return;
+  // ActionForm shows this as "⚠ …" instead of a false "✓ Saved".
+  if (!d.success) return { ok: false, message: "في حقول غير صحيحة، راجعها / Some fields are invalid" };
   const { id, ...v } = d.data;
   const values = {
     nameAr: v.nameAr,
@@ -53,7 +55,7 @@ export default async function ShippingPage({ params }: PageProps<"/[locale]/admi
   const zones = await db.select().from(schema.shippingZones).orderBy(asc(schema.shippingZones.sortOrder), asc(schema.shippingZones.id));
 
   const row = (z?: (typeof zones)[number]) => (
-    <form action={saveZone} key={z?.id ?? "new"} className="grid items-end gap-2 border-b pb-4 last:border-0 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_90px_110px_70px_70px_auto]">
+    <ActionForm action={saveZone} key={z?.id ?? "new"} className="grid items-end gap-2 border-b pb-4 last:border-0 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_90px_110px_70px_70px_auto]">
       <input type="hidden" name="id" value={z?.id ?? ""} />
       <input type="hidden" name="providerZoneCode" value={z?.providerZoneCode ?? ""} />
       <label className="text-xs">
@@ -88,7 +90,7 @@ export default async function ShippingPage({ params }: PageProps<"/[locale]/admi
         </label>
         <button className={z ? "btn-secondary" : "btn-primary"}>{z ? t("حفظ", "Save") : t("إضافة", "Add")}</button>
       </div>
-    </form>
+    </ActionForm>
   );
 
   return (

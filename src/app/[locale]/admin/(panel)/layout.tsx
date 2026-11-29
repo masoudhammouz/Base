@@ -9,6 +9,7 @@ import { Link } from "@/i18n/navigation";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { logout } from "../login/actions";
 import { AdminNav } from "./admin-nav";
+import { ActionForm } from "@/components/form";
 import { MobileAdminMenu } from "./mobile-menu";
 
 export const metadata = { robots: { index: false } };
@@ -26,7 +27,7 @@ export default async function AdminLayout({ children, params }: LayoutProps<"/[l
   const name = pick(s, "storeName", locale);
 
   return (
-    <div className="flex min-h-screen bg-neutral-50">
+    <div data-admin className="flex min-h-screen bg-neutral-50">
       <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col overflow-y-auto border-e bg-white lg:flex print:hidden">
         <div className="border-b px-5 py-4">
           <p className="font-bold text-primary">{name}</p>
@@ -48,12 +49,12 @@ export default async function AdminLayout({ children, params }: LayoutProps<"/[l
             <Suspense>
               <LanguageSwitcher />
             </Suspense>
-            <form action={logout}>
+            <ActionForm action={logout}>
               <input type="hidden" name="locale" value={locale} />
               <button type="submit" className="text-sm text-red-600 hover:underline">
                 {t("خروج", "Log out")}
               </button>
-            </form>
+            </ActionForm>
           </div>
         </header>
         <main className="flex-1 p-4 lg:p-6">{children}</main>

@@ -9,7 +9,7 @@ import { cloudinaryConfigured } from "@/lib/cloudinary";
 import { tr } from "@/lib/t";
 import { formDataObject } from "@/lib/utils";
 import { Field, PageHeader } from "@/components/ui";
-import { ConfirmForm } from "@/components/form";
+import { ConfirmForm, ActionForm } from "@/components/form";
 import { ImageInput } from "@/components/admin/image-input";
 
 const url = z
@@ -92,7 +92,7 @@ export default async function BannerPage({ params, searchParams }: PageProps<"/[
         }
       />
       {sp.error && <p className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{t("صورة الكمبيوتر مطلوبة والروابط لازم تكون صحيحة", "Desktop image is required and links must be valid")}</p>}
-      <form action={saveBanner} className="space-y-4 rounded-2xl border bg-white p-5">
+      <ActionForm action={saveBanner} className="space-y-4 rounded-2xl border bg-white p-5">
         <input type="hidden" name="id" value={b?.id ?? ""} />
         <input type="hidden" name="locale" value={locale} />
         <Field label={t("صورة الكمبيوتر (عرضية 21:9) *", "Desktop image (wide 21:9) *")}>
@@ -132,7 +132,7 @@ export default async function BannerPage({ params, searchParams }: PageProps<"/[
           {t("ظاهر", "Visible")}
         </label>
         <button className="btn-primary">{t("حفظ", "Save")}</button>
-      </form>
+      </ActionForm>
     </div>
   );
 }

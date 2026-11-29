@@ -7,6 +7,7 @@ import { db, schema } from "@/db";
 import { hashPassword, requirePageUser, requireUser } from "@/lib/auth";
 import { tr } from "@/lib/t";
 import { formatDate, formDataObject } from "@/lib/utils";
+import { ActionForm } from "@/components/form";
 import { Badge, Card, PageHeader, Table, Td } from "@/components/ui";
 
 const NewUser = z.object({
@@ -85,7 +86,7 @@ export default async function UsersPage({ params, searchParams }: PageProps<"/[l
             <Td className="text-xs">{u.lastLoginAt ? formatDate(u.lastLoginAt, locale) : "—"}</Td>
             <Td>
               {u.id !== me.id && u.role !== "owner" && (
-                <form action={updateUser} className="flex flex-wrap items-center gap-2">
+                <ActionForm action={updateUser} className="flex flex-wrap items-center gap-2">
                   <input type="hidden" name="id" value={u.id} />
                   <input type="hidden" name="locale" value={locale} />
                   <select name="role" defaultValue={u.role} className="input w-24 py-1 text-xs">
@@ -98,14 +99,14 @@ export default async function UsersPage({ params, searchParams }: PageProps<"/[l
                   </select>
                   <input name="password" type="password" placeholder={t("كلمة سر جديدة", "New password")} className="input w-36 py-1 text-xs" />
                   <button className="btn-secondary px-3 py-1 text-xs">{t("حفظ", "Save")}</button>
-                </form>
+                </ActionForm>
               )}
             </Td>
           </tr>
         ))}
       </Table>
       <Card title={t("مستخدم جديد", "New user")}>
-        <form action={addUser} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <ActionForm action={addUser} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <input type="hidden" name="locale" value={locale} />
           <input name="name" placeholder={t("الاسم", "Name")} required className="input" />
           <input name="email" type="email" placeholder={t("الإيميل", "Email")} required dir="ltr" className="input" />
@@ -115,7 +116,7 @@ export default async function UsersPage({ params, searchParams }: PageProps<"/[l
             <option value="admin">{t("أدمن", "Admin")}</option>
           </select>
           <button className="btn-primary">{t("إضافة", "Add")}</button>
-        </form>
+        </ActionForm>
       </Card>
     </div>
   );

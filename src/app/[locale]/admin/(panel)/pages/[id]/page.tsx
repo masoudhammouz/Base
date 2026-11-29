@@ -8,7 +8,7 @@ import { invalidate } from "@/lib/cache";
 import { tr } from "@/lib/t";
 import { formDataObject, slugify } from "@/lib/utils";
 import { Field, PageHeader } from "@/components/ui";
-import { ConfirmForm } from "@/components/form";
+import { ConfirmForm, ActionForm } from "@/components/form";
 
 const PageSchema = z.object({
   id: z.string().optional(),
@@ -81,7 +81,7 @@ export default async function EditPage({ params, searchParams }: PageProps<"/[lo
         }
       />
       {sp.error && <p className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{sp.error === "slug" ? t("الرابط مستخدم", "URL already used") : t("العنوان مطلوب باللغتين", "Title required in both languages")}</p>}
-      <form action={savePage} className="space-y-4 rounded-2xl border bg-white p-5">
+      <ActionForm action={savePage} className="space-y-4 rounded-2xl border bg-white p-5">
         <input type="hidden" name="id" value={p?.id ?? ""} />
         <input type="hidden" name="locale" value={locale} />
         <div className="grid gap-4 sm:grid-cols-2">
@@ -115,7 +115,7 @@ export default async function EditPage({ params, searchParams }: PageProps<"/[lo
           </label>
         </div>
         <button className="btn-primary">{t("حفظ", "Save")}</button>
-      </form>
+      </ActionForm>
     </div>
   );
 }

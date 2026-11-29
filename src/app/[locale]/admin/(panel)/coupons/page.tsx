@@ -7,6 +7,7 @@ import { db, schema } from "@/db";
 import { requirePageUser, requireUser } from "@/lib/auth";
 import { tr } from "@/lib/t";
 import { formatDate, formDataObject } from "@/lib/utils";
+import { ActionForm } from "@/components/form";
 import { Badge, Card, PageHeader, Table, Td } from "@/components/ui";
 
 const CouponSchema = z.object({
@@ -74,7 +75,7 @@ export default async function CouponsPage({ params, searchParams }: PageProps<"/
         </p>
       )}
       <Card title={editing ? t("تعديل كوبون", "Edit coupon") : t("كوبون جديد", "New coupon")}>
-        <form action={saveCoupon} key={editing?.id ?? "new"} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <ActionForm action={saveCoupon} key={editing?.id ?? "new"} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <input type="hidden" name="id" value={editing?.id ?? ""} />
           <input type="hidden" name="locale" value={locale} />
           <label className="space-y-1 text-sm">
@@ -120,7 +121,7 @@ export default async function CouponsPage({ params, searchParams }: PageProps<"/
             </label>
             <button className="btn-primary">{t("حفظ", "Save")}</button>
           </div>
-        </form>
+        </ActionForm>
       </Card>
       {coupons.length > 0 && (
         <Table head={[t("الكود", "Code"), t("الخصم", "Discount"), t("الاستخدام", "Used"), t("ينتهي", "Expires"), t("الحالة", "Status"), ""]}>

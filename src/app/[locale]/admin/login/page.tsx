@@ -22,7 +22,7 @@ export default async function LoginPage({ params }: PageProps<"/[locale]/admin/l
   const s = await getSettings();
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-neutral-50 px-4">
+    <main data-admin className="flex min-h-screen items-center justify-center bg-neutral-50 px-4">
       <div className="w-full max-w-sm space-y-6 rounded-2xl border bg-white p-8 shadow-sm">
         <div className="space-y-1 text-center">
           <p className="text-lg font-bold text-primary">{pick(s, "storeName", locale)}</p>

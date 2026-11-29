@@ -8,6 +8,7 @@ import { pick } from "@/lib/localized";
 import { variantLabel } from "@/lib/variants";
 import { formatDate, waLink } from "@/lib/utils";
 import { getSettings } from "@/lib/settings";
+import { ActionForm } from "@/components/form";
 import { Badge, EmptyState, PageHeader, Table, Td } from "@/components/ui";
 
 async function markNotified(fd: FormData) {
@@ -58,10 +59,10 @@ export default async function BackInStockPage({ params }: PageProps<"/[locale]/a
                       {t("ابعت واتساب", "Send WhatsApp")}
                     </a>
                   )}
-                  <form action={markNotified}>
+                  <ActionForm action={markNotified}>
                     <input type="hidden" name="id" value={r.id} />
                     <button className="btn-secondary px-3 py-1 text-xs">{t("تم التبليغ", "Mark notified")}</button>
-                  </form>
+                  </ActionForm>
                 </div>
               ) : (
                 <Badge>{t("لسا خلصان", "Still out")}</Badge>
