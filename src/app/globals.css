@@ -1,23 +1,8 @@
 @import "tailwindcss";
 /*
- * Store fonts (admin → Settings → Look & colors). @font-face is lazy: the browser
- * downloads only the family the layout puts in --store-font.
+ * Store fonts (admin → Settings → Look & colors) come from next/font
+ * (src/core/fonts.ts): arabic + latin only, 400/500/700, the default one preloaded.
  */
-@import "@fontsource/ibm-plex-sans-arabic/400.css";
-@import "@fontsource/ibm-plex-sans-arabic/500.css";
-@import "@fontsource/ibm-plex-sans-arabic/700.css";
-@import "@fontsource/cairo/arabic-400.css";
-@import "@fontsource/cairo/arabic-500.css";
-@import "@fontsource/cairo/arabic-700.css";
-@import "@fontsource/cairo/latin-400.css";
-@import "@fontsource/cairo/latin-500.css";
-@import "@fontsource/cairo/latin-700.css";
-@import "@fontsource/tajawal/arabic-400.css";
-@import "@fontsource/tajawal/arabic-500.css";
-@import "@fontsource/tajawal/arabic-700.css";
-@import "@fontsource/tajawal/latin-400.css";
-@import "@fontsource/tajawal/latin-500.css";
-@import "@fontsource/tajawal/latin-700.css";
 /*
  * Per-store overrides (src/custom/theme.css). Its rules are unlayered, so they win over
  * everything the template ships — all of which lives in cascade layers, including the
@@ -34,7 +19,7 @@
   :root {
     --store-primary: #111827;
     --store-accent: #c2410c;
-    --store-font: "IBM Plex Sans Arabic";
+    --store-font: var(--font-plex);
     --store-radius-ui: 0.5rem;
     --store-radius-card: 1rem;
   }

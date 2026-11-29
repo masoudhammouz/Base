@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useT } from "@/lib/use-t";
-import { FONTS, HOME_SECTION_LABELS, RADII, RADIUS_VARS, type HomeSection, type Radius } from "@/lib/theme";
+import { FONT_CSS, FONTS, HOME_SECTION_LABELS, RADII, RADIUS_VARS, type HomeSection, type Radius } from "@/lib/theme";
 
 const RADIUS_LABELS: Record<Radius, [string, string]> = {
   sharp: ["حادّة", "Sharp"],
@@ -41,7 +41,7 @@ export function LookFields({
         <span className="text-sm font-medium">{t("الخط", "Font")}</span>
         <select name="fontFamily" defaultValue={font} className="input">
           {FONTS.map((f) => (
-            <option key={f} value={f} style={{ fontFamily: `"${f}"` }}>
+            <option key={f} value={f} style={{ fontFamily: FONT_CSS[f] }}>
               {f}
             </option>
           ))}

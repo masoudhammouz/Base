@@ -6,7 +6,8 @@ import { localeDir, routing } from "@/i18n/routing";
 import { getSettings } from "@/lib/settings";
 import { pick } from "@/lib/localized";
 import { absoluteUrl, defaultOgImages } from "@/lib/site-url";
-import { fontOrDefault, radiusOrDefault, RADIUS_VARS } from "@/lib/theme";
+import { FONT_CSS, fontOrDefault, radiusOrDefault, RADIUS_VARS } from "@/lib/theme";
+import { fontVariables } from "@/core/fonts";
 import { fonts } from "@/custom/fonts";
 import "../globals.css";
 
@@ -41,11 +42,11 @@ export default async function LocaleLayout({ children, params }: LayoutProps<"/[
   const font = fontOrDefault(s.fontFamily);
   const radius = RADIUS_VARS[radiusOrDefault(s.radius)];
   // src/custom/fonts.ts may replace the body font (store code, not admin input).
-  const family = fonts.bodyFamily || `"${font}"`;
+  const family = fonts.bodyFamily || FONT_CSS[font];
   const vars = `--store-primary:${primary};--store-accent:${accent};--store-font:${family};--store-radius-ui:${radius.ui};--store-radius-card:${radius.card}`;
 
   return (
-    <html lang={locale} dir={localeDir(locale)} className={fonts.className || undefined}>
+    <html lang={locale} dir={localeDir(locale)} className={[fontVariables, fonts.className].filter(Boolean).join(" ")}>
       <head>
         {/* Layered, so src/custom/theme.css (unlayered) can still override these. Same layer order as Tailwind's. */}
         <style>{`@layer theme,base,components,utilities;@layer base{:root{${vars}}}`}</style>

@@ -6,6 +6,13 @@
 export const FONTS = ["IBM Plex Sans Arabic", "Cairo", "Tajawal"] as const;
 export type FontFamily = (typeof FONTS)[number];
 
+/** CSS value for --store-font per family: the variables next/font defines (src/core/fonts.ts). */
+export const FONT_CSS: Record<FontFamily, string> = {
+  "IBM Plex Sans Arabic": "var(--font-plex)",
+  Cairo: "var(--font-cairo)",
+  Tajawal: "var(--font-tajawal)",
+};
+
 export const RADII = ["sharp", "rounded", "pill"] as const;
 export type Radius = (typeof RADII)[number];
 
