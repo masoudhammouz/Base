@@ -25,6 +25,18 @@
   }
 }
 
+/*
+ * Storefront light/dark (src/lib/theme.ts): <html data-theme="light|dark">, never on /admin.
+ * `dark:` utilities follow that attribute (not the OS), so a store forced to light stays light.
+ * Stores define both palettes in src/custom/theme.css under [data-theme="light"] / [data-theme="dark"].
+ */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+@layer base {
+  html[data-theme="dark"] {
+    color-scheme: dark;
+  }
+}
+
 @keyframes fadein {
   from { opacity: 0; }
   to { opacity: 1; }

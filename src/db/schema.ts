@@ -101,6 +101,12 @@ export const settings = pgTable("settings", {
   radius: varchar("radius", { length: 10 }).notNull().default("rounded"),
   homeSections: jsonb("home_sections").$type<HomeSection[]>().notNull().default(DEFAULT_HOME_SECTIONS),
   showSizeAssistant: boolean("show_size_assistant").notNull().default(true),
+  /** Storefront color theme: "light" | "dark" | "system" (see src/lib/theme.ts). Base default: light only. */
+  themeDefault: varchar("theme_default", { length: 10 }).notNull().default("light"),
+  /** Show the light/dark toggle in the store header (the visitor's choice is kept in the `theme` cookie). */
+  themeToggle: boolean("theme_toggle").notNull().default(false),
+  /** Store-defined on/off options (keys declared in src/custom/options.ts). Missing keys use their default. */
+  customOptions: jsonb("custom_options").$type<Record<string, boolean>>().notNull().default({}),
   currencyCode: varchar("currency_code", { length: 3 }).notNull().default("ILS"),
   phone: varchar("phone", { length: 32 }),
   whatsapp: varchar("whatsapp", { length: 32 }),

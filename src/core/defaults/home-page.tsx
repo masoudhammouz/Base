@@ -36,6 +36,10 @@ export function DefaultHomePage(props: HomePageProps) {
 
   const showHero = order.includes("hero") && hero !== null;
   const showBanners = order.includes("banners") && banners.length > 0;
+  // Exactly one h1 whatever the settings: the hero title, else the welcome block's store name,
+  // else a visually hidden one (e.g. hero without a title, or banners only).
+  const heroH1 = showHero && !!hero?.title;
+  const welcomeH1 = order.includes("banners") && banners.length === 0 && !showHero;
   // The first product grid gets image priority when no banner/hero image is above it.
   const firstGrid = order.find((k) => (k === "new" && newArrivals.length) || (k === "featured" && featured.length) || (k === "best" && bestSellers.length));
   const priorityFor = (k: HomeSectionKey) => !showBanners && !showHero && k === firstGrid;
@@ -171,6 +175,7 @@ export function DefaultHomePage(props: HomePageProps) {
 
   return (
     <>
+      {!heroH1 && !welcomeH1 && <h1 className="sr-only">{name}</h1>}
       {order.map((k) => (
         <Fragment key={k}>{blocks[k]}</Fragment>
       ))}

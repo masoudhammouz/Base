@@ -10,7 +10,7 @@ import { HeaderActions, MobileMenu } from "@/components/store/header-client";
  * Reusable client pieces: HeaderActions (search, account, cart with count —
  * its cart link carries `data-cart-icon` for AddToCartFeedback) and MobileMenu.
  */
-export function DefaultHeader({ locale, storeName: name, logoUrl, categories: tree, showSale }: HeaderProps) {
+export function DefaultHeader({ locale, storeName: name, logoUrl, categories: tree, showSale, themeToggle }: HeaderProps) {
   const t = tr(locale);
   return (
     <header className="sticky top-0 z-40 border-b bg-white/95 backdrop-blur">
@@ -51,7 +51,10 @@ export function DefaultHeader({ locale, storeName: name, logoUrl, categories: tr
           )}
         </nav>
 
-        <HeaderActions />
+        <div className="flex items-center">
+          {themeToggle}
+          <HeaderActions />
+        </div>
       </div>
     </header>
   );

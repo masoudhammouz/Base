@@ -6,6 +6,7 @@ import { Link } from "@/i18n/navigation";
 import { useT } from "@/lib/use-t";
 import type { PublicSettings } from "@/lib/settings";
 import { normalizeHomeSections } from "@/lib/theme";
+import { normalizeCustomOptions } from "@/lib/custom-options";
 import { saveSettings } from "./actions";
 import { LookFields } from "./look-fields";
 import { ImageInput } from "@/components/admin/image-input";
@@ -83,6 +84,9 @@ export function SettingsForm({ settings, canUpload }: { settings: PublicSettings
           radius={settings.radius}
           sections={normalizeHomeSections(settings.homeSections)}
           sizeAssistant={settings.showSizeAssistant}
+          themeDefault={settings.themeDefault}
+          themeToggle={settings.themeToggle}
+          options={normalizeCustomOptions(settings.customOptions)}
         />
       </Section>
 

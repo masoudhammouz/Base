@@ -9,7 +9,8 @@
  * Slot files (each has a default that renders the Base look):
  *   fonts.ts · theme.css · Header · AnnouncementBar · Footer · HomePage ·
  *   ProductCard · CategoryHeader · ProductHeroExtras · VariantPicker ·
- *   AddToCartFeedback · EmptyCart · NotFound · Loader
+ *   AddToCartFeedback · EmptyCart · NotFound · Loader · ThemeToggle
+ * Store hooks with a safe default: home-extra.tsx · options.ts (on/off settings).
  *
  * Server slots (Header, AnnouncementBar, Footer, HomePage, ProductCard,
  * CategoryHeader, NotFound) are Server Components: no hooks unless you
@@ -55,6 +56,32 @@ export type HeaderProps = {
   /** True while at least one automatic sale is running (show a "Sale" link). */
   showSale: boolean;
   settings: StoreSettings;
+  /**
+   * The ThemeToggle slot, ready to place (src/custom/ThemeToggle.tsx), or null when
+   * the toggle is off in admin → Settings → Look & colors (the Base default).
+   */
+  themeToggle: ReactNode;
+};
+
+/** One store-defined on/off setting (src/custom/options.ts). */
+export type CustomOption = {
+  /** Stable id, e.g. "pitch-layout". */
+  key: string;
+  /** Admin checkbox label [Arabic, English]. */
+  label: [string, string];
+  /** Value until the admin saves it. */
+  default: boolean;
+};
+
+/**
+ * ThemeToggle (client-rendered button). <html> carries data-theme="light|dark" on
+ * the storefront (never on /admin); define both palettes in theme.css under
+ * [data-theme="light"] and [data-theme="dark"]. `dark:` utilities follow it too.
+ */
+export type ThemeToggleProps = {
+  locale: Locale;
+  /** Replaces the button's default classes. */
+  className?: string;
 };
 
 export type AnnouncementBarProps = {

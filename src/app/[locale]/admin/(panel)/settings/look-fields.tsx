@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useT } from "@/lib/use-t";
-import { FONT_CSS, FONTS, HOME_SECTION_LABELS, RADII, RADIUS_VARS, type HomeSection, type Radius } from "@/lib/theme";
+import { FONT_CSS, FONTS, HOME_SECTION_LABELS, RADII, RADIUS_VARS, THEME_MODES, type HomeSection, type Radius, type ThemeMode } from "@/lib/theme";
+import { customOptions } from "@/lib/custom-options";
 
 const RADIUS_LABELS: Record<Radius, [string, string]> = {
   sharp: ["حادّة", "Sharp"],
@@ -10,20 +11,33 @@ const RADIUS_LABELS: Record<Radius, [string, string]> = {
   pill: ["كبسولة", "Pill"],
 };
 
-/** Font, corner style, home sections order/toggles, size assistant (part of the settings form). */
+const THEME_LABELS: Record<ThemeMode, [string, string]> = {
+  system: ["حسب جهاز الزبون", "Follow the visitor's device"],
+  light: ["فاتح", "Light"],
+  dark: ["داكن", "Dark"],
+};
+
+/** Font, corner style, light/dark, home sections order/toggles, store options, size assistant (part of the settings form). */
 export function LookFields({
   font,
   radius,
   sections: initialSections,
   sizeAssistant,
+  themeDefault,
+  themeToggle,
+  options: initialOptions,
 }: {
   font: string;
   radius: string;
   sections: HomeSection[];
   sizeAssistant: boolean;
+  themeDefault: string;
+  themeToggle: boolean;
+  options: Record<string, boolean>;
 }) {
   const t = useT();
   const [sections, setSections] = useState(initialSections);
+  const [options, setOptions] = useState(initialOptions);
   const [r, setR] = useState(radius);
 
   const move = (i: number, d: -1 | 1) =>
@@ -66,6 +80,23 @@ export function LookFields({
         </div>
       </fieldset>
 
+      <label className="block space-y-1">
+        <span className="text-sm font-medium">{t("ألوان المتجر (فاتح / داكن)", "Store colors (light / dark)")}</span>
+        <select name="themeDefault" defaultValue={themeDefault} className="input">
+          {THEME_MODES.map((m) => (
+            <option key={m} value={m}>
+              {t(...THEME_LABELS[m])}
+            </option>
+          ))}
+        </select>
+        <span className="block text-xs text-neutral-500">{t("الوضع الداكن بيحتاج ألوانه بملف theme.css للمتجر", "Dark mode needs its colors in the store's theme.css")}</span>
+      </label>
+
+      <label className="flex items-center gap-2 self-center text-sm">
+        <input type="checkbox" name="themeToggle" defaultChecked={themeToggle} className="h-4 w-4" />
+        {t("زر تبديل فاتح/داكن بالهيدر", "Light/dark switch in the header")}
+      </label>
+
       <fieldset className="space-y-2 md:col-span-2">
         <legend className="text-sm font-medium">{t("أقسام الصفحة الرئيسية (الترتيب والإظهار)", "Home page sections (order & visibility)")}</legend>
         <input type="hidden" name="homeSections" value={JSON.stringify(sections)} />
@@ -91,6 +122,24 @@ export function LookFields({
           ))}
         </ul>
       </fieldset>
+
+      {customOptions.length > 0 && (
+        <fieldset className="space-y-2 md:col-span-2">
+          <legend className="text-sm font-medium">{t("خيارات خاصة بالمتجر", "Store options")}</legend>
+          <input type="hidden" name="customOptions" value={JSON.stringify(options)} />
+          {customOptions.map((o) => (
+            <label key={o.key} className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={options[o.key] ?? o.default}
+                onChange={(e) => setOptions((v) => ({ ...v, [o.key]: e.target.checked }))}
+                className="h-4 w-4"
+              />
+              {t(...o.label)}
+            </label>
+          ))}
+        </fieldset>
+      )}
 
       <label className="flex items-center gap-2 text-sm md:col-span-2">
         <input type="checkbox" name="showSizeAssistant" defaultChecked={sizeAssistant} className="h-4 w-4" />

@@ -50,6 +50,13 @@
       "when": 1795905683660,
       "tag": "0006_og_image",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795979905112,
+      "tag": "0007_theme_mode",
+      "breakpoints": true
     }
   ]
 }

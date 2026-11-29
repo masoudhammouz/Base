@@ -5,7 +5,8 @@ import { z } from "zod";
 import { db, schema } from "@/db";
 import { AuthError, requireUser } from "@/lib/auth";
 import { invalidate } from "@/lib/cache";
-import { FONTS, normalizeHomeSections, RADII } from "@/lib/theme";
+import { FONTS, normalizeHomeSections, RADII, THEME_MODES } from "@/lib/theme";
+import { normalizeCustomOptions } from "@/lib/custom-options";
 import { isUrlOrPath } from "@/lib/site-url";
 
 export type SettingsState =
@@ -63,6 +64,23 @@ const SettingsSchema = z.object({
     .string()
     .optional()
     .transform((v) => v === "on" || v === "true"),
+  themeDefault: z.enum(THEME_MODES),
+  themeToggle: z
+    .string()
+    .optional()
+    .transform((v) => v === "on" || v === "true"),
+  customOptions: z
+    .string()
+    .max(2000)
+    .optional()
+    .transform((v, ctx) => {
+      try {
+        return normalizeCustomOptions(v ? JSON.parse(v) : {});
+      } catch {
+        ctx.addIssue({ code: "custom", message: "customOptions" });
+        return z.NEVER;
+      }
+    }),
   phone,
   whatsapp: phone,
   email: z

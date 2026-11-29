@@ -75,3 +75,24 @@ export function fontOrDefault(v: string | null | undefined): FontFamily {
 export function radiusOrDefault(v: string | null | undefined): Radius {
   return (RADII as readonly string[]).includes(v ?? "") ? (v as Radius) : "rounded";
 }
+
+/**
+ * Storefront light/dark mode. The visitor's choice lives in the `theme` cookie
+ * (read only while the toggle is on); the store default is a setting. The
+ * server puts `data-theme="light|dark"` on <html>; for "system" a tiny inline
+ * script resolves prefers-color-scheme before first paint. `data-theme-mode`
+ * carries the preference itself. The admin never gets either attribute.
+ */
+export const THEME_MODES = ["system", "light", "dark"] as const;
+export type ThemeMode = (typeof THEME_MODES)[number];
+export const THEME_COOKIE = "theme";
+/** Request header set by src/proxy.ts: "admin" on admin pages (never themed), else "store". */
+export const AREA_HEADER = "x-store-area";
+
+export function themeModeOrDefault(v: string | null | undefined, fallback: ThemeMode = "light"): ThemeMode {
+  return (THEME_MODES as readonly string[]).includes(v ?? "") ? (v as ThemeMode) : fallback;
+}
+
+/** Inline <head> script for "system": sets data-theme before first paint and follows OS changes until the visitor picks a side. */
+export const SYSTEM_THEME_SCRIPT =
+  "(function(){try{var d=document.documentElement,m=matchMedia('(prefers-color-scheme: dark)'),f=function(){if(d.dataset.themeMode==='system')d.dataset.theme=m.matches?'dark':'light'};f();m.addEventListener('change',f)}catch(e){}})()";

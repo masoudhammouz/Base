@@ -13,6 +13,7 @@ import { AddToCartFeedbackHost } from "@/components/store/add-to-cart-host";
 import { AnnouncementBar } from "@/custom/AnnouncementBar";
 import { Header } from "@/custom/Header";
 import { Footer } from "@/custom/Footer";
+import { ThemeToggle } from "@/custom/ThemeToggle";
 
 export default async function StoreLayout({ children, params }: LayoutProps<"/[locale]">) {
   const { locale } = await params;
@@ -29,7 +30,15 @@ export default async function StoreLayout({ children, params }: LayoutProps<"/[l
     <CartProvider>
       {messages.length > 0 && <AnnouncementBar locale={locale} messages={messages} settings={settings} />}
 
-      <Header locale={locale} storeName={name} logoUrl={s.logoUrl} categories={tree} showSale={showSale} settings={settings} />
+      <Header
+        locale={locale}
+        storeName={name}
+        logoUrl={s.logoUrl}
+        categories={tree}
+        showSale={showSale}
+        settings={settings}
+        themeToggle={s.themeToggle ? <ThemeToggle locale={locale} /> : null}
+      />
 
       <main className="min-h-[60vh]">{children}</main>
 

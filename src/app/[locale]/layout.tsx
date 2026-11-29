@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { cookies, headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { setRequestLocale } from "next-intl/server";
@@ -6,7 +7,7 @@ import { localeDir, routing } from "@/i18n/routing";
 import { getSettings } from "@/lib/settings";
 import { pick } from "@/lib/localized";
 import { absoluteUrl, defaultOgImages } from "@/lib/site-url";
-import { FONT_CSS, fontOrDefault, radiusOrDefault, RADIUS_VARS } from "@/lib/theme";
+import { AREA_HEADER, FONT_CSS, fontOrDefault, radiusOrDefault, RADIUS_VARS, SYSTEM_THEME_SCRIPT, THEME_COOKIE, themeModeOrDefault, type ThemeMode } from "@/lib/theme";
 import { fontVariables } from "@/core/fonts";
 import { fonts } from "@/custom/fonts";
 import "../globals.css";
@@ -45,9 +46,26 @@ export default async function LocaleLayout({ children, params }: LayoutProps<"/[
   const family = fonts.bodyFamily || FONT_CSS[font];
   const vars = `--store-primary:${primary};--store-accent:${accent};--store-font:${family};--store-radius-ui:${radius.ui};--store-radius-card:${radius.card}`;
 
+  // Storefront light/dark (src/lib/theme.ts). The admin never gets a theme. The cookie is read only
+  // while the toggle is on, so with the Base default (light, no toggle) every visitor gets "light".
+  let mode: ThemeMode | null = null;
+  if ((await headers()).get(AREA_HEADER) !== "admin") {
+    const storeDefault = themeModeOrDefault(s.themeDefault);
+    mode = s.themeToggle ? themeModeOrDefault((await cookies()).get(THEME_COOKIE)?.value, storeDefault) : storeDefault;
+  }
+
   return (
-    <html lang={locale} dir={localeDir(locale)} className={[fontVariables, fonts.className].filter(Boolean).join(" ")}>
+    <html
+      lang={locale}
+      dir={localeDir(locale)}
+      className={[fontVariables, fonts.className].filter(Boolean).join(" ")}
+      data-theme={mode && mode !== "system" ? mode : undefined}
+      data-theme-mode={mode ?? undefined}
+      // "system": the inline script below sets data-theme before React hydrates.
+      suppressHydrationWarning={mode === "system"}
+    >
       <head>
+        {mode === "system" && <script dangerouslySetInnerHTML={{ __html: SYSTEM_THEME_SCRIPT }} />}
         {/* Layered, so src/custom/theme.css (unlayered) can still override these. Same layer order as Tailwind's. */}
         <style>{`@layer theme,base,components,utilities;@layer base{:root{${vars}}}`}</style>
       </head>
