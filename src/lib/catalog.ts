@@ -4,7 +4,7 @@ import { and, asc, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { q as qcol } from "@/db/qualify";
 import type { SizeChart } from "@/db/schema";
-import { TAGS } from "./cache";
+import { CACHE_VERSION, TAGS } from "./cache";
 import type { SaleTag } from "./sale-badge";
 import { bestSale, effectivePriceSql, getRunningSales, type SaleRule } from "./sales";
 
@@ -107,7 +107,7 @@ export const getCategoryTree = unstable_cache(
     }
     return roots;
   },
-  ["category-tree-v2"],
+  ["category-tree-v2", CACHE_VERSION],
   { tags: [TAGS.catalog], revalidate: 3600 },
 );
 
@@ -136,7 +136,7 @@ export const getCategory = unstable_cache(
     const { createdAt, updatedAt, ...rest } = c;
     return { ...rest, parent: parent ?? null, ids, productCount: Number(count?.n ?? 0) };
   },
-  ["category-v2"],
+  ["category-v2", CACHE_VERSION],
   { tags: [TAGS.catalog], revalidate: 3600 },
 );
 
@@ -280,7 +280,7 @@ async function _listProducts(query: ProductQuery, rules: SaleRule[]): Promise<{ 
   return { items: out, total };
 }
 
-const cachedListProducts = unstable_cache(_listProducts, ["list-products"], { tags: [TAGS.catalog], revalidate: 600 });
+const cachedListProducts = unstable_cache(_listProducts, ["list-products", CACHE_VERSION], { tags: [TAGS.catalog], revalidate: 600 });
 
 export async function listProducts(query: ProductQuery) {
   return cachedListProducts(query, await getRunningSales());
@@ -318,7 +318,7 @@ export const getFilterOptions = unstable_cache(
       .sort((a, b) => a.sort - b.sort)
       .map((g) => ({ ...g, values: g.values.sort((a, b) => a.sortOrder - b.sortOrder) }));
   },
-  ["filter-options"],
+  ["filter-options", CACHE_VERSION],
   { tags: [TAGS.catalog], revalidate: 3600 },
 );
 
@@ -379,7 +379,7 @@ async function _getProduct(slug: string) {
   };
 }
 
-const cachedProduct = unstable_cache(_getProduct, ["product"], { tags: [TAGS.catalog], revalidate: 600 });
+const cachedProduct = unstable_cache(_getProduct, ["product", CACHE_VERSION], { tags: [TAGS.catalog], revalidate: 600 });
 
 /** Product page data with the running sales applied per variant (at request time, on top of the cache). */
 export async function getProduct(slug: string) {
@@ -421,7 +421,7 @@ export const getActiveBanners = unstable_cache(
         ),
       )
       .orderBy(asc(schema.banners.sortOrder), asc(schema.banners.id)),
-  ["banners"],
+  ["banners", CACHE_VERSION],
   { tags: [TAGS.content], revalidate: 300 },
 );
 
@@ -432,7 +432,7 @@ export const getFooterPages = unstable_cache(
       .from(schema.pages)
       .where(and(eq(schema.pages.isActive, true), eq(schema.pages.showInFooter, true)))
       .orderBy(asc(schema.pages.sortOrder)),
-  ["footer-pages"],
+  ["footer-pages", CACHE_VERSION],
   { tags: [TAGS.content], revalidate: 3600 },
 );
 
@@ -444,7 +444,7 @@ export const getPage = unstable_cache(
     const { createdAt, updatedAt, ...rest } = pg;
     return rest;
   },
-  ["page"],
+  ["page", CACHE_VERSION],
   { tags: [TAGS.content], revalidate: 3600 },
 );
 
@@ -463,7 +463,7 @@ export const getShippingZones = unstable_cache(
       .from(schema.shippingZones)
       .where(eq(schema.shippingZones.isActive, true))
       .orderBy(asc(schema.shippingZones.sortOrder), asc(schema.shippingZones.id)),
-  ["zones"],
+  ["zones", CACHE_VERSION],
   { tags: [TAGS.zones], revalidate: 3600 },
 );
 

@@ -2,7 +2,7 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 import { and, eq, gt, isNull, or, sql, type SQL, type SQLWrapper } from "drizzle-orm";
 import { db, schema } from "@/db";
-import { TAGS } from "./cache";
+import { CACHE_VERSION, TAGS } from "./cache";
 import type { SaleTag } from "./sale-badge";
 
 /**
@@ -81,7 +81,7 @@ async function loadSaleRules(): Promise<SaleRule[]> {
   return rows.map((r) => toRule(r, cats));
 }
 
-const cachedSaleRules = unstable_cache(loadSaleRules, ["sale-rules"], { tags: [TAGS.sales, TAGS.catalog], revalidate: 60 });
+const cachedSaleRules = unstable_cache(loadSaleRules, ["sale-rules", CACHE_VERSION], { tags: [TAGS.sales, TAGS.catalog], revalidate: 60 });
 
 export function isRunning(r: { startsAt: number; endsAt: number | null }, now = Date.now()) {
   return r.startsAt <= now && (r.endsAt === null || r.endsAt > now);

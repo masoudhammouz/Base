@@ -4,7 +4,7 @@ import { unstable_cache } from "next/cache";
 import { eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import type { Settings } from "@/db/schema";
-import { TAGS } from "./cache";
+import { CACHE_VERSION, TAGS } from "./cache";
 
 async function loadSettings(): Promise<Settings> {
   const row = await db.query.settings.findFirst({ where: eq(schema.settings.id, 1) });
@@ -14,7 +14,7 @@ async function loadSettings(): Promise<Settings> {
   return created ?? (await db.query.settings.findFirst({ where: eq(schema.settings.id, 1) }))!;
 }
 
-const cachedSettings = unstable_cache(loadSettings, ["settings"], { tags: [TAGS.settings], revalidate: 3600 });
+const cachedSettings = unstable_cache(loadSettings, ["settings", CACHE_VERSION], { tags: [TAGS.settings], revalidate: 3600 });
 
 /** Store settings (cached; invalidated when the admin saves settings). */
 export const getSettings = cache(async (): Promise<Settings> => cachedSettings());

@@ -1,5 +1,6 @@
 import "server-only";
 import { revalidateTag } from "next/cache";
+import journal from "../../drizzle/meta/_journal.json";
 
 /** Cache tags used by storefront queries. */
 export const TAGS = {
@@ -20,3 +21,11 @@ export function invalidate(...tags: (keyof typeof TAGS)[]) {
     }
   }
 }
+
+/**
+ * Part of every unstable_cache key: the number of applied DB migrations.
+ * The data cache outlives deployments (Vercel), so without this a deploy that
+ * adds columns keeps serving rows cached before them (e.g. settings without
+ * themeDefault/themeToggle → light, no toggle) until each entry expires.
+ */
+export const CACHE_VERSION = `m${journal.entries.length}`;
