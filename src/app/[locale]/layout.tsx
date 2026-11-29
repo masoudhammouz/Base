@@ -9,6 +9,7 @@ import { pick } from "@/lib/localized";
 import { absoluteUrl, defaultOgImages } from "@/lib/site-url";
 import { AREA_HEADER, FONT_CSS, fontOrDefault, radiusOrDefault, RADIUS_VARS, SYSTEM_THEME_SCRIPT, THEME_COOKIE, themeModeOrDefault, type ThemeMode } from "@/lib/theme";
 import { fontVariables } from "@/core/fonts";
+import { ThemeSync } from "@/core/theme-sync";
 import { fonts } from "@/custom/fonts";
 import "../globals.css";
 
@@ -70,6 +71,7 @@ export default async function LocaleLayout({ children, params }: LayoutProps<"/[
         <style>{`@layer theme,base,components,utilities;@layer base{:root{${vars}}}`}</style>
       </head>
       <body className="min-h-screen font-sans">
+        {mode === "system" && <ThemeSync />}
         <NextIntlClientProvider>{children}</NextIntlClientProvider>
       </body>
     </html>
