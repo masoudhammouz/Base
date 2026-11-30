@@ -1,9 +1,10 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal, useFormStatus } from "react-dom";
 import { useRouter } from "next/navigation";
 import { useT } from "@/lib/use-t";
+import { CONFIRM_WINDOW_MS, DOUBLE_TAP_GUARD_MS, TimeoutError, withTimeout } from "@/lib/with-timeout";
 
 import type { ActionState } from "@/lib/action-types";
 export type { ActionState };
@@ -78,7 +79,7 @@ export function ActionForm({
   children: ReactNode;
   className?: string;
   id?: string;
-  /** Ask before submitting (deletes). */
+  /** Ask before submitting (deletes): the button turns into «تأكيد الحذف؟» for 4 s; this text is read to screen readers. */
   confirmText?: string;
   /** Message after success (default "Saved"). */
   successText?: string;
@@ -86,9 +87,25 @@ export function ActionForm({
   const t = useT();
   const router = useRouter();
   const saved = (): Feedback => ({ ok: true, text: successText ?? t("تم الحفظ", "Saved"), at: Date.now() });
-  const [state, run, pending] = useActionState<Feedback, FormData>(async (_prev, fd) => {
+  // Plain state, not useActionState/useTransition: Next runs a server action in its
+  // own router transition, and React would hold back a transition update ("give
+  // up after 15 s") until the request returns — on a lost mobile request, never.
+  // Plain updates commit at once, so the timeout really frees the form.
+  const [state, setState] = useState<Feedback>(null);
+  const [pending, setPending] = useState(false);
+  const busy = useRef(false);
+  const send = async (fd: FormData) => {
+    busy.current = true;
+    setPending(true);
+    const result = await perform(fd);
+    busy.current = false;
+    setPending(false);
+    setState(result);
+  };
+  const perform = async (fd: FormData): Promise<Feedback> => {
     try {
-      const res = (await action(fd)) as ActionState | void;
+      // Never wait forever (lost mobile connection): after 15 s show ⚠ and re-enable the form.
+      const res = (await withTimeout(Promise.resolve(action(fd)))) as ActionState | void;
       if (res && typeof res === "object" && "ok" in res && !res.ok) {
         return { ok: false, text: res.message ?? t("في حقول غير صحيحة، راجعها", "Some fields are invalid"), at: Date.now() };
       }
@@ -104,10 +121,20 @@ export function ActionForm({
           ? { ok: false, text: t("ما انحفظ — شوف الملاحظة بالصفحة", "Not saved — see the note on the page"), at: Date.now() }
           : saved();
       }
-      if (isNextControlFlow(e)) throw e;
+      if (isNextControlFlow(e)) {
+        router.refresh(); // notFound() etc.: let the page show it
+        return null;
+      }
+      if (e instanceof TimeoutError) {
+        return {
+          ok: false,
+          text: t("ما وصل رد خلال 15 ثانية — تأكد من النت وحدّث الصفحة قبل ما تعيد", "No answer in 15 s — check your connection and reload before trying again"),
+          at: Date.now(),
+        };
+      }
       return { ok: false, text: t("ما انحفظ — تأكد من النت وجرّب كمان مرة", "Not saved — check your connection and try again"), at: Date.now() };
     }
-  }, null);
+  };
 
   // While saving, disable every control of this form — including inputs placed
   // elsewhere with form="id" — and restore each one's own state afterwards.
@@ -123,19 +150,61 @@ export function ActionForm({
     return () => els.forEach((el) => (el.disabled = false));
   }, [pending]);
 
+  // Two-step confirm instead of window.confirm (which can block or break the
+  // pending state on iOS / Android): the first tap turns the button into
+  // «تأكيد الحذف؟» for 4 s, a second tap submits. A second tap within 0.4 s is
+  // a double tap, not a confirmation. The button comes from the caller, so it is
+  // relabelled with data attributes + CSS (globals.css: [data-confirm-armed]).
+  const armed = useRef<{ el: HTMLElement; at: number; timer: ReturnType<typeof setTimeout> } | null>(null);
+  const [armedNow, setArmedNow] = useState(false);
+  const disarm = () => {
+    if (!armed.current) return;
+    clearTimeout(armed.current.timer);
+    delete armed.current.el.dataset.confirmArmed;
+    armed.current.el.removeAttribute("data-confirm-label");
+    armed.current = null;
+    setArmedNow(false);
+  };
+  useEffect(() => disarm, []);
+
   return (
     <form
       ref={ref}
       id={id}
-      action={run}
       className={className}
       aria-busy={pending || undefined}
       onSubmit={(e) => {
-        if (pending) e.preventDefault();
-        else if (confirmText && !window.confirm(confirmText)) e.preventDefault();
+        e.preventDefault();
+        if (busy.current) return; // already sending (double tap)
+        const submitter = (e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | HTMLInputElement | null;
+        const submit = () => {
+          // Like a native submit: the form's fields + the button's name/value.
+          const fd = new FormData(e.currentTarget);
+          if (submitter?.name) fd.append(submitter.name, submitter.value);
+          void send(fd);
+        };
+        if (!confirmText) return submit();
+        const now = Date.now();
+        const a = armed.current;
+        if (a && now - a.at >= DOUBLE_TAP_GUARD_MS) {
+          disarm(); // confirmed
+          return submit();
+        }
+        if (a) return; // double tap right after arming: ignore
+        const el = ((e.nativeEvent as SubmitEvent).submitter as HTMLElement | null) ?? e.currentTarget.querySelector<HTMLElement>("button[type=submit], button:not([type])");
+        if (!el) return;
+        el.dataset.confirmArmed = "";
+        el.dataset.confirmLabel = t("تأكيد الحذف؟", "Confirm delete?");
+        armed.current = { el, at: now, timer: setTimeout(disarm, CONFIRM_WINDOW_MS) };
+        setArmedNow(true);
       }}
     >
       {children}
+      {armedNow && (
+        <span role="alert" className="sr-only">
+          {confirmText} {t("اكبس كمان مرة للتأكيد", "Tap again to confirm")}
+        </span>
+      )}
       <FormStatusBar pending={pending} state={state} />
     </form>
   );
@@ -171,7 +240,7 @@ function FormStatusBar({ pending, state }: { pending: boolean; state: Feedback }
   );
 }
 
-/** A small form posting to a server action with a confirm() prompt (deletes). */
+/** A small form posting to a server action with a two-step confirm (deletes): tap, then «تأكيد الحذف؟». */
 export function ConfirmForm({
   action,
   children,

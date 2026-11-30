@@ -5,14 +5,16 @@
  * Built for phones: every control is ≥ 44 px, the color select saves on
  * change (16 px text, so iOS doesn't zoom), and every action shows feedback —
  * the card dims with "Saving…" right away (optimistic order), then
- * "✓ Saved" or the error. Buttons are disabled while an action runs, so a
+ * "✓ Saved" or the error. Delete is two-step: tap, then «تأكيد الحذف؟» within
+ * 4 s; every action gives up after 15 s and re-enables the buttons. Buttons are disabled while an action runs, so a
  * double tap can't fire twice. The order is saved in the DB (sortOrder) and
  * survives a reload; the first image is the main one.
  */
-import { useOptimistic, useState, useTransition } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocale } from "next-intl";
 import { useT } from "@/lib/use-t";
 import { img } from "@/lib/images";
+import { CONFIRM_WINDOW_MS, DOUBLE_TAP_GUARD_MS, TimeoutError, withTimeout } from "@/lib/with-timeout";
 import { moveProductImage, removeProductImage, setProductImageColor, type ImageActionResult } from "./actions";
 
 type Img = { id: number; url: string; attributeValueId: number | null };
@@ -35,26 +37,61 @@ function apply(list: Img[], op: Op): Img[] {
 export function ImagesManager({ productId, images, colors }: { productId: number; images: Img[]; colors: { id: number; label: string }[] | null }) {
   const t = useT();
   const rtl = useLocale() === "ar";
-  const [list, optimistic] = useOptimistic(images, apply);
-  const [pending, start] = useTransition();
+  // Plain state, not useOptimistic/useTransition: Next runs a server action in its
+  // own router transition, and React would hold back transition updates (the
+  // ⚠ after 15 s, re-enabled buttons) until the request returns — on a lost
+  // mobile request, never. Plain updates commit at once.
+  const [applied, setApplied] = useState<Op | null>(null); // optimistic change shown until new images arrive
+  const [seen, setSeen] = useState(images);
+  if (images !== seen) {
+    // New data from the server (after revalidation): drop the optimistic change.
+    setSeen(images);
+    setApplied(null);
+  }
+  const list = applied ? apply(images, applied) : images;
+  const [pending, setPending] = useState(false);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
+  // Delete button armed for 4 s after the first tap.
+  const [armed, setArmed] = useState<{ id: number; at: number } | null>(null);
+  const armTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const disarm = () => {
+    if (armTimer.current) clearTimeout(armTimer.current);
+    setArmed(null);
+  };
+  const arm = (id: number, at: number) => {
+    if (armTimer.current) clearTimeout(armTimer.current);
+    setArmed({ id, at });
+    armTimer.current = setTimeout(() => setArmed(null), CONFIRM_WINDOW_MS);
+  };
+  useEffect(() => () => {
+    if (armTimer.current) clearTimeout(armTimer.current);
+  }, []);
 
-  const run = (op: Op, call: () => Promise<ImageActionResult>, done: string) => {
+  const run = async (op: Op, call: () => Promise<ImageActionResult>, done: string) => {
+    if (pending) return;
     setBusyId(op.id);
     setStatus(null);
-    start(async () => {
-      optimistic(op);
-      let res: ImageActionResult;
-      try {
-        res = await call();
-      } catch {
-        res = { ok: false, message: t("ما قدرنا نوصل للسيرفر، تأكد من النت وجرّب كمان مرة", "Couldn't reach the server — check your connection and try again") };
-      }
-      setBusyId(null);
-      setStatus(res.ok ? { ok: true, text: done } : { ok: false, text: res.message });
-      if (res.ok) setTimeout(() => setStatus((s) => (s?.ok ? null : s)), 2500);
-    });
+    setPending(true);
+    setApplied(op);
+    let res: ImageActionResult;
+    try {
+      // 15 s at most: a lost mobile request must not leave every button disabled.
+      res = await withTimeout(call());
+    } catch (e) {
+      res = {
+        ok: false,
+        message:
+          e instanceof TimeoutError
+            ? t("ما وصل رد خلال 15 ثانية — تأكد من النت وحدّث الصفحة", "No answer in 15 s — check your connection and reload the page")
+            : t("ما قدرنا نوصل للسيرفر، تأكد من النت وجرّب كمان مرة", "Couldn't reach the server — check your connection and try again"),
+      };
+    }
+    setBusyId(null);
+    setPending(false);
+    if (!res.ok) setApplied(null); // undo the optimistic change
+    setStatus(res.ok ? { ok: true, text: done } : { ok: false, text: res.message });
+    if (res.ok) setTimeout(() => setStatus((s) => (s?.ok ? null : s)), 2500);
   };
 
   if (list.length === 0) return null;
@@ -135,14 +172,19 @@ export function ImagesManager({ productId, images, colors }: { productId: number
 
               <button
                 type="button"
-                className={`${btn} w-full border-red-300 text-sm text-red-600`}
+                className={`${btn} w-full text-sm ${armed?.id === im.id ? "border-red-600 bg-red-600 font-semibold text-white" : "border-red-300 text-red-600"}`}
                 disabled={pending}
+                aria-live="polite"
                 onClick={() => {
-                  if (!window.confirm(t("حذف الصورة؟", "Delete image?"))) return;
+                  // Two-step confirm (no window.confirm — it can freeze phones): tap, then «تأكيد الحذف؟».
+                  const now = Date.now();
+                  if (armed?.id !== im.id) return arm(im.id, now);
+                  if (now - armed.at < DOUBLE_TAP_GUARD_MS) return; // a double tap, not a confirmation
+                  disarm();
                   run({ type: "remove", id: im.id }, () => removeProductImage({ productId, imageId: im.id }), t("انحذفت الصورة", "Image deleted"));
                 }}
               >
-                {t("حذف", "Delete")}
+                {armed?.id === im.id ? t("تأكيد الحذف؟", "Confirm delete?") : t("حذف", "Delete")}
               </button>
             </li>
           );

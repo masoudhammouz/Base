@@ -119,3 +119,34 @@
     }
   }
 }
+
+/*
+ * Two-step delete (components/form.tsx ActionForm confirmText, images manager):
+ * the first tap "arms" the button for 4 s and shows «تأكيد الحذف؟» on it; a
+ * second tap deletes. Replaces window.confirm, which can freeze admin buttons
+ * on phones. The label may be wider than a small "×" button, so it grows
+ * towards the inline start instead of being squeezed.
+ */
+[data-confirm-armed] {
+  position: relative;
+  color: transparent !important;
+}
+[data-confirm-armed]::after {
+  content: attr(data-confirm-label);
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  z-index: 1;
+  display: flex;
+  min-width: 100%;
+  width: max-content;
+  align-items: center;
+  justify-content: center;
+  padding-inline: 0.75rem;
+  border-radius: 0.5rem;
+  background: #dc2626;
+  color: #fff;
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+}

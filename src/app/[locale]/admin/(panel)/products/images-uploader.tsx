@@ -20,6 +20,7 @@ import { useT } from "@/lib/use-t";
 import { uploadSigned, type UploadSignature } from "@/components/admin/image-input";
 import { getUploadSignature } from "../upload-actions";
 import { addProductImages } from "./actions";
+import { withTimeout } from "@/lib/with-timeout";
 
 type Item = {
   key: string;
@@ -44,7 +45,7 @@ export function ImagesUploader({ productId, canUpload }: { productId: number; ca
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const [url, setUrl] = useState("");
   const [urlError, setUrlError] = useState("");
-  const [savingUrl, startUrl] = useTransition();
+  const [savingUrl, setSavingUrl] = useState(false);
   const [, startRefresh] = useTransition();
   const active = useRef(0);
 
@@ -116,7 +117,7 @@ export function ImagesUploader({ productId, canUpload }: { productId: number; ca
     if (ok.length) {
       let res: Awaited<ReturnType<typeof addProductImages>>;
       try {
-        res = await addProductImages({ productId, urls: ok.map((b) => urls.get(b.key)!) });
+        res = await withTimeout(addProductImages({ productId, urls: ok.map((b) => urls.get(b.key)!) }));
       } catch {
         res = { ok: false, message: t("ما قدرنا نوصل للسيرفر، تأكد من النت وجرّب كمان مرة", "Couldn't reach the server — check your connection and try again") };
       }
@@ -278,19 +279,23 @@ export function ImagesUploader({ productId, canUpload }: { productId: number; ca
             return;
           }
           setUrlError("");
-          startUrl(async () => {
+          if (savingUrl) return;
+          // Plain state (not a transition), so the 15 s timeout really re-enables the button.
+          setSavingUrl(true);
+          void (async () => {
             let res: Awaited<ReturnType<typeof addProductImages>>;
             try {
-              res = await addProductImages({ productId, urls: [u] });
+              res = await withTimeout(addProductImages({ productId, urls: [u] }));
             } catch {
               res = { ok: false, message: t("ما قدرنا نوصل للسيرفر", "Couldn't reach the server") };
             }
+            setSavingUrl(false);
             if (res.ok) {
               setUrl("");
               setNotice({ ok: true, text: t("انضافت الصورة", "Image added") });
               router.refresh();
             } else setUrlError(res.message);
-          });
+          })();
         }}
       >
         <input
