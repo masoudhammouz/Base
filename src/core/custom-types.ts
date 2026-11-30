@@ -175,6 +175,8 @@ export type ProductCardData = {
   attributes: CardAttribute[];
   /** Collections the product is in, in admin order ([] when none). */
   collections: CollectionInfo[];
+  /** A long-sleeve variant is in stock (e.g. «كم طويل متوفر»). Products without the sleeve attribute are short sleeve. */
+  longSleeve: boolean;
 };
 
 export type ProductCardProps = {

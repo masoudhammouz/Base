@@ -32,10 +32,14 @@ export function ProductView({ product, settings, zones }: { product: ProductDeta
   const colorAttr = product.attributes.find((a) => a.type === "color");
   const sizeAttr = product.attributes.find((a) => a.code === "size") ?? product.attributes.find((a) => a.type !== "color");
 
-  // Initial selection: single-value attributes, and the first color in stock.
+  // Initial selection: single-value attributes, defaults (short sleeve), and the first color in stock.
   const [selected, setSelected] = useState<Record<number, number>>(() => {
     const init: Record<number, number> = {};
-    for (const a of product.attributes) if (a.values.length === 1) init[a.id] = a.values[0].id;
+    for (const a of product.attributes) {
+      if (a.values.length === 1) init[a.id] = a.values[0].id;
+      const def = a.values.find((x) => product.preselect.includes(x.id));
+      if (def) init[a.id] = def.id;
+    }
     if (colorAttr && !init[colorAttr.id]) {
       const inStock = colorAttr.values.find((c) => product.variants.some((v) => v.stock > 0 && v.valueIds.includes(c.id)));
       if (inStock) init[colorAttr.id] = inStock.id;

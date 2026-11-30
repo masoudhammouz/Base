@@ -93,6 +93,7 @@ First store: **Base** (بيس).
   Inactive or empty collections are hidden, like categories. Cards and product pages get `collections` in their slot props.
   With no collections the store looks exactly as before.
 - Attributes & values (Size, Color with hex, any new attribute).
+- Sleeve (optional, `src/lib/sleeve.ts`): attribute code `sleeve`, first value = short sleeve (the default), others = long. Turned on per store with `scripts/sleeve-attribute.ts` (dry run; `--apply`). No sleeve value = short sleeve everywhere; the choice only shows on products that also have long sleeves (short preselected). Admin → product → «أضف نسخة كم طويل»: tags the variants short and creates the long twins (stock 0), idempotent; undo only while the long ones have no stock, orders or purchases. Listings get a «الكم» chip row (`?sleeve=short|long`) when a listed product has long sleeves; cards get `longSleeve` («كم طويل متوفر»).
 - Products: bilingual name/description, category, price, compare-at price, cost, status (draft/active/archived),
   featured, model info, video URL; **variant matrix** generated from chosen sizes × colors (auto SKU, initial stock,
   optional price override); images (upload, order, link to color); duplicate product; search & filters.

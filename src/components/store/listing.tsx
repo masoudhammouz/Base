@@ -1,4 +1,4 @@
-import { getCollectionOptions, getFilterOptions, listProducts, type ProductQuery } from "@/lib/catalog";
+import { getCollectionOptions, getFilterOptions, getSleeveFilter, listProducts, type ProductQuery } from "@/lib/catalog";
 import { getSettings } from "@/lib/settings";
 import { tr } from "@/lib/t";
 import type { ReactNode } from "react";
@@ -20,6 +20,7 @@ export function parseListingParams(sp: SP): ProductQuery & { valueIds: number[] 
     minPrice: num("min"),
     maxPrice: num("max"),
     inStock: sp.stock === "1",
+    sleeve: sp.sleeve === "short" || sp.sleeve === "long" ? sp.sleeve : undefined,
     sort,
     page: Math.max(1, Number(sp.page) || 1),
     perPage: 24,
@@ -65,10 +66,11 @@ export async function Listing({
   const showCollections = collectionFilter ?? (!collectionIds?.length && !onSale);
   const collectionOptions = showCollections ? await getCollectionOptions(categoryIds ?? null) : [];
   const activeCollection = collectionOptions.find((c) => c.slug === String(sp.collection ?? "")) ?? null;
-  const [s, { items, total }, filters] = await Promise.all([
+  const [s, { items, total }, filters, sleeveFilter] = await Promise.all([
     getSettings(),
     listProducts({ ...query, categoryIds, collectionIds: activeCollection ? [activeCollection.id] : collectionIds }),
     getFilterOptions(categoryIds ?? null),
+    getSleeveFilter(categoryIds ?? null),
   ]);
   const pages = Math.ceil(total / (query.perPage ?? 24));
   const selected = new Set(query.valueIds);
@@ -84,17 +86,19 @@ export async function Listing({
     return `${basePath}?${u}`;
   };
 
-  /** Same listing with another collection chip (null = all); page reset. */
-  const collectionHref = (slug: string | null) => {
+  /** Same listing with another chip value for `key` (null = all); page reset. */
+  const chipHref = (key: "collection" | "sleeve", value: string | null) => {
     const u = new URLSearchParams();
     for (const [k, v] of Object.entries(sp)) {
-      if (k === "page" || k === "collection" || v == null) continue;
+      if (k === "page" || k === key || v == null) continue;
       (Array.isArray(v) ? v : [v]).forEach((x) => u.append(k, x));
     }
-    if (slug) u.set("collection", slug);
+    if (value) u.set(key, value);
     const qs = u.toString();
     return `/${locale}${basePath}${qs ? `?${qs}` : ""}`;
   };
+  const collectionHref = (slug: string | null) => chipHref("collection", slug);
+  const activeSleeve = sleeveFilter ? query.sleeve : undefined;
   const collectionLabel = (locale === "ar" ? s.collectionsLabelAr : s.collectionsLabelEn) || t("المجموعة", "Collection");
   const chip = "inline-flex min-h-9 shrink-0 items-center rounded-full border px-3.5 text-sm transition-colors";
 
@@ -102,6 +106,7 @@ export async function Listing({
     <form id="filters" className="space-y-6" action={`/${locale}${basePath}`}>
       {query.q && <input type="hidden" name="q" value={query.q} />}
       {activeCollection && <input type="hidden" name="collection" value={activeCollection.slug} />}
+      {activeSleeve && <input type="hidden" name="sleeve" value={activeSleeve} />}
       <input type="hidden" name="sort" value={query.sort} />
       {filters.map((g) => (
         <fieldset key={g.id}>
@@ -164,6 +169,25 @@ export async function Listing({
             return (
               <a key={c.id} href={collectionHref(on ? null : c.slug)} aria-current={on ? "true" : undefined} data-collection={c.slug} className={`${chip} ${on ? "border-primary bg-primary text-white" : "hover:border-primary"}`}>
                 {locale === "ar" ? c.nameAr : c.nameEn}
+              </a>
+            );
+          })}
+        </nav>
+      )}
+
+      {/* «الكم»: only when a product in this listing has long sleeves. Short also matches products without the attribute. */}
+      {sleeveFilter && (
+        <nav data-sleeve-chips="" aria-label={locale === "ar" ? sleeveFilter.nameAr : sleeveFilter.nameEn} className="-mx-3 mb-4 flex items-center gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
+          <span className="shrink-0 text-sm font-semibold">{locale === "ar" ? sleeveFilter.nameAr : sleeveFilter.nameEn}:</span>
+          <a href={chipHref("sleeve", null)} aria-current={activeSleeve ? undefined : "true"} className={`${chip} ${activeSleeve ? "hover:border-primary" : "border-primary bg-primary text-white"}`}>
+            {t("الكل", "All")}
+          </a>
+          {(["short", "long"] as const).map((k) => {
+            const on = activeSleeve === k;
+            const v = sleeveFilter[k];
+            return (
+              <a key={k} href={chipHref("sleeve", on ? null : k)} aria-current={on ? "true" : undefined} data-sleeve={k} className={`${chip} ${on ? "border-primary bg-primary text-white" : "hover:border-primary"}`}>
+                {locale === "ar" ? v.valueAr : v.valueEn}
               </a>
             );
           })}

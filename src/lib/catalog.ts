@@ -7,6 +7,8 @@ import type { SizeChart } from "@/db/schema";
 import { CACHE_VERSION, TAGS } from "./cache";
 import type { SaleTag } from "./sale-badge";
 import { bestSale, effectivePriceSql, getRunningSales, type SaleRule } from "./sales";
+import { SLEEVE_ATTR } from "./sleeve";
+import { loadSleeve } from "./sleeve-db";
 
 const p = schema.products;
 const v = schema.productVariants;
@@ -36,6 +38,8 @@ export type ProductCard = {
   inStockValues: InStockValue[];
   /** Active collections the product is in (seasons, drops…), in collection order. */
   collections: CollectionTag[];
+  /** A long-sleeve variant is in stock (sleeve attribute, see lib/sleeve.ts). */
+  longSleeveInStock: boolean;
 };
 
 /** A collection as shown on cards, product pages and filter chips. */
@@ -246,6 +250,8 @@ export type ProductQuery = {
   collectionIds?: number[];
   q?: string;
   valueIds?: number[]; // size/color filter
+  /** Sleeve filter; "short" also matches variants without a sleeve value. */
+  sleeve?: "short" | "long";
   minPrice?: number;
   maxPrice?: number;
   inStock?: boolean;
@@ -292,6 +298,15 @@ const cardFields = {
     ) x
   ), '[]'::json)`,
   collections: productCollectionsJson,
+  // Long sleeve = any sleeve value except the first (short, the default).
+  longSleeveInStock: sql<boolean>`exists (
+    select 1 from ${v} vv
+    join ${schema.variantAttributeValues} vav on vav.variant_id = vv.id
+    join ${schema.attributeValues} av on av.id = vav.attribute_value_id
+    join ${schema.attributes} a on a.id = av.attribute_id
+    where vv.product_id = ${qcol(p)} and vv.is_active and vv.stock_quantity > 0 and a.code = ${SLEEVE_ATTR}
+      and av.id <> (select av2.id from ${schema.attributeValues} av2 where av2.attribute_id = a.id order by av2.sort_order, av2.id limit 1)
+  )`,
 };
 
 /** Card with the best running sale applied (same rule as the SQL price). */
@@ -334,21 +349,28 @@ async function _listProducts(query: ProductQuery, rules: SaleRule[]): Promise<{ 
   if (query.inStock) {
     where.push(sql`exists (select 1 from ${v} vv where vv.product_id = ${qcol(p)} and vv.is_active and vv.stock_quantity > 0)`);
   }
-  if (query.valueIds?.length) {
+  const sleeve = query.sleeve ? await loadSleeve() : null;
+  if (query.valueIds?.length || sleeve) {
     // Group selected values by attribute: (size M or L) AND (color black) on the SAME variant.
-    const vals = await db
-      .select({ id: schema.attributeValues.id, attributeId: schema.attributeValues.attributeId })
-      .from(schema.attributeValues)
-      .where(inArray(schema.attributeValues.id, query.valueIds));
+    const vals = query.valueIds?.length
+      ? await db
+          .select({ id: schema.attributeValues.id, attributeId: schema.attributeValues.attributeId })
+          .from(schema.attributeValues)
+          .where(inArray(schema.attributeValues.id, query.valueIds))
+      : [];
     const groups = new Map<number, number[]>();
     for (const x of vals) groups.set(x.attributeId, [...(groups.get(x.attributeId) ?? []), x.id]);
-    const conds = [...groups.values()].map(
-      (ids) =>
-        sql`exists (select 1 from ${schema.variantAttributeValues} vav where vav.variant_id = vv.id and vav.attribute_value_id in (${sql.join(
-          ids.map((i) => sql`${i}`),
-          sql`, `,
-        )}))`,
-    );
+    const has = (ids: number[]) =>
+      sql`exists (select 1 from ${schema.variantAttributeValues} vav where vav.variant_id = vv.id and vav.attribute_value_id in (${sql.join(
+        ids.map((i) => sql`${i}`),
+        sql`, `,
+      )}))`;
+    const conds = [...groups.values()].map(has);
+    if (sleeve) {
+      const longIds = sleeve.long.map((l) => l.id);
+      // Short sleeve is the default: a variant without any sleeve value counts as short.
+      conds.push(query.sleeve === "long" ? has(longIds) : sql`not ${has(longIds)}`);
+    }
     if (conds.length) {
       where.push(
         sql`exists (select 1 from ${v} vv where vv.product_id = ${qcol(p)} and vv.is_active ${
@@ -378,7 +400,9 @@ async function _listProducts(query: ProductQuery, rules: SaleRule[]): Promise<{ 
       .offset((page - 1) * perPage),
     db.select({ total: sql<number>`count(*)::int` }).from(p).where(cond),
   ]);
-  const out = items.map((i) => withSale({ ...i, colors: (i.colors ?? []).filter((c) => c.hex), inStockValues: i.inStockValues ?? [], collections: i.collections ?? [] }, rules));
+  const out = items.map((i) =>
+    withSale({ ...i, colors: (i.colors ?? []).filter((c) => c.hex), inStockValues: i.inStockValues ?? [], collections: i.collections ?? [], longSleeveInStock: !!i.longSleeveInStock }, rules),
+  );
   // Hand-picked lists keep the admin's order.
   if (query.ids?.length) {
     const pos = new Map(query.ids.map((id, n) => [id, n]));
@@ -414,7 +438,14 @@ export const getFilterOptions = unstable_cache(
       .innerJoin(schema.variantAttributeValues, eq(schema.variantAttributeValues.attributeValueId, schema.attributeValues.id))
       .innerJoin(v, eq(v.id, schema.variantAttributeValues.variantId))
       .innerJoin(p, eq(p.id, v.productId))
-      .where(and(eq(p.status, "active"), eq(v.isActive, true), categoryIds?.length ? inArray(p.categoryId, categoryIds) : undefined));
+      .where(
+        and(
+          eq(p.status, "active"),
+          eq(v.isActive, true),
+          categoryIds?.length ? inArray(p.categoryId, categoryIds) : undefined,
+          sql`${schema.attributes.code} <> ${SLEEVE_ATTR}`, // own chip row: getSleeveFilter()
+        ),
+      );
     const groups = new Map<number, { id: number; nameAr: string; nameEn: string; type: string; sort: number; values: typeof rows }>();
     for (const r of rows) {
       const g = groups.get(r.attributeId) ?? { id: r.attributeId, nameAr: r.attrAr, nameEn: r.attrEn, type: r.type, sort: r.attrSort, values: [] };
@@ -426,6 +457,44 @@ export const getFilterOptions = unstable_cache(
       .map((g) => ({ ...g, values: g.values.sort((a, b) => a.sortOrder - b.sortOrder) }));
   },
   ["filter-options", CACHE_VERSION],
+  { tags: [TAGS.catalog], revalidate: 3600 },
+);
+
+/**
+ * The «الكم» chip row: the sleeve attribute's labels, only when some active
+ * product in these categories (null = all) has an active long-sleeve variant.
+ */
+export const getSleeveFilter = unstable_cache(
+  async (categoryIds: number[] | null) => {
+    const sleeve = await loadSleeve();
+    if (!sleeve) return null;
+    const [row] = await db
+      .select({ x: sql`1` })
+      .from(v)
+      .innerJoin(p, eq(p.id, v.productId))
+      .innerJoin(schema.variantAttributeValues, eq(schema.variantAttributeValues.variantId, v.id))
+      .where(
+        and(
+          eq(p.status, "active"),
+          eq(v.isActive, true),
+          inArray(
+            schema.variantAttributeValues.attributeValueId,
+            sleeve.long.map((l) => l.id),
+          ),
+          categoryIds?.length ? inArray(p.categoryId, categoryIds) : undefined,
+        ),
+      )
+      .limit(1);
+    if (!row) return null;
+    const l = sleeve.long[0];
+    return {
+      nameAr: sleeve.nameAr,
+      nameEn: sleeve.nameEn,
+      short: { valueAr: sleeve.short.valueAr, valueEn: sleeve.short.valueEn },
+      long: { valueAr: l.valueAr, valueEn: l.valueEn },
+    };
+  },
+  ["sleeve-filter", CACHE_VERSION],
   { tags: [TAGS.catalog], revalidate: 3600 },
 );
 
@@ -477,16 +546,38 @@ async function _getProduct(slug: string) {
   }
   const [{ collections }] = await db.select({ collections: productCollectionsJson }).from(p).where(eq(p.id, product.id));
 
-  const attributes = [...attrs.values()]
+  let attributes = [...attrs.values()]
     .sort((a, b) => a.sort - b.sort)
     .map((a) => ({ ...a, values: a.values.sort((x, y) => x.sort - y.sort) }));
+  let variants = product.variants.map((x) => ({ id: x.id, sku: x.sku, price: x.price ?? product.price, stock: x.stockQuantity, valueIds: x.options.map((o) => o.attributeValueId) }));
+  /** Values selected when the page opens (short sleeve). */
+  const preselect: number[] = [];
+
+  // Sleeve: short is the default. The choice only shows when the product has long
+  // sleeves too; then a variant without a sleeve value counts as short.
+  const sleeveAttr = attributes.find((a) => a.code === SLEEVE_ATTR);
+  if (sleeveAttr) {
+    const sleeve = await loadSleeve();
+    const longIds = new Set(sleeve?.long.map((l) => l.id) ?? []);
+    const sleeveIds = new Set(sleeveAttr.values.map((x) => x.id));
+    if (!sleeve || !sleeveAttr.values.some((x) => longIds.has(x.id))) {
+      attributes = attributes.filter((a) => a !== sleeveAttr);
+      variants = variants.map((x) => ({ ...x, valueIds: x.valueIds.filter((id) => !sleeveIds.has(id)) }));
+    } else {
+      const s = sleeve.short;
+      if (!sleeveIds.has(s.id)) sleeveAttr.values.unshift({ id: s.id, valueAr: s.valueAr, valueEn: s.valueEn, colorHex: s.colorHex, sort: s.sortOrder });
+      variants = variants.map((x) => (x.valueIds.some((id) => sleeveIds.has(id)) ? x : { ...x, valueIds: [...x.valueIds, s.id] }));
+      preselect.push(s.id);
+    }
+  }
 
   return {
     ...product,
     sizeChart,
     attributes,
     collections: collections ?? [],
-    variants: product.variants.map((x) => ({ id: x.id, sku: x.sku, price: x.price ?? product.price, stock: x.stockQuantity, valueIds: x.options.map((o) => o.attributeValueId) })),
+    variants,
+    preselect,
   };
 }
 

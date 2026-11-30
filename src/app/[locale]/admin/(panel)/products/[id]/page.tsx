@@ -17,7 +17,8 @@ import { ProductForm } from "../product-form";
 import { ImagesUploader } from "../images-uploader";
 import { ImagesManager } from "../images-manager";
 import { ProductSizeChart } from "../product-size-chart";
-import { deleteProduct, deleteVariant, duplicateProduct, generateVariants, updateVariant } from "../actions";
+import { addLongSleeveVersion, deleteProduct, deleteVariant, duplicateProduct, generateVariants, removeLongSleeveVersion, updateVariant } from "../actions";
+import { loadSleeve, longSleeveStatus } from "@/lib/sleeve-db";
 
 export default async function ProductEditPage({ params, searchParams }: PageProps<"/[locale]/admin/products/[id]">) {
   const { locale, id } = await params;
@@ -65,6 +66,10 @@ export default async function ProductEditPage({ params, searchParams }: PageProp
   const inSale = product ? bestSale(running, product.id, product.categoryId, Number(product.price)) : null;
   const inSaleRule = inSale ? running.find((r) => r.id === inSale.sale.id) : undefined;
   const usedValueIds = new Set(product?.variants.flatMap((v) => v.options.map((o) => o.attributeValueId)) ?? []);
+  // Sleeve: «أضف نسخة كم طويل» / undo (lib/sleeve-db.ts).
+  const sleeve = product ? await loadSleeve() : null;
+  const longSleeve = product ? await longSleeveStatus(db, product.id, sleeve) : null;
+  const longBlock = longSleeve?.stock ? "stock" : longSleeve?.orders ? "orders" : longSleeve?.purchases ? "purchases" : null;
 
   const errors: Record<string, [string, string]> = {
     "no-values": ["اختار مقاس أو لون واحد على الأقل", "Pick at least one size or color"],
@@ -136,6 +141,51 @@ export default async function ProductEditPage({ params, searchParams }: PageProp
         <>
           <Card title={t("المقاسات والألوان (المتغيرات)", "Variants (sizes & colors)")}>
             <div id="variants" />
+            {product.variants.length > 0 && sleeve && longSleeve && (
+              <div data-sleeve-panel="" className="mb-4 space-y-3 rounded-xl border p-4">
+                <p className="text-sm">
+                  <span className="font-semibold">{t("الكم", "Sleeve")}: </span>
+                  {longSleeve.count
+                    ? t(`نص كم + كم طويل (${longSleeve.count} متغير كم طويل، مخزونها ${longSleeve.stock})`, `Short + long sleeve (${longSleeve.count} long-sleeve variants, stock ${longSleeve.stock})`)
+                    : t("نص كم بس", "Short sleeve only")}
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <ActionForm action={addLongSleeveVersion}>
+                    <input type="hidden" name="productId" value={product.id} />
+                    <input type="hidden" name="locale" value={locale} />
+                    <button className="btn-secondary min-h-11">
+                      {longSleeve.count ? t("كمّل الكم الطويل للمتغيرات الجديدة", "Add long sleeves for new variants") : t("أضف نسخة كم طويل", "Add long-sleeve version")}
+                    </button>
+                  </ActionForm>
+                  {longSleeve.count > 0 &&
+                    (longBlock ? (
+                      <span className="text-xs text-neutral-500">
+                        {longBlock === "stock"
+                          ? t("ما بينشال الكم الطويل: فيه مخزون.", "Long sleeves can't be removed: they have stock.")
+                          : longBlock === "orders"
+                            ? t("ما بينشال الكم الطويل: إله طلبات.", "Long sleeves can't be removed: they have orders.")
+                            : t("ما بينشال الكم الطويل: إله مشتريات.", "Long sleeves can't be removed: they have purchases.")}
+                      </span>
+                    ) : (
+                      <ActionForm
+                        action={removeLongSleeveVersion}
+                        confirmText={t("شيل نسخة الكم الطويل؟", "Remove the long-sleeve version?")}
+                        confirmLabel={t("تأكيد الإزالة؟", "Confirm remove?")}
+                      >
+                        <input type="hidden" name="productId" value={product.id} />
+                        <input type="hidden" name="locale" value={locale} />
+                        <button className="min-h-11 px-2 text-sm text-red-600 underline underline-offset-2">{t("تراجع: شيل الكم الطويل", "Undo: remove long sleeves")}</button>
+                      </ActionForm>
+                    ))}
+                </div>
+                <p className="text-xs text-neutral-500">
+                  {t(
+                    "بيعلّم كل المتغيرات «نص كم» وبيعمل نفس اللاعبين × المقاسات بكم طويل بمخزون 0. المنتج بدون كم طويل بينحسب نص كم.",
+                    "Tags every variant «Short sleeve» and creates the same players × sizes in long sleeve with stock 0. A product without long sleeves counts as short sleeve.",
+                  )}
+                </p>
+              </div>
+            )}
             <ActionForm action={generateVariants} className="space-y-4 rounded-xl bg-neutral-50 p-4">
               <input type="hidden" name="productId" value={product.id} />
               <input type="hidden" name="locale" value={locale} />

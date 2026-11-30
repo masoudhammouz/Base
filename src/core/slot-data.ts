@@ -63,6 +63,7 @@ export function toCardData(p: ProductCard, locale: string, currency: string, low
     colors: p.colors.map((c) => ({ hex: c.hex, name: ar ? c.nameAr : c.nameEn })),
     attributes: [...attrs.values()],
     collections: toCollectionInfo(p.collections, locale),
+    longSleeve: !!p.longSleeveInStock,
   };
 }
 

@@ -12,6 +12,10 @@ import { moveStock } from "@/lib/inventory";
 import { replaceProductCollections } from "@/lib/collections";
 import { parseSizeChart } from "@/lib/size-chart";
 import { formDataObject, slugify } from "@/lib/utils";
+import { insertVariant } from "@/lib/variants-db";
+import { addLongSleeve, removeLongSleeve } from "@/lib/sleeve-db";
+import type { ActionState } from "@/lib/action-types";
+import { tr } from "@/lib/t";
 
 const ProductSchema = z.object({
   id: zf.optionalInt,
@@ -106,18 +110,10 @@ export async function generateVariants(fd: FormData) {
     for (const combo of combos) {
       const key = [...combo].sort().join(",");
       if (existing.has(key)) continue;
-      const code = combo
-        .map((id) => valueById.get(id)!.valueEn.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6))
-        .join("-");
-      let sku = `P${productId}-${code}`;
-      const clash = await tx.query.productVariants.findFirst({ where: eq(schema.productVariants.sku, sku), columns: { id: true } });
-      if (clash) sku = `${sku}-${Date.now().toString(36).slice(-4).toUpperCase()}`;
-
-      const [variant] = await tx.insert(schema.productVariants).values({ productId, sku }).returning({ id: schema.productVariants.id });
-      await tx.insert(schema.variantAttributeValues).values(combo.map((attributeValueId) => ({ variantId: variant.id, attributeValueId })));
+      const variantId = await insertVariant(tx, productId, combo.map((id) => valueById.get(id)!));
       if (initialStock > 0) {
         await moveStock(tx, {
-          variantId: variant.id,
+          variantId,
           delta: initialStock,
           type: "adjustment",
           note: "رصيد أولي / Opening stock",
@@ -129,6 +125,47 @@ export async function generateVariants(fd: FormData) {
   });
   invalidate("catalog");
   revalidatePath(`/${locale}/admin/products/${productId}`);
+}
+
+/* ───────────── Sleeve («نص كم» / «كم طويل») ───────────── */
+
+/** «أضف نسخة كم طويل»: short-sleeve tags + matching long-sleeve variants (stock 0). Idempotent. */
+export async function addLongSleeveVersion(fd: FormData): Promise<ActionState> {
+  await requireUser("admin");
+  const productId = Number(fd.get("productId"));
+  const locale = fd.get("locale") === "en" ? "en" : "ar";
+  const t = tr(locale);
+  if (!productId) return { ok: false, message: t("المنتج مش موجود", "Product not found") };
+  const res = await db.transaction((tx) => addLongSleeve(tx, productId));
+  invalidate("catalog");
+  revalidatePath(`/${locale}/admin/products/${productId}`);
+  return {
+    ok: true,
+    message: res.created
+      ? t(`انعمل ${res.created} متغير كم طويل (مخزون 0)`, `${res.created} long-sleeve variants created (stock 0)`)
+      : t("نسخة الكم الطويل موجودة أصلاً", "The long-sleeve version already exists"),
+  };
+}
+
+/** Undo: only while the long-sleeve variants have no stock, orders or purchases. */
+export async function removeLongSleeveVersion(fd: FormData): Promise<ActionState> {
+  await requireUser("admin");
+  const productId = Number(fd.get("productId"));
+  const locale = fd.get("locale") === "en" ? "en" : "ar";
+  const t = tr(locale);
+  if (!productId) return { ok: false, message: t("المنتج مش موجود", "Product not found") };
+  const res = await db.transaction((tx) => removeLongSleeve(tx, productId));
+  if (!res.ok) {
+    const why = {
+      stock: t("في مخزون بالكم الطويل — صفّره أول", "Long sleeves have stock — set it to 0 first"),
+      orders: t("في طلبات عالكم الطويل، ما بينشال", "Long sleeves have orders and can't be removed"),
+      purchases: t("في مشتريات عالكم الطويل، ما بينشال", "Long sleeves have purchases and can't be removed"),
+    }[res.reason];
+    return { ok: false, message: why };
+  }
+  invalidate("catalog");
+  revalidatePath(`/${locale}/admin/products/${productId}`);
+  return { ok: true, message: t(`انشال الكم الطويل (${res.removed})`, `Long sleeves removed (${res.removed})`) };
 }
 
 const VariantSchema = z.object({

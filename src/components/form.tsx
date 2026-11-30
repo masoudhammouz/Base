@@ -112,6 +112,7 @@ export function ActionForm({
       if (res && typeof res === "object" && "ok" in res && !res.ok) {
         return { ok: false, text: res.message ?? t("في حقول غير صحيحة، راجعها", "Some fields are invalid"), at: Date.now() };
       }
+      if (res && typeof res === "object" && res.ok && res.message) return { ok: true, text: res.message, at: Date.now() };
       return saved();
     } catch (e) {
       // Most admin actions redirect — on success, and on errors with ?error=… (the

@@ -62,6 +62,7 @@ export function DefaultProductCard({ product: p, locale, priority = false }: Pro
             ))}
           </div>
         )}
+        {p.longSleeve && <p data-long-sleeve="" className="text-xs text-neutral-600">{t("كم طويل متوفر", "Long sleeve available")}</p>}
       </div>
     </Link>
   );
