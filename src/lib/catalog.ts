@@ -34,7 +34,12 @@ export type ProductCard = {
   parentCategorySlug: string | null;
   /** Every attribute value that has at least one in-stock variant (sizes, colors, players…). */
   inStockValues: InStockValue[];
+  /** Active collections the product is in (seasons, drops…), in collection order. */
+  collections: CollectionTag[];
 };
+
+/** A collection as shown on cards, product pages and filter chips. */
+export type CollectionTag = { id: number; slug: string; nameAr: string; nameEn: string; accentColor: string | null };
 
 export type InStockValue = {
   attributeCode: string;
@@ -140,10 +145,105 @@ export const getCategory = unstable_cache(
   { tags: [TAGS.catalog], revalidate: 3600 },
 );
 
+/* ───────────── Collections ───────────── */
+
+const col = schema.collections;
+const pc = schema.productCollections;
+
+/** Published products of the outer `collections` row (correlated). */
+function publishedProductsOfCollection(select: SQL): SQL {
+  return sql`(select ${select} from ${pc} xpc join ${p} pp on pp.id = xpc.product_id
+    where xpc.collection_id = ${qcol(col)} and pp.status = 'active')`;
+}
+
+/** Storefront visibility of a collection row: active and not empty (same rule as categories). */
+export function collectionIsVisible(): SQL {
+  return sql`(${col.isActive} and exists ${publishedProductsOfCollection(sql`1`)})`;
+}
+
+export type CollectionNode = CollectionTag & { imageUrl: string | null; productCount: number };
+
+/** Visible collections, in admin order, with their published product count. */
+export const getCollections = unstable_cache(
+  async (): Promise<CollectionNode[]> => {
+    const rows = await db
+      .select({
+        id: col.id,
+        slug: col.slug,
+        nameAr: col.nameAr,
+        nameEn: col.nameEn,
+        accentColor: col.accentColor,
+        imageUrl: col.imageUrl,
+        productCount: sql<number>`${publishedProductsOfCollection(sql`count(*)::int`)}`,
+      })
+      .from(col)
+      .where(collectionIsVisible())
+      .orderBy(asc(col.sortOrder), asc(col.id));
+    return rows.map((r) => ({ ...r, productCount: Number(r.productCount) }));
+  },
+  ["collections", CACHE_VERSION],
+  { tags: [TAGS.catalog], revalidate: 3600 },
+);
+
+export const getCollection = unstable_cache(
+  async (slug: string) => {
+    const [c] = await db
+      .select({
+        id: col.id,
+        slug: col.slug,
+        nameAr: col.nameAr,
+        nameEn: col.nameEn,
+        descriptionAr: col.descriptionAr,
+        descriptionEn: col.descriptionEn,
+        imageUrl: col.imageUrl,
+        accentColor: col.accentColor,
+        productCount: sql<number>`${publishedProductsOfCollection(sql`count(*)::int`)}`,
+      })
+      .from(col)
+      .where(and(eq(col.slug, slug), collectionIsVisible()));
+    return c ? { ...c, productCount: Number(c.productCount) } : null;
+  },
+  ["collection", CACHE_VERSION],
+  { tags: [TAGS.catalog], revalidate: 3600 },
+);
+
+/**
+ * Visible collections that have at least one published product in a listing
+ * scope (all products, or some categories): the listing's "Season" chips.
+ * Empty array → the listing shows no chips at all.
+ */
+export const getCollectionOptions = unstable_cache(
+  async (categoryIds: number[] | null): Promise<CollectionTag[]> => {
+    return db
+      .select({ id: col.id, slug: col.slug, nameAr: col.nameAr, nameEn: col.nameEn, accentColor: col.accentColor })
+      .from(col)
+      .where(
+        and(
+          eq(col.isActive, true),
+          sql`exists (select 1 from ${pc} xpc join ${p} pp on pp.id = xpc.product_id
+            where xpc.collection_id = ${qcol(col)} and pp.status = 'active'
+            ${categoryIds?.length ? sql`and pp.category_id in (${sql.join(categoryIds.map((i) => sql`${i}`), sql`, `)})` : sql``})`,
+        ),
+      )
+      .orderBy(asc(col.sortOrder), asc(col.id));
+  },
+  ["collection-options", CACHE_VERSION],
+  { tags: [TAGS.catalog], revalidate: 3600 },
+);
+
+/** Active collections of the outer `products` row, as JSON (cards and product pages). */
+const productCollectionsJson = sql<CollectionTag[]>`coalesce((
+  select json_agg(json_build_object('id', cc.id, 'slug', cc.slug, 'nameAr', cc.name_ar, 'nameEn', cc.name_en, 'accentColor', cc.accent_color) order by cc.sort_order, cc.id)
+  from ${pc} xpc join ${col} cc on cc.id = xpc.collection_id
+  where xpc.product_id = ${qcol(p)} and cc.is_active
+), '[]'::json)`;
+
 /* ───────────── Product lists ───────────── */
 
 export type ProductQuery = {
   categoryIds?: number[];
+  /** Products in any of these collections. */
+  collectionIds?: number[];
   q?: string;
   valueIds?: number[]; // size/color filter
   minPrice?: number;
@@ -191,6 +291,7 @@ const cardFields = {
       where vv.product_id = ${qcol(p)} and vv.is_active and vv.stock_quantity > 0
     ) x
   ), '[]'::json)`,
+  collections: productCollectionsJson,
 };
 
 /** Card with the best running sale applied (same rule as the SQL price). */
@@ -211,6 +312,12 @@ async function _listProducts(query: ProductQuery, rules: SaleRule[]): Promise<{ 
   const price = effectivePriceSql(rules, p.price, p.id, p.categoryId);
 
   if (query.categoryIds?.length) where.push(inArray(p.categoryId, query.categoryIds));
+  if (query.collectionIds?.length) {
+    where.push(sql`exists (select 1 from ${pc} xpc where xpc.product_id = ${qcol(p)} and xpc.collection_id in (${sql.join(
+      query.collectionIds.map((i) => sql`${i}`),
+      sql`, `,
+    )}))`);
+  }
   if (query.featured) where.push(eq(p.isFeatured, true));
   if (query.ids) where.push(query.ids.length ? inArray(p.id, query.ids) : sql`false`);
   // Only real sales count; a manual compareAtPrice is display-only.
@@ -271,7 +378,7 @@ async function _listProducts(query: ProductQuery, rules: SaleRule[]): Promise<{ 
       .offset((page - 1) * perPage),
     db.select({ total: sql<number>`count(*)::int` }).from(p).where(cond),
   ]);
-  const out = items.map((i) => withSale({ ...i, colors: (i.colors ?? []).filter((c) => c.hex), inStockValues: i.inStockValues ?? [] }, rules));
+  const out = items.map((i) => withSale({ ...i, colors: (i.colors ?? []).filter((c) => c.hex), inStockValues: i.inStockValues ?? [], collections: i.collections ?? [] }, rules));
   // Hand-picked lists keep the admin's order.
   if (query.ids?.length) {
     const pos = new Map(query.ids.map((id, n) => [id, n]));
@@ -367,6 +474,8 @@ async function _getProduct(slug: string) {
     a.values.push({ id: val.id, valueAr: val.valueAr, valueEn: val.valueEn, colorHex: val.colorHex, sort: val.sortOrder });
     attrs.set(val.attributeId, a);
   }
+  const [{ collections }] = await db.select({ collections: productCollectionsJson }).from(p).where(eq(p.id, product.id));
+
   const attributes = [...attrs.values()]
     .sort((a, b) => a.sort - b.sort)
     .map((a) => ({ ...a, values: a.values.sort((x, y) => x.sort - y.sort) }));
@@ -375,6 +484,7 @@ async function _getProduct(slug: string) {
     ...product,
     sizeChart,
     attributes,
+    collections: collections ?? [],
     variants: product.variants.map((x) => ({ id: x.id, sku: x.sku, price: x.price ?? product.price, stock: x.stockQuantity, valueIds: x.options.map((o) => o.attributeValueId) })),
   };
 }

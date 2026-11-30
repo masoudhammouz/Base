@@ -2,9 +2,22 @@
  * Turns catalog rows into the props the `src/custom/` slots receive.
  * Pure functions (no DB): safe on the server and in the browser.
  */
-import type { ProductCard, ProductDetail, Zone } from "@/lib/catalog";
+import type { CollectionTag, ProductCard, ProductDetail, Zone } from "@/lib/catalog";
 import { displayPrice } from "@/lib/display-price";
-import type { CardAttribute, ProductCardData, ProductVariantInfo, ShippingZoneInfo } from "./custom-types";
+import type { CardAttribute, CollectionInfo, ProductCardData, ProductVariantInfo, ShippingZoneInfo } from "./custom-types";
+
+/** Collections → slot props (localized name + link). */
+export function toCollectionInfo(list: CollectionTag[] | undefined, locale: string): CollectionInfo[] {
+  return (list ?? []).map((c) => ({
+    id: c.id,
+    slug: c.slug,
+    name: locale === "ar" ? c.nameAr : c.nameEn,
+    nameAr: c.nameAr,
+    nameEn: c.nameEn,
+    href: `/collections/${c.slug}`,
+    accentColor: c.accentColor,
+  }));
+}
 
 /** Active shipping zones → slot props (numbers, localized name). */
 export function toZoneInfo(zones: Zone[], locale: string): ShippingZoneInfo[] {
@@ -49,6 +62,7 @@ export function toCardData(p: ProductCard, locale: string, currency: string, low
     parentCategorySlug: p.parentCategorySlug ?? null,
     colors: p.colors.map((c) => ({ hex: c.hex, name: ar ? c.nameAr : c.nameEn })),
     attributes: [...attrs.values()],
+    collections: toCollectionInfo(p.collections, locale),
   };
 }
 

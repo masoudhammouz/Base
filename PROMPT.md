@@ -86,6 +86,12 @@ First store: **Base** (بيس).
   exchange days, Meta Pixel ID, GA ID, shipping provider.
 - Categories (2 levels, image, order, active) + **size chart** per category (measurement columns × sizes, and height/weight
   ranges per size for the assistant).
+- **Collections** `/admin/collections` (many-to-many, across categories: seasons, drops, campaigns): name, slug, description,
+  optional image + accent color, order (↑/↓), active. Product form: collections picker; products list: filter by collection +
+  bulk "add to / remove from collection". Store: `/collections/[slug]` (the normal listing), and collection chips on the shop
+  and category pages (`?collection=slug`, label from settings, e.g. «الموسم») shown only when products in that listing have one.
+  Inactive or empty collections are hidden, like categories. Cards and product pages get `collections` in their slot props.
+  With no collections the store looks exactly as before.
 - Attributes & values (Size, Color with hex, any new attribute).
 - Products: bilingual name/description, category, price, compare-at price, cost, status (draft/active/archived),
   featured, model info, video URL; **variant matrix** generated from chosen sizes × colors (auto SKU, initial stock,
@@ -113,7 +119,7 @@ First store: **Base** (بيس).
 Bilingual columns `xxxAr` / `xxxEn`; money `numeric(10,2)`; timestamps with time zone.
 
 settings (single row) · users (admins) · customers (phone unique, optional email/password, blocked) ·
-customer_addresses · customer_notifications · categories (parent, size_chart jsonb) · attributes · attribute_values ·
+customer_addresses · customer_notifications · categories (parent, size_chart jsonb) · collections · product_collections · attributes · attribute_values ·
 products · product_images · product_variants (sku, price override, stock, CHECK ≥ 0) · variant_attribute_values ·
 suppliers · purchases · purchase_items · stock_movements (signed qty, stock_after, type, refs, stocktake_session_id, reverts_movement_id) ·
 stocktake_sessions · stocktake_product_checks · shipping_zones ·

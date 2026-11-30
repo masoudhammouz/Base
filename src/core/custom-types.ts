@@ -130,6 +130,18 @@ export type CardAttribute = {
   values: { id: number; value: string; colorHex: string | null }[];
 };
 
+/** A collection the product is in (season, drop, campaign…), localized. Only active ones. */
+export type CollectionInfo = {
+  id: number;
+  slug: string;
+  name: string;
+  nameAr: string;
+  nameEn: string;
+  /** Locale-less link ("/collections/slug") — use with Link from "@/i18n/navigation". */
+  href: string;
+  accentColor: string | null;
+};
+
 export type ProductCardData = {
   id: number;
   slug: string;
@@ -157,6 +169,8 @@ export type ProductCardData = {
   colors: { hex: string; name: string }[];
   /** Every variant attribute with its in-stock values (sizes, colors, players…). */
   attributes: CardAttribute[];
+  /** Collections the product is in, in admin order ([] when none). */
+  collections: CollectionInfo[];
 };
 
 export type ProductCardProps = {
@@ -276,6 +290,8 @@ export type ProductHeroExtrasProps = {
    */
   stockHint: LowStockHint | null;
   lowStockThreshold: number;
+  /** Collections the product is in (seasons, drops…), in admin order ([] when none). */
+  collections: CollectionInfo[];
 };
 
 export type PickerValue = {

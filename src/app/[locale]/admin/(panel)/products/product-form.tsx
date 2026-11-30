@@ -9,8 +9,20 @@ import { FieldError, FormMessage, SubmitButton } from "@/components/form";
 import { saveProduct } from "./actions";
 
 type Cat = { id: number; nameAr: string; nameEn: string; parentId: number | null };
+type Col = { id: number; nameAr: string; nameEn: string; isActive: boolean };
 
-export function ProductForm({ product, categories }: { product: Product | null; categories: Cat[] }) {
+export function ProductForm({
+  product,
+  categories,
+  collections = [],
+  collectionIds = [],
+}: {
+  product: Product | null;
+  categories: Cat[];
+  /** All collections (admin order). The picker is hidden when there are none. */
+  collections?: Col[];
+  collectionIds?: number[];
+}) {
   const t = useT();
   const locale = useLocale();
   const [state, action] = useActionState(saveProduct, undefined);
@@ -93,6 +105,25 @@ export function ProductForm({ product, categories }: { product: Product | null; 
           <input name="slug" defaultValue={product?.slug ?? ""} dir="ltr" className="input" />
         </Field>
       </div>
+
+      {collections.length > 0 && (
+        <fieldset>
+          <input type="hidden" name="collectionsField" value="1" />
+          <legend className="mb-2 text-sm font-medium">{t("المجموعات (مواسم، إصدارات…)", "Collections (seasons, drops…)")}</legend>
+          <div className="flex flex-wrap gap-2">
+            {collections.map((c) => (
+              <label
+                key={c.id}
+                className="flex min-h-10 cursor-pointer items-center gap-2 rounded-full border px-3 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/10 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary/40"
+              >
+                <input type="checkbox" name="collectionIds" value={c.id} defaultChecked={collectionIds.includes(c.id)} className="size-4" />
+                {locale === "ar" ? c.nameAr : c.nameEn}
+                {!c.isActive && <span className="text-xs text-neutral-400">({t("مخفية", "hidden")})</span>}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
 
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" name="isFeatured" defaultChecked={product?.isFeatured} className="size-4" />

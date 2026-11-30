@@ -8,12 +8,13 @@ import { img, srcSet } from "@/lib/images";
 import { formatPrice, waLink } from "@/lib/utils";
 import { displayPrice } from "@/lib/display-price";
 import { useLowStock } from "@/lib/use-low-stock";
-import { toVariantInfo } from "@/core/slot-data";
+import { toCollectionInfo, toVariantInfo } from "@/core/slot-data";
 import type { PickerAttribute } from "@/core/custom-types";
 import { VariantPicker } from "@/custom/VariantPicker";
 import { ProductHeroExtras } from "@/custom/ProductHeroExtras";
 import { chartHasHeights, chartHasWeights, recommendSize, type Fit } from "@/lib/size-assistant";
 import { useCart } from "@/components/store/cart";
+import { Link } from "@/i18n/navigation";
 import { requestBackInStock } from "../../actions";
 
 type Settings = { currency: string; lowStock: number; whatsapp: string | null; exchangeDays: number; site: string; sizeAssistant: boolean };
@@ -82,6 +83,7 @@ export function ProductView({ product, settings, zones }: { product: ProductDeta
 
   // Data for the store slots (VariantPicker, ProductHeroExtras).
   const variantInfo = useMemo(() => toVariantInfo(product, locale, settings.currency), [product, locale, settings.currency]);
+  const collections = useMemo(() => toCollectionInfo(product.collections, locale), [product.collections, locale]);
   const selectedInfo = variant ? (variantInfo.find((v) => v.id === variant.id) ?? null) : null;
   const selectedValues: Record<string, { id: number; value: string }> = {};
   for (const a of product.attributes) {
@@ -223,6 +225,15 @@ export function ProductView({ product, settings, zones }: { product: ProductDeta
             )}
           </p>
           {autoSale && <p className="text-sm font-medium text-accent">🏷️ {locale === "ar" ? autoSale.nameAr : autoSale.nameEn}</p>}
+          {collections.length > 0 && (
+            <p data-product-collections="" className="flex flex-wrap gap-2">
+              {collections.map((c) => (
+                <Link key={c.id} href={c.href} className="rounded-full border px-3 py-1 text-xs font-medium text-neutral-700 hover:border-primary">
+                  {c.name}
+                </Link>
+              ))}
+            </p>
+          )}
         </div>
 
         <VariantPicker locale={locale} attributes={pickerAttributes} onSelect={onSelect} />
@@ -236,6 +247,7 @@ export function ProductView({ product, settings, zones }: { product: ProductDeta
           currency={settings.currency}
           stockHint={stockHint}
           lowStockThreshold={settings.lowStock}
+          collections={collections}
         />
 
         {modelInfo && <p className="text-sm text-neutral-600">📏 {modelInfo}</p>}

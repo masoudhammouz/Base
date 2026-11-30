@@ -107,6 +107,9 @@ export const settings = pgTable("settings", {
   themeToggle: boolean("theme_toggle").notNull().default(false),
   /** Store-defined on/off options (keys declared in src/custom/options.ts). Missing keys use their default. */
   customOptions: jsonb("custom_options").$type<Record<string, boolean>>().notNull().default({}),
+  /** Name of the collections filter on listings (e.g. "الموسم" / "Season"). Empty → "المجموعة" / "Collection". */
+  collectionsLabelAr: varchar("collections_label_ar", { length: 60 }),
+  collectionsLabelEn: varchar("collections_label_en", { length: 60 }),
   currencyCode: varchar("currency_code", { length: 3 }).notNull().default("ILS"),
   phone: varchar("phone", { length: 32 }),
   whatsapp: varchar("whatsapp", { length: 32 }),
@@ -221,6 +224,31 @@ export const products = pgTable("products", {
   index("products_status_idx").on(t.status, t.createdAt),
   index("products_status_price_idx").on(t.status, t.price),
 ]);
+
+/**
+ * Collections: groups that cut across categories (seasons, drops, campaigns).
+ * A product has one category but can be in any number of collections.
+ * Like categories, the store hides inactive collections and empty ones.
+ */
+export const collections = pgTable("collections", {
+  id: serial("id").primaryKey(),
+  slug: varchar("slug", { length: 160 }).notNull().unique(),
+  nameAr: varchar("name_ar", { length: 160 }).notNull(),
+  nameEn: varchar("name_en", { length: 160 }).notNull(),
+  descriptionAr: text("description_ar"),
+  descriptionEn: text("description_en"),
+  imageUrl: text("image_url"),
+  /** Optional accent color (#rrggbb) that store designs may use for this collection. */
+  accentColor: varchar("accent_color", { length: 9 }),
+  sortOrder: integer("sort_order").notNull().default(0),
+  isActive: boolean("is_active").notNull().default(true),
+  ...timestamps,
+});
+
+export const productCollections = pgTable("product_collections", {
+  productId: integer("product_id").notNull().references(() => products.id, { onDelete: "cascade" }),
+  collectionId: integer("collection_id").notNull().references(() => collections.id, { onDelete: "cascade" }),
+}, (t) => [primaryKey({ columns: [t.productId, t.collectionId] }), index("product_collections_collection_idx").on(t.collectionId)]);
 
 export const productImages = pgTable("product_images", {
   id: serial("id").primaryKey(),
@@ -567,6 +595,13 @@ export const productsRelations = relations(products, ({ one, many }) => ({
   category: one(categories, { fields: [products.categoryId], references: [categories.id] }),
   images: many(productImages),
   variants: many(productVariants),
+  collections: many(productCollections),
+}));
+
+export const collectionsRelations = relations(collections, ({ many }) => ({ products: many(productCollections) }));
+export const productCollectionsRelations = relations(productCollections, ({ one }) => ({
+  product: one(products, { fields: [productCollections.productId], references: [products.id] }),
+  collection: one(collections, { fields: [productCollections.collectionId], references: [collections.id] }),
 }));
 
 export const productImagesRelations = relations(productImages, ({ one }) => ({
@@ -642,6 +677,7 @@ export const backInStockRequestsRelations = relations(backInStockRequests, ({ on
 
 export type Settings = typeof settings.$inferSelect;
 export type Category = typeof categories.$inferSelect;
+export type Collection = typeof collections.$inferSelect;
 export type Product = typeof products.$inferSelect;
 export type Order = typeof orders.$inferSelect;
 export type Sale = typeof sales.$inferSelect;

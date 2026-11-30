@@ -37,12 +37,17 @@ export default async function ProductEditPage({ params, searchParams }: PageProp
             orderBy: (v, { asc }) => [asc(v.id)],
             with: { options: { with: { value: { with: { attribute: true } } } } },
           },
+          collections: { columns: { collectionId: true } },
         },
       });
   if (!isNew && !product) notFound();
 
-  const [categories, attributes] = await Promise.all([
+  const [categories, collections, attributes] = await Promise.all([
     db.select().from(schema.categories).orderBy(asc(schema.categories.sortOrder)),
+    db
+      .select({ id: schema.collections.id, nameAr: schema.collections.nameAr, nameEn: schema.collections.nameEn, isActive: schema.collections.isActive })
+      .from(schema.collections)
+      .orderBy(asc(schema.collections.sortOrder), asc(schema.collections.id)),
     db.query.attributes.findMany({
       orderBy: (a, { asc }) => [asc(a.sortOrder)],
       with: { values: { orderBy: (v, { asc }) => [asc(v.sortOrder)] } },
@@ -114,7 +119,12 @@ export default async function ProductEditPage({ params, searchParams }: PageProp
           <p className="rounded-lg bg-neutral-50 p-3 text-sm text-neutral-500">{t("مش ضمن أي تخفيض شغّال الآن.", "Not in any running sale right now.")}</p>
         ))}
 
-      <ProductForm product={product ?? null} categories={categories.map((c) => ({ id: c.id, nameAr: c.nameAr, nameEn: c.nameEn, parentId: c.parentId }))} />
+      <ProductForm
+        product={product ?? null}
+        categories={categories.map((c) => ({ id: c.id, nameAr: c.nameAr, nameEn: c.nameEn, parentId: c.parentId }))}
+        collections={collections}
+        collectionIds={product?.collections.map((c) => c.collectionId) ?? []}
+      />
 
       {product && (
         <>

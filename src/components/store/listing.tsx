@@ -1,4 +1,4 @@
-import { getFilterOptions, listProducts, type ProductQuery } from "@/lib/catalog";
+import { getCollectionOptions, getFilterOptions, listProducts, type ProductQuery } from "@/lib/catalog";
 import { getSettings } from "@/lib/settings";
 import { tr } from "@/lib/t";
 import type { ReactNode } from "react";
@@ -31,6 +31,8 @@ export async function Listing({
   description,
   sp,
   categoryIds,
+  collectionIds,
+  collectionFilter,
   basePath,
   locale,
   onSale = false,
@@ -41,6 +43,14 @@ export async function Listing({
   description?: string | null;
   sp: SP;
   categoryIds?: number[];
+  /** Only products in these collections (the /collections/[slug] page). */
+  collectionIds?: number[];
+  /**
+   * Show the collection chips ("Season: 26/27 · 25/26 …", ?collection=slug).
+   * Default: on, except on collection and sale pages. The row only appears
+   * when some product in this listing's scope is in an active collection.
+   */
+  collectionFilter?: boolean;
   basePath: string;
   locale: string;
   /** Only products in a running automatic sale (the /sale page). */
@@ -52,9 +62,12 @@ export async function Listing({
 }) {
   const t = tr(locale);
   const query = { ...parseListingParams(sp), onSale };
+  const showCollections = collectionFilter ?? (!collectionIds?.length && !onSale);
+  const collectionOptions = showCollections ? await getCollectionOptions(categoryIds ?? null) : [];
+  const activeCollection = collectionOptions.find((c) => c.slug === String(sp.collection ?? "")) ?? null;
   const [s, { items, total }, filters] = await Promise.all([
     getSettings(),
-    listProducts({ ...query, categoryIds }),
+    listProducts({ ...query, categoryIds, collectionIds: activeCollection ? [activeCollection.id] : collectionIds }),
     getFilterOptions(categoryIds ?? null),
   ]);
   const pages = Math.ceil(total / (query.perPage ?? 24));
@@ -71,9 +84,24 @@ export async function Listing({
     return `${basePath}?${u}`;
   };
 
+  /** Same listing with another collection chip (null = all); page reset. */
+  const collectionHref = (slug: string | null) => {
+    const u = new URLSearchParams();
+    for (const [k, v] of Object.entries(sp)) {
+      if (k === "page" || k === "collection" || v == null) continue;
+      (Array.isArray(v) ? v : [v]).forEach((x) => u.append(k, x));
+    }
+    if (slug) u.set("collection", slug);
+    const qs = u.toString();
+    return `/${locale}${basePath}${qs ? `?${qs}` : ""}`;
+  };
+  const collectionLabel = (locale === "ar" ? s.collectionsLabelAr : s.collectionsLabelEn) || t("المجموعة", "Collection");
+  const chip = "inline-flex min-h-9 shrink-0 items-center rounded-full border px-3.5 text-sm transition-colors";
+
   const filterForm = (
     <form id="filters" className="space-y-6" action={`/${locale}${basePath}`}>
       {query.q && <input type="hidden" name="q" value={query.q} />}
+      {activeCollection && <input type="hidden" name="collection" value={activeCollection.slug} />}
       <input type="hidden" name="sort" value={query.sort} />
       {filters.map((g) => (
         <fieldset key={g.id}>
@@ -123,6 +151,23 @@ export async function Listing({
           <h1 className="text-2xl font-bold sm:text-3xl">{title}</h1>
           {description && <p className="mt-1 text-sm text-neutral-600">{description}</p>}
         </div>
+      )}
+
+      {collectionOptions.length > 0 && (
+        <nav data-collection-chips="" aria-label={collectionLabel} className="-mx-3 mb-4 flex items-center gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
+          <span className="shrink-0 text-sm font-semibold">{collectionLabel}:</span>
+          <a href={collectionHref(null)} aria-current={activeCollection ? undefined : "true"} className={`${chip} ${activeCollection ? "hover:border-primary" : "border-primary bg-primary text-white"}`}>
+            {t("الكل", "All")}
+          </a>
+          {collectionOptions.map((c) => {
+            const on = activeCollection?.id === c.id;
+            return (
+              <a key={c.id} href={collectionHref(on ? null : c.slug)} aria-current={on ? "true" : undefined} data-collection={c.slug} className={`${chip} ${on ? "border-primary bg-primary text-white" : "hover:border-primary"}`}>
+                {locale === "ar" ? c.nameAr : c.nameEn}
+              </a>
+            );
+          })}
+        </nav>
       )}
 
       <div className="lg:grid lg:grid-cols-[240px_1fr] lg:gap-8">

@@ -9,6 +9,7 @@ import { adminAction, UserError, zf } from "@/lib/action";
 import { AuthError, requireUser } from "@/lib/auth";
 import { invalidate } from "@/lib/cache";
 import { moveStock } from "@/lib/inventory";
+import { replaceProductCollections } from "@/lib/collections";
 import { formDataObject, slugify } from "@/lib/utils";
 
 const ProductSchema = z.object({
@@ -40,7 +41,7 @@ async function uniqueSlug(base: string, exceptId?: number | null) {
   return `${base}-${Date.now()}`;
 }
 
-export const saveProduct = adminAction("admin", ProductSchema, async (d) => {
+export const saveProduct = adminAction("admin", ProductSchema, async (d, _user, fd) => {
   const { id, locale, ...rest } = d;
   if (rest.compareAtPrice && Number(rest.compareAtPrice) <= Number(rest.price)) {
     throw new UserError("السعر قبل الخصم لازم يكون أعلى من السعر / Compare-at price must be higher than price");
@@ -48,13 +49,19 @@ export const saveProduct = adminAction("admin", ProductSchema, async (d) => {
   const slug = await uniqueSlug(slugify(rest.slug || rest.nameEn || rest.nameAr) || `product-${Date.now()}`, id);
   const values = { ...rest, slug };
 
+  // The collections picker is only on the form when collections exist (marker field).
+  const collectionIds = fd.has("collectionsField") ? fd.getAll("collectionIds").map(Number) : null;
+
   let productId = id;
-  if (productId) {
-    await db.update(schema.products).set(values).where(eq(schema.products.id, productId));
-  } else {
-    const [row] = await db.insert(schema.products).values(values).returning({ id: schema.products.id });
-    productId = row.id;
-  }
+  await db.transaction(async (tx) => {
+    if (productId) {
+      await tx.update(schema.products).set(values).where(eq(schema.products.id, productId));
+    } else {
+      const [row] = await tx.insert(schema.products).values(values).returning({ id: schema.products.id });
+      productId = row.id;
+    }
+    if (collectionIds) await replaceProductCollections(tx, productId!, collectionIds);
+  });
   invalidate("catalog");
   if (!id) redirect(`/${locale}/admin/products/${productId}?created=1`);
   revalidatePath(`/${locale}/admin/products/${productId}`);
@@ -303,7 +310,7 @@ export async function duplicateProduct(fd: FormData) {
   const id = Number(fd.get("id"));
   const p = await db.query.products.findFirst({
     where: eq(schema.products.id, id),
-    with: { images: true, variants: { with: { options: true } } },
+    with: { images: true, variants: { with: { options: true } }, collections: true },
   });
   if (!p) redirect(`/${locale}/admin/products`);
 
@@ -320,6 +327,9 @@ export async function duplicateProduct(fd: FormData) {
         status: "draft",
       })
       .returning({ id: schema.products.id });
+    if (p.collections.length) {
+      await tx.insert(schema.productCollections).values(p.collections.map((c) => ({ productId: np.id, collectionId: c.collectionId })));
+    }
     if (p.images.length) {
       await tx.insert(schema.productImages).values(
         p.images.map((im) => ({ productId: np.id, url: im.url, altAr: im.altAr, altEn: im.altEn, attributeValueId: im.attributeValueId, sortOrder: im.sortOrder })),
