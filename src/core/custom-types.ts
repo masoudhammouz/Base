@@ -9,14 +9,14 @@
  * Slot files (each has a default that renders the Base look):
  *   fonts.ts · theme.css · Header · AnnouncementBar · Footer · HomePage ·
  *   ProductCard · CategoryHeader · ProductHeroExtras · VariantPicker ·
- *   AddToCartFeedback · EmptyCart · NotFound · Loader · ThemeToggle
+ *   AddToCartFeedback · EmptyCart · NotFound · Loader · ThemeToggle · SizeAssistant
  * Store hooks with a safe default: home-extra.tsx · options.ts (on/off settings).
  *
  * Server slots (Header, AnnouncementBar, Footer, HomePage, ProductCard,
  * CategoryHeader, NotFound) are Server Components: no hooks unless you
  * render a client component of your own inside.
  * Client slots (ProductHeroExtras, VariantPicker, AddToCartFeedback,
- * EmptyCart, Loader) render inside client components: hooks are fine.
+ * EmptyCart, Loader, SizeAssistant) render inside client components: hooks are fine.
  */
 import type { ReactNode } from "react";
 import type { CategoryNode, ProductDetail } from "@/lib/catalog";
@@ -26,6 +26,10 @@ import type { LowStockHint } from "@/lib/low-stock";
 import type { ResolvedCountdown, ResolvedHero } from "@/lib/home-content";
 import type { HomeSectionKey } from "@/lib/theme";
 import type { CartItem } from "@/components/store/cart";
+import type { SizeChart } from "@/db/schema";
+import type { Fit, SizeAdvice, SizeProfile } from "@/lib/size-assistant";
+
+export type { Fit, SizeAdvice, SizeProfile };
 
 export type Locale = "ar" | "en" | (string & {});
 
@@ -290,6 +294,8 @@ export type ProductHeroExtrasProps = {
    */
   stockHint: LowStockHint | null;
   lowStockThreshold: number;
+  /** Size assistant result from the visitor's saved height/weight/fit (null = not used / no chart). */
+  sizeAdvice: SizeAdvice | null;
   /** Collections the product is in (seasons, drops…), in admin order ([] when none). */
   collections: CollectionInfo[];
 };
@@ -314,7 +320,14 @@ export type PickerAttribute = {
   /** Localized label of the selected value, or "". */
   selectedLabel: string;
   /** Set on the size attribute when a size chart exists. */
-  sizeHelp: { guide: () => void; assistant: (() => void) | null } | null;
+  sizeHelp: {
+    /** Open the size chart. */
+    guide: () => void;
+    /** Open the size assistant (null when it's off or the chart has no height/weight ranges). */
+    assistant: (() => void) | null;
+    /** The assistant's answer for the saved profile (null until the visitor used it). Show it next to the sizes. */
+    advice: SizeAdvice | null;
+  } | null;
 };
 
 export type VariantPickerProps = {
@@ -345,4 +358,36 @@ export type LoaderProps = {
   locale: Locale;
   /** Height hint for the placeholder: "sm" (cart), "md" (checkout). */
   size?: "sm" | "md";
+};
+
+/* ───────────── SizeAssistant ───────────── */
+
+/**
+ * The size assistant + size chart sheet (product page). Core renders it only
+ * while open, computes `advice` (adviseSize in src/lib/size-assistant.ts) from
+ * the profile and keeps the profile in localStorage. The slot renders inputs,
+ * calls onProfileChange as they change, and onPick to select a size.
+ */
+export type SizeAssistantProps = {
+  locale: Locale;
+  /** What to show first. */
+  view: "assistant" | "guide";
+  /** False when the store turned the assistant off or the chart has no body ranges: show the chart only. */
+  assistantEnabled: boolean;
+  chart: SizeChart;
+  /** The chart asks for height / weight (kids charts: height only). */
+  needsHeight: boolean;
+  needsWeight: boolean;
+  /** Current inputs (from localStorage on later visits). */
+  profile: SizeProfile;
+  onProfileChange: (p: SizeProfile) => void;
+  /** Result for `profile` with this product's sizes and stock (null = nothing to say yet). */
+  advice: SizeAdvice | null;
+  /** The chart note in the visitor's language (e.g. "Player version is slim fit…"). */
+  note: string | null;
+  /** WhatsApp link to ask the store (out-of-range answers), or null. */
+  whatsappHref: string | null;
+  /** Select a size in the picker (core closes the sheet). */
+  onPick: (size: string) => void;
+  onClose: () => void;
 };

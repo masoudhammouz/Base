@@ -114,6 +114,31 @@ export default async function ReportsPage({ params, searchParams }: PageProps<"/
   const optionGroups = new Map<string, { value: string; units: number }[]>();
   for (const r of topOptions) optionGroups.set(r.attr, [...(optionGroups.get(r.attr) ?? []), { value: r.value, units: r.units }]);
 
+
+  // Size assistant: orders where it was used vs the rest, and how many of each were exchanged.
+  // (Exchange orders themselves are not counted; "exchanged" = an exchange was requested or made.)
+  const [sa] = (
+    await db.execute<{ assisted: number; assisted_x: number; other: number; other_x: number; items: number; followed: number }>(sql`
+      select
+        count(*) filter (where z.assisted)::int as assisted,
+        count(*) filter (where z.assisted and z.exchanged)::int as assisted_x,
+        count(*) filter (where not z.assisted)::int as other,
+        count(*) filter (where not z.assisted and z.exchanged)::int as other_x,
+        coalesce(sum(z.items), 0)::int as items,
+        coalesce(sum(z.followed), 0)::int as followed
+      from (
+        select
+          exists (select 1 from ${oi} i where i.order_id = oo.id and i.size_assistant_used) as assisted,
+          (oo.exchange_requested_at is not null or exists (select 1 from ${o} x where x.exchange_of_order_id = oo.id)) as exchanged,
+          (select count(*) from ${oi} i where i.order_id = oo.id and i.size_assistant_used) as items,
+          (select count(*) from ${oi} i where i.order_id = oo.id and i.size_assistant_used
+             and lower(i.size_recommended) = any (string_to_array(lower(coalesce(i.variant_label_en, '')), ' / '))) as followed
+        from ${o} oo
+        where oo.created_at >= ${from} and oo.created_at <= ${to}
+          and oo.status not in ('cancelled', 'returned') and oo.exchange_of_order_id is null
+      ) z`)
+  ).rows;
+  const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : "—");
   return (
     <div className="max-w-6xl space-y-6">
       <PageHeader title={t("التقارير", "Reports")} />
@@ -215,6 +240,28 @@ export default async function ReportsPage({ params, searchParams }: PageProps<"/
                   <span>{r.n}</span>
                 </li>
               ))}
+            </ul>
+          </Card>
+          <Card title={t("مساعد المقاس", "Size assistant")}>
+            <ul className="space-y-1 text-sm">
+              <li className="flex justify-between gap-3">
+                <span>{t("طلبات استخدمت المساعد", "Orders that used it")}</span>
+                <span>
+                  {sa.assisted} · {t("تبديل", "exchanged")} {sa.assisted_x} ({pct(sa.assisted_x, sa.assisted)})
+                </span>
+              </li>
+              <li className="flex justify-between gap-3">
+                <span>{t("باقي الطلبات", "Other orders")}</span>
+                <span>
+                  {sa.other} · {t("تبديل", "exchanged")} {sa.other_x} ({pct(sa.other_x, sa.other)})
+                </span>
+              </li>
+              <li className="flex justify-between gap-3">
+                <span>{t("قطع أخذوا المقاس المقترح", "Items bought in the suggested size")}</span>
+                <span>
+                  {sa.followed} / {sa.items}
+                </span>
+              </li>
             </ul>
           </Card>
           <Card title={t("حالات الطلبات بالفترة", "Order statuses in period")}>

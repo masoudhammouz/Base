@@ -10,6 +10,7 @@ import { AuthError, requireUser } from "@/lib/auth";
 import { invalidate } from "@/lib/cache";
 import { moveStock } from "@/lib/inventory";
 import { replaceProductCollections } from "@/lib/collections";
+import { parseSizeChart } from "@/lib/size-chart";
 import { formDataObject, slugify } from "@/lib/utils";
 
 const ProductSchema = z.object({
@@ -300,6 +301,22 @@ export async function removeProductImage(input: { productId: number; imageId: nu
       .returning({ id: schema.productImages.id });
     if (!res.length) return "الصورة مش موجودة / Image not found";
   });
+}
+
+/** Per-product size chart (empty = use the category's). Returns a result for ActionForm. */
+export async function saveProductSizeChart(fd: FormData) {
+  await requireUser("admin");
+  const productId = Number(fd.get("productId"));
+  if (!(productId > 0)) return { ok: false as const, message: "طلب غير صحيح / Invalid request" };
+  let chart;
+  try {
+    chart = parseSizeChart(String(fd.get("sizeChart") ?? ""));
+  } catch {
+    return { ok: false as const, message: "جدول المقاسات غير صحيح / Invalid size chart" };
+  }
+  await db.update(schema.products).set({ sizeChart: chart, updatedAt: new Date() }).where(eq(schema.products.id, productId));
+  invalidate("catalog");
+  revalidatePath("/[locale]/admin/(panel)/products/[id]", "page");
 }
 
 /* ───────────── Product-level ───────────── */

@@ -13,7 +13,8 @@
     "db:studio": "drizzle-kit studio",
     "typecheck": "tsc --noEmit",
     "seed:demo": "tsx scripts/seed-demo.ts",
-    "import:order": "tsx scripts/import-order.ts"
+    "import:order": "tsx scripts/import-order.ts",
+    "test": "tsx --test src/lib/*.test.ts"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

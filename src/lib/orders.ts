@@ -99,6 +99,8 @@ export async function createOrder(input: CreateOrderInput) {
 
   const { lines } = await priceLines(input.lines);
   if (!lines.length) throw new OrderError("empty");
+  // Size assistant analytics: variant → recommended size (from the cart).
+  const assisted = new Map(input.lines.filter((l) => l.sizeRecommended).map((l) => [l.variantId, String(l.sizeRecommended).slice(0, 20)]));
   const short = lines.filter((l) => l.qty > l.available);
   if (short.length) throw new OrderError("out_of_stock", short.map((l) => ({ variantId: l.variantId, available: l.available })));
 
@@ -187,6 +189,8 @@ export async function createOrder(input: CreateOrderInput) {
         unitCost: l.unitCost,
         quantity: l.qty,
         lineTotal: l.lineTotal,
+        sizeAssistantUsed: !!assisted.get(l.variantId),
+        sizeRecommended: assisted.get(l.variantId) || null,
       });
       await moveStock(tx, { variantId: l.variantId, delta: -l.qty, type: "sale", orderId: o.id, userId: input.adminUserId ?? null });
       await tx

@@ -449,11 +449,12 @@ async function _getProduct(slug: string) {
   });
   if (!product) return null;
 
-  // Size chart: the product's category, or its parent's.
-  let sizeChart: SizeChart | null = product.category?.sizeChart ?? null;
-  if (!sizeChart?.rows?.length && product.category?.parentId) {
+  // Size chart lookup: the product's own chart, else its category's, else the parent category's.
+  const hasRows = (c: SizeChart | null | undefined): c is SizeChart => !!c?.rows?.length;
+  let sizeChart: SizeChart | null = hasRows(product.sizeChart) ? product.sizeChart : hasRows(product.category?.sizeChart) ? product.category!.sizeChart : null;
+  if (!sizeChart && product.category?.parentId) {
     const parent = await db.query.categories.findFirst({ where: eq(schema.categories.id, product.category.parentId), columns: { sizeChart: true } });
-    sizeChart = parent?.sizeChart ?? null;
+    sizeChart = hasRows(parent?.sizeChart) ? parent!.sizeChart : null;
   }
 
   const valueIds = [...new Set(product.variants.flatMap((x) => x.options.map((o) => o.attributeValueId)))];

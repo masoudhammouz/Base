@@ -60,7 +60,16 @@ export async function searchSuggest(q: string) {
 
 /* ───────────── Cart ───────────── */
 
-const LinesSchema = z.array(z.object({ variantId: z.number().int().positive(), qty: z.number().int().min(1).max(99) })).max(100);
+const LinesSchema = z
+  .array(
+    z.object({
+      variantId: z.number().int().positive(),
+      qty: z.number().int().min(1).max(99),
+      // Analytics only (size assistant); anything odd is dropped, never an error.
+      sizeRecommended: z.string().trim().max(20).optional().catch(undefined),
+    }),
+  )
+  .max(100);
 
 export async function refreshCart(lines: { variantId: number; qty: number }[]): Promise<PricedLine[]> {
   const parsed = LinesSchema.safeParse(lines);

@@ -16,6 +16,7 @@ import { ConfirmForm, ActionForm } from "@/components/form";
 import { ProductForm } from "../product-form";
 import { ImagesUploader } from "../images-uploader";
 import { ImagesManager } from "../images-manager";
+import { ProductSizeChart } from "../product-size-chart";
 import { deleteProduct, deleteVariant, duplicateProduct, generateVariants, updateVariant } from "../actions";
 
 export default async function ProductEditPage({ params, searchParams }: PageProps<"/[locale]/admin/products/[id]">) {
@@ -54,6 +55,11 @@ export default async function ProductEditPage({ params, searchParams }: PageProp
     }),
   ]);
   const colorAttr = attributes.find((a) => a.type === "color");
+  // Which chart applies when the product has none of its own (category, else parent).
+  const cat = product?.categoryId ? categories.find((c) => c.id === product.categoryId) : undefined;
+  const parentCat = cat?.parentId ? categories.find((c) => c.id === cat.parentId) : undefined;
+  const inheritedFrom = cat?.sizeChart?.rows?.length ? cat : parentCat?.sizeChart?.rows?.length ? parentCat : undefined;
+  const productSizes = [...new Set((product?.variants ?? []).flatMap((v) => v.options.filter((o) => o.value.attribute.code === "size").map((o) => o.value.valueEn)))];
   // Is this product in a sale right now, and at what price?
   const running = product ? await getRunningSalesFresh() : [];
   const inSale = product ? bestSale(running, product.id, product.categoryId, Number(product.price)) : null;
@@ -237,6 +243,15 @@ export default async function ProductEditPage({ params, searchParams }: PageProp
               productId={product.id}
               images={product.images.map((im) => ({ id: im.id, url: im.url, attributeValueId: im.attributeValueId }))}
               colors={colorAttr ? colorAttr.values.map((c) => ({ id: c.id, label: pick(c, "value", locale) })) : null}
+            />
+          </Card>
+
+          <Card title={t("جدول مقاسات خاص بالمنتج (اختياري)", "Product size chart (optional)")}>
+            <ProductSizeChart
+              productId={product.id}
+              chart={product.sizeChart ?? null}
+              inherited={inheritedFrom ? pick(inheritedFrom, "name", locale) : null}
+              sizes={productSizes}
             />
           </Card>
         </>

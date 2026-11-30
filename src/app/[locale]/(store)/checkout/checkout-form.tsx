@@ -145,7 +145,7 @@ export function CheckoutForm({
     }
     start(async () => {
       const r = await placeOrder({
-        lines: cart.items.map((i) => ({ variantId: i.variantId, qty: i.qty })),
+        lines: cart.items.map((i) => ({ variantId: i.variantId, qty: i.qty, sizeRecommended: i.sizeRecommended })),
         ...f,
         couponCode: coupon?.code,
         saveAddress,

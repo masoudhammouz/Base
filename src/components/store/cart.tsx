@@ -16,6 +16,8 @@ export type CartItem = {
   regularPrice?: string;
   image: string | null;
   max: number;
+  /** Size the size assistant recommended for this product (analytics on the order item). */
+  sizeRecommended?: string;
 };
 
 /** The last successful add (for AddToCartFeedback). */

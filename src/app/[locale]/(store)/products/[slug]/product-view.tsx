@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useLocale } from "next-intl";
 import type { ProductDetail, Zone } from "@/lib/catalog";
 import { useT } from "@/lib/use-t";
@@ -12,7 +12,8 @@ import { toCollectionInfo, toVariantInfo } from "@/core/slot-data";
 import type { PickerAttribute } from "@/core/custom-types";
 import { VariantPicker } from "@/custom/VariantPicker";
 import { ProductHeroExtras } from "@/custom/ProductHeroExtras";
-import { chartHasHeights, chartHasWeights, recommendSize, type Fit } from "@/lib/size-assistant";
+import { adviseSize, chartHasHeights, chartHasRanges, chartHasWeights, loadProfile, sameSize, saveProfile, type SizeAdvice, type SizeProfile } from "@/lib/size-assistant";
+import { SizeAssistant } from "@/custom/SizeAssistant";
 import { useCart } from "@/components/store/cart";
 import { Link } from "@/i18n/navigation";
 import { requestBackInStock } from "../../actions";
@@ -45,6 +46,8 @@ export function ProductView({ product, settings, zones }: { product: ProductDeta
   const [imageIdx, setImageIdx] = useState(0);
   const [lightbox, setLightbox] = useState(false);
   const [guideOpen, setGuideOpen] = useState<false | "guide" | "assistant">(false);
+  // Size assistant: the visitor's height/weight/fit, kept in localStorage (no account).
+  const [profile, setProfile] = useState<SizeProfile>({ height: null, weight: null, fit: "regular" });
   const [hint, setHint] = useState("");
   const galleryRef = useRef<HTMLDivElement>(null);
 
@@ -91,6 +94,29 @@ export function ProductView({ product, settings, zones }: { product: ProductDeta
     if (val) selectedValues[a.code] = { id: val.id, value: L(val) };
   }
   const hasChart = !!product.sizeChart?.rows?.length;
+  const chart = product.sizeChart;
+  const assistantOn = settings.sizeAssistant && chartHasRanges(chart);
+  const needsHeight = chartHasHeights(chart);
+  const needsWeight = chartHasWeights(chart);
+  const offeredSizes = useMemo(() => sizeAttr?.values.map((v) => v.valueEn) ?? [], [sizeAttr]);
+  // Sizes purchasable with the other current choices (e.g. the chosen player).
+  const inStockSizes = sizeAttr ? sizeAttr.values.filter((v) => available(sizeAttr.id, v.id)).map((v) => v.valueEn) : [];
+  const adviceFor = (p: SizeProfile): SizeAdvice | null => (assistantOn ? adviseSize(chart, p, offeredSizes, inStockSizes) : null);
+  const advice = adviceFor(profile);
+  /** Shown to the slots once there is an answer (not "enter your height"). */
+  const shownAdvice = advice && advice.status !== "need-input" ? advice : null;
+  /** Select the recommended size in the picker (if it can be bought). */
+  const pickAdvised = (a: SizeAdvice | null, force: boolean) => {
+    if (!sizeAttr || a?.status !== "ok" || !a.inStock) return;
+    if (!force && selected[sizeAttr.id]) return; // never override a size the visitor chose
+    const val = sizeAttr.values.find((v) => sameSize(v.valueEn, a.size));
+    if (val) setSelected((s) => ({ ...s, [sizeAttr.id]: val.id }));
+  };
+  const changeProfile = (p: SizeProfile) => {
+    setProfile(p);
+    saveProfile(p);
+    pickAdvised(adviceFor(p), true);
+  };
   const pickerAttributes: PickerAttribute[] = product.attributes.map((a) => {
     const isColor = a.id === colorAttr?.id;
     const sel = a.values.find((x) => x.id === selected[a.id]);
@@ -110,7 +136,7 @@ export function ProductView({ product, settings, zones }: { product: ProductDeta
       })),
       sizeHelp:
         !isColor && a.id === sizeAttr?.id && hasChart
-          ? { guide: () => setGuideOpen("guide"), assistant: settings.sizeAssistant ? () => setGuideOpen("assistant") : null }
+          ? { guide: () => setGuideOpen("guide"), assistant: assistantOn ? () => setGuideOpen("assistant") : null, advice: shownAdvice }
           : null,
     };
   });
@@ -121,6 +147,15 @@ export function ProductView({ product, settings, zones }: { product: ProductDeta
     if (attrId === colorAttr?.id) setImageIdx(0);
     else setHint("");
   };
+  // A saved profile answers right away on every product page, and pre-selects the size.
+  useEffect(() => {
+    const saved = loadProfile();
+    if (!saved) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- read localStorage once on mount
+    setProfile(saved);
+    pickAdvised(adviceFor(saved), false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per product page
+  }, [product.id]);
   const totalStock = product.variants.reduce((s, v) => s + v.stock, 0);
   // "Only N left" for the selected variant (shared rule: lib/low-stock.ts).
   const stockHint = useLowStock(variant?.stock, settings.lowStock);
@@ -152,6 +187,8 @@ export function ProductView({ product, settings, zones }: { product: ProductDeta
         regularPrice: variant.price,
         image: mainImage?.url ?? product.images[0]?.url ?? null,
         max: variant.stock,
+        // Analytics: the assistant's answer when it was used for this product.
+        sizeRecommended: advice?.status === "ok" ? advice.size : undefined,
       },
       qty,
       { sourceRect: galleryRef.current?.getBoundingClientRect() ?? null },
@@ -248,6 +285,7 @@ export function ProductView({ product, settings, zones }: { product: ProductDeta
           stockHint={stockHint}
           lowStockThreshold={settings.lowStock}
           collections={collections}
+          sizeAdvice={shownAdvice}
         />
 
         {modelInfo && <p className="text-sm text-neutral-600">📏 {modelInfo}</p>}
@@ -354,18 +392,29 @@ export function ProductView({ product, settings, zones }: { product: ProductDeta
         </div>
       )}
 
-      {guideOpen && product.sizeChart && (
-        <SizeDialog
-          chart={product.sizeChart}
-          initialTab={settings.sizeAssistant ? guideOpen : "guide"}
-          assistant={settings.sizeAssistant}
-          onClose={() => setGuideOpen(false)}
+      {guideOpen && chart && (
+        <SizeAssistant
+          locale={locale}
+          view={guideOpen}
+          assistantEnabled={assistantOn}
+          chart={chart}
+          needsHeight={needsHeight}
+          needsWeight={needsWeight}
+          profile={profile}
+          onProfileChange={changeProfile}
+          advice={advice}
+          note={(locale === "ar" ? chart.noteAr : chart.noteEn) || null}
+          whatsappHref={
+            settings.whatsapp
+              ? waLink(settings.whatsapp, t(`مرحبا، بدي مساعدة باختيار المقاس لـ: ${product.nameAr}`, `Hi, I need help choosing a size for: ${product.nameEn}`))
+              : null
+          }
           onPick={(size) => {
-            const val = sizeAttr?.values.find((v) => v.valueEn.toLowerCase() === size.toLowerCase() || v.valueAr === size);
+            const val = sizeAttr?.values.find((v) => sameSize(v.valueEn, size) || v.valueAr === size);
             if (val && sizeAttr) setSelected((s) => ({ ...s, [sizeAttr.id]: val.id }));
             setGuideOpen(false);
           }}
-          availableSizes={sizeAttr ? sizeAttr.values.filter((v) => available(sizeAttr.id, v.id)).map((v) => v.valueEn.toLowerCase()) : []}
+          onClose={() => setGuideOpen(false)}
         />
       )}
     </div>
@@ -422,144 +471,5 @@ function NotifyMe({ variantId }: { variantId: number | null }) {
       </div>
       {state === "error" && <p className="text-xs text-red-600">{t("تأكد من الرقم أو الإيميل", "Check the phone or email")}</p>}
     </form>
-  );
-}
-
-function SizeDialog({
-  chart,
-  initialTab,
-  onClose,
-  onPick,
-  availableSizes,
-  assistant,
-}: {
-  chart: NonNullable<ProductDetail["sizeChart"]>;
-  initialTab: "guide" | "assistant";
-  assistant: boolean;
-  onClose: () => void;
-  onPick: (size: string) => void;
-  availableSizes: string[];
-}) {
-  const t = useT();
-  const locale = useLocale();
-  const [tab, setTab] = useState(initialTab);
-  const [height, setHeight] = useState("");
-  const [weight, setWeight] = useState("");
-  const [fit, setFit] = useState<Fit>("regular");
-  const hasHeights = chartHasHeights(chart);
-  const hasWeights = chartHasWeights(chart);
-  const hasRanges = assistant && (hasHeights || hasWeights);
-  const result = recommendSize(chart, Number(height), Number(weight), fit);
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center" onClick={onClose}>
-      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-white p-5 sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
-        <div className="mb-4 flex items-center justify-between">
-          <div className="flex gap-1 rounded-lg bg-neutral-100 p-1 text-sm">
-            {hasRanges && (
-              <button type="button" onClick={() => setTab("assistant")} className={`rounded-md px-3 py-1.5 ${tab === "assistant" ? "bg-white font-semibold shadow-sm" : ""}`}>
-                {t("ساعدني أختار", "Find my size")}
-              </button>
-            )}
-            <button type="button" onClick={() => setTab("guide")} className={`rounded-md px-3 py-1.5 ${tab === "guide" || !hasRanges ? "bg-white font-semibold shadow-sm" : ""}`}>
-              {t("جدول المقاسات", "Size chart")}
-            </button>
-          </div>
-          <button type="button" onClick={onClose} className="text-2xl" aria-label={t("إغلاق", "Close")}>
-            ×
-          </button>
-        </div>
-
-        {tab === "assistant" && hasRanges ? (
-          <div className="space-y-4">
-            <div className={`grid gap-3 ${hasHeights && hasWeights ? "grid-cols-2" : "grid-cols-1"}`}>
-              {hasHeights && (
-                <label className="space-y-1 text-sm">
-                  <span className="font-medium">{t("طولك (سم)", "Height (cm)")}</span>
-                  <input type="number" inputMode="numeric" value={height} onChange={(e) => setHeight(e.target.value)} placeholder="175" className="input" />
-                </label>
-              )}
-              {hasWeights && (
-                <label className="space-y-1 text-sm">
-                  <span className="font-medium">{t("وزنك (كغ)", "Weight (kg)")}</span>
-                  <input type="number" inputMode="numeric" value={weight} onChange={(e) => setWeight(e.target.value)} placeholder="70" className="input" />
-                </label>
-              )}
-            </div>
-            <div>
-              <p className="mb-2 text-sm font-medium">{t("كيف بتحب اللبسة؟", "How do you like it to fit?")}</p>
-              <div className="grid grid-cols-3 gap-2">
-                {(
-                  [
-                    ["tight", "ضيقة", "Tight"],
-                    ["regular", "عادية", "Regular"],
-                    ["loose", "واسعة", "Loose"],
-                  ] as const
-                ).map(([k, ar, en]) => (
-                  <button key={k} type="button" onClick={() => setFit(k)} className={`rounded-lg border py-2 text-sm ${fit === k ? "border-primary bg-primary text-white" : ""}`}>
-                    {t(ar, en)}
-                  </button>
-                ))}
-              </div>
-            </div>
-            {result ? (
-              <div className="rounded-xl bg-primary/5 p-4 text-center">
-                <p className="text-sm text-neutral-600">{t("المقاس المناسب إلك", "Your recommended size")}</p>
-                <p className="my-1 text-4xl font-bold text-primary">{result.size}</p>
-                {!availableSizes.includes(result.size.toLowerCase()) && <p className="text-sm text-amber-700">{t("هالمقاس خلصان حالياً بهاللون", "This size is currently out of stock in this color")}</p>}
-                <button type="button" onClick={() => onPick(result.size)} className="btn-primary mt-3">
-                  {t("اختار هالمقاس", "Select this size")}
-                </button>
-              </div>
-            ) : (
-              <p className="text-center text-sm text-neutral-500">
-                {hasHeights && hasWeights ? t("دخّل طولك ووزنك", "Enter your height and weight") : hasHeights ? t("دخّل طولك", "Enter your height") : t("دخّل وزنك", "Enter your weight")}
-              </p>
-            )}
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-center text-sm">
-              <thead>
-                <tr className="bg-neutral-50">
-                  <th className="p-2">{t("المقاس", "Size")}</th>
-                  {chart.columns.map((c) => (
-                    <th key={c.key} className="p-2">
-                      {locale === "ar" ? c.labelAr : c.labelEn}
-                    </th>
-                  ))}
-                  {hasHeights && <th className="p-2">{t("طول الشخص", "Height")}</th>}
-                  {hasWeights && <th className="p-2">{t("الوزن (كغ)", "Weight (kg)")}</th>}
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {chart.rows.map((r) => (
-                  <tr key={r.size}>
-                    <td className="p-2 font-bold">{r.size}</td>
-                    {chart.columns.map((c) => (
-                      <td key={c.key} className="p-2">
-                        {r.values[c.key] ?? "—"}
-                      </td>
-                    ))}
-                    {hasHeights && (
-                      <td className="p-2 text-xs" dir="ltr">
-                        {r.heightMin ?? ""}–{r.heightMax ?? ""}
-                      </td>
-                    )}
-                    {hasWeights && (
-                      <td className="p-2 text-xs" dir="ltr">
-                        {r.weightMin ?? ""}–{r.weightMax ?? ""}
-                      </td>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <p className="mt-2 text-xs text-neutral-500">{t("القياسات بالسنتيمتر", "Measurements in cm")}</p>
-            <p className="mt-1 text-xs text-neutral-500">{t("القياسات للقطعة وهي ممدودة، وممكن تختلف ±1–2 سم", "Garment measured flat; may vary by ±1–2 cm")}</p>
-          </div>
-        )}
-      </div>
-    </div>
   );
 }

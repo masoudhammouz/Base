@@ -71,6 +71,13 @@
       "when": 1796026310262,
       "tag": "0009_address_area",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796032213847,
+      "tag": "0010_size_assistant",
+      "breakpoints": true
     }
   ]
 }

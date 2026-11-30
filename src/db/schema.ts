@@ -40,7 +40,12 @@ export type SizeChart = {
     heightMax?: number | null;
     weightMin?: number | null;
     weightMax?: number | null;
+    /** Display only, e.g. "2–3" (kids charts). */
+    age?: string | null;
   }[];
+  /** Optional note shown under the chart and the size assistant result. */
+  noteAr?: string | null;
+  noteEn?: string | null;
 };
 
 const money = (name: string) => numeric(name, { precision: 10, scale: 2, mode: "string" });
@@ -216,6 +221,8 @@ export const products = pgTable("products", {
   modelInfoAr: varchar("model_info_ar", { length: 200 }),
   modelInfoEn: varchar("model_info_en", { length: 200 }),
   videoUrl: text("video_url"),
+  /** Per-product size chart; overrides the category's (lookup: product → category → parent). */
+  sizeChart: jsonb("size_chart").$type<SizeChart>(),
   /** Units sold (kept up to date by orders) — used for "best selling" sort. */
   salesCount: integer("sales_count").notNull().default(0),
   ...timestamps,
@@ -572,6 +579,10 @@ export const orderItems = pgTable("order_items", {
   unitCost: money("unit_cost"),
   quantity: integer("quantity").notNull(),
   lineTotal: money("line_total").notNull(),
+  /** The size assistant was used for this product before it was added to the cart. */
+  sizeAssistantUsed: boolean("size_assistant_used").notNull().default(false),
+  /** The size it recommended (may differ from the size bought). */
+  sizeRecommended: varchar("size_recommended", { length: 20 }),
 }, (t) => [index("order_items_order_idx").on(t.orderId), check("order_items_qty_positive", sql`${t.quantity} > 0`)]);
 
 export const orderStatusHistory = pgTable("order_status_history", {

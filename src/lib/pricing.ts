@@ -8,6 +8,8 @@ import { money, toNumber } from "./utils";
 export type CartLine = {
   variantId: number;
   qty: number;
+  /** Size the size assistant recommended (analytics only; never affects price or stock). */
+  sizeRecommended?: string | null;
 };
 
 export type PricedLine = {

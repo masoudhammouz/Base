@@ -9,22 +9,7 @@ import { adminAction, UserError, zf } from "@/lib/action";
 import { requireUser } from "@/lib/auth";
 import { invalidate } from "@/lib/cache";
 import { slugify } from "@/lib/utils";
-
-const SizeChartSchema = z.object({
-  columns: z.array(z.object({ key: z.string().min(1).max(40), labelAr: z.string().max(60), labelEn: z.string().max(60) })).max(10),
-  rows: z
-    .array(
-      z.object({
-        size: z.string().min(1).max(20),
-        values: z.record(z.string(), z.number().nullable()),
-        heightMin: z.number().nullable().optional(),
-        heightMax: z.number().nullable().optional(),
-        weightMin: z.number().nullable().optional(),
-        weightMax: z.number().nullable().optional(),
-      }),
-    )
-    .max(20),
-});
+import { parseSizeChart } from "@/lib/size-chart";
 
 const CategorySchema = z.object({
   id: zf.optionalInt,
@@ -48,10 +33,10 @@ const CategorySchema = z.object({
 
 export const saveCategory = adminAction("admin", CategorySchema, async (d) => {
   let sizeChart: SizeChart | null = null;
-  if (d.sizeChart) {
-    const parsed = SizeChartSchema.safeParse(JSON.parse(d.sizeChart));
-    if (!parsed.success) throw new UserError("جدول المقاسات غير صحيح / Invalid size chart");
-    sizeChart = parsed.data.rows.length ? parsed.data : null;
+  try {
+    sizeChart = parseSizeChart(d.sizeChart);
+  } catch {
+    throw new UserError("جدول المقاسات غير صحيح / Invalid size chart");
   }
   const slug = slugify(d.slug || d.nameEn || d.nameAr);
   if (!slug) throw new UserError("الرابط مطلوب / Slug required");
