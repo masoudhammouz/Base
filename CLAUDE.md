@@ -4,6 +4,8 @@
 The store is live and approved. These rules come first:
 - Unless the owner explicitly asks for a new feature or a redesign, change ONLY what the request names, with the smallest possible diff. No refactors, renames, cleanups, dependency upgrades, style tweaks or "while I'm here" improvements.
 - If a fix needs changes elsewhere (other files, Base core, DB schema, migrations), STOP and ask first, explaining why.
+- Database changes must be additive only (new tables/columns, nullable or with defaults). Never drop or rename a column or type in the same release that stops using it. Dropping happens in a later release, after the new code is live.
+- Never run `npm run setup` / migrations on a live store DB before its new code is pushed and deployed, unless every change is additive.
 - Never change the design, colors, fonts, layout, texts or prices unless asked.
 - Never write test data to a real database; use a local DB for tests.
 - Before committing: `npm run typecheck`, `npm run lint` and `npm run build` pass, and the affected page is checked at 360px in Arabic and English, light and dark.
