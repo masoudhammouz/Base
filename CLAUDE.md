@@ -1,5 +1,15 @@
 # CLAUDE.md — working rules for this repo
 
+## STABLE MODE (since 2026-11-30, tag `v1.0-stable`)
+The store is live and approved. These rules come first:
+- Unless the owner explicitly asks for a new feature or a redesign, change ONLY what the request names, with the smallest possible diff. No refactors, renames, cleanups, dependency upgrades, style tweaks or "while I'm here" improvements.
+- If a fix needs changes elsewhere (other files, Base core, DB schema, migrations), STOP and ask first, explaining why.
+- Never change the design, colors, fonts, layout, texts or prices unless asked.
+- Never write test data to a real database; use a local DB for tests.
+- Before committing: `npm run typecheck`, `npm run lint` and `npm run build` pass, and the affected page is checked at 360px in Arabic and English, light and dark.
+- One fix = one commit, with a clear message. Don't push unless asked.
+- At the end, list exactly which files changed and why, plus anything noticed but NOT changed.
+
 This is the **Base** template (clothing store + warehouse). Every store is a fork of it.
 
 ## Before you start
