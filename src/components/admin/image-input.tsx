@@ -5,6 +5,39 @@ import { useT } from "@/lib/use-t";
 import { img } from "@/lib/images";
 import { getUploadSignature } from "@/app/[locale]/admin/(panel)/upload-actions";
 
+export type UploadSignature = NonNullable<Awaited<ReturnType<typeof getUploadSignature>>>;
+
+/**
+ * Upload one file with an existing signature (one signature can serve a whole
+ * batch: it only covers folder + timestamp and is valid for an hour).
+ * XHR rather than fetch so we get upload progress (0–1).
+ */
+export function uploadSigned(file: File, sig: UploadSignature, onProgress?: (p: number) => void): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const body = new FormData();
+    body.append("file", file);
+    body.append("api_key", sig.apiKey);
+    body.append("timestamp", String(sig.timestamp));
+    body.append("signature", sig.signature);
+    body.append("folder", sig.folder);
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `https://api.cloudinary.com/v1_1/${sig.cloudName}/image/upload`);
+    xhr.responseType = "json";
+    xhr.timeout = 180_000;
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable && onProgress) onProgress(e.loaded / e.total);
+    };
+    xhr.onload = () => {
+      const json = xhr.response as { secure_url?: string; error?: { message?: string } } | null;
+      if (xhr.status >= 200 && xhr.status < 300 && json?.secure_url) resolve(json.secure_url);
+      else reject(new Error(json?.error?.message ?? `Upload failed (${xhr.status})`));
+    };
+    xhr.onerror = () => reject(new Error("network"));
+    xhr.ontimeout = () => reject(new Error("timeout"));
+    xhr.send(body);
+  });
+}
+
 /** Upload one file to Cloudinary (signed). Returns the secure URL. */
 export async function uploadToCloudinary(file: File, folder: string): Promise<string> {
   const sig = await getUploadSignature(folder);

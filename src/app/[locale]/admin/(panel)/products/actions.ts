@@ -171,17 +171,49 @@ export async function deleteVariant(fd: FormData) {
 
 /* ───────────── Images ───────────── */
 
-export async function addProductImages(productId: number, urls: string[]) {
-  await requireUser("admin");
-  const clean = urls.map((u) => u.trim()).filter((u) => /^https?:\/\//i.test(u)).slice(0, 30);
-  if (!clean.length) return;
-  const [{ max }] = await db
-    .select({ max: sql<number>`coalesce(max(${schema.productImages.sortOrder}), -1)::int` })
-    .from(schema.productImages)
-    .where(eq(schema.productImages.productId, productId));
-  await db.insert(schema.productImages).values(clean.map((url, i) => ({ productId, url, sortOrder: max + 1 + i })));
+const ImagesAdd = z.object({
+  productId: z.number().int().positive(),
+  urls: z
+    .array(z.string().trim().max(1000).regex(/^https?:\/\/\S+$/i))
+    .min(1)
+    .max(30),
+});
+
+/**
+ * Append images (in the given order) after the product's last image. The
+ * product row is locked first, so two saves at the same time (two upload
+ * batches, or an upload and a pasted URL) can't read the same max(sortOrder).
+ * Returns a result (the uploader shows it) instead of throwing.
+ */
+export async function addProductImages(input: { productId: number; urls: string[] }): Promise<ImageActionResult> {
+  try {
+    await requireUser("admin");
+  } catch (e) {
+    if (e instanceof AuthError) return { ok: false, message: "غير مسموح / Not allowed" };
+    throw e;
+  }
+  const parsed = ImagesAdd.safeParse(input);
+  if (!parsed.success) return { ok: false, message: "رابط صورة غير صحيح / Invalid image URL" };
+  const { productId, urls } = parsed.data;
+  try {
+    const found = await db.transaction(async (tx) => {
+      const [p] = await tx.select({ id: schema.products.id }).from(schema.products).where(eq(schema.products.id, productId)).for("update");
+      if (!p) return false;
+      const [{ max }] = await tx
+        .select({ max: sql<number>`coalesce(max(${schema.productImages.sortOrder}), -1)::int` })
+        .from(schema.productImages)
+        .where(eq(schema.productImages.productId, productId));
+      await tx.insert(schema.productImages).values(urls.map((url, i) => ({ productId, url, sortOrder: max + 1 + i })));
+      return true;
+    });
+    if (!found) return { ok: false, message: "المنتج مش موجود / Product not found" };
+  } catch (e) {
+    console.error("addProductImages failed", e);
+    return { ok: false, message: "صار خطأ، جرّب كمان مرة / Something went wrong, try again" };
+  }
   invalidate("catalog");
   revalidatePath("/[locale]/admin/(panel)/products/[id]", "page");
+  return { ok: true };
 }
 
 /**
