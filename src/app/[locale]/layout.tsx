@@ -6,7 +6,7 @@ import { setRequestLocale } from "next-intl/server";
 import { localeDir, routing } from "@/i18n/routing";
 import { getSettings } from "@/lib/settings";
 import { pick } from "@/lib/localized";
-import { absoluteUrl, defaultOgImages } from "@/lib/site-url";
+import { absoluteUrl, defaultOgImages, siteUrl } from "@/lib/site-url";
 import { AREA_HEADER, FONT_CSS, fontOrDefault, radiusOrDefault, RADIUS_VARS, SYSTEM_THEME_SCRIPT, THEME_COOKIE, themeModeOrDefault, type ThemeMode } from "@/lib/theme";
 import { fontVariables } from "@/core/fonts";
 import { ThemeSync } from "@/core/theme-sync";
@@ -22,7 +22,10 @@ export async function generateMetadata({ params }: LayoutProps<"/[locale]">): Pr
   // Favicon / default share image: full URL or a site path, resolved against NEXT_PUBLIC_SITE_URL.
   const icon = absoluteUrl(s.faviconUrl);
   const ogImages = defaultOgImages(s.ogImageUrl);
+  const base = siteUrl();
   return {
+    // Resolves relative canonical / hreflang / og URLs (src/lib/seo.ts).
+    metadataBase: base ? new URL(base) : undefined,
     title: { default: name, template: `%s | ${name}` },
     description: pick(s, "tagline", locale) || undefined,
     icons: icon ? { icon } : undefined,

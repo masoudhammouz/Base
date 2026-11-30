@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { localeAlternates } from "@/lib/seo";
 import { notFound } from "next/navigation";
 import { NOT_FOUND_METADATA } from "@/lib/not-found";
 import { setRequestLocale } from "next-intl/server";
@@ -8,7 +9,7 @@ import { pick } from "@/lib/localized";
 export async function generateMetadata({ params }: PageProps<"/[locale]/p/[slug]">): Promise<Metadata> {
   const { locale, slug } = await params;
   const page = await getPage(decodeURIComponent(slug));
-  return page ? { title: pick(page, "title", locale) } : NOT_FOUND_METADATA;
+  return page ? { title: pick(page, "title", locale), alternates: localeAlternates(locale, `/p/${page.slug}`) } : NOT_FOUND_METADATA;
 }
 
 export default async function StaticPage({ params }: PageProps<"/[locale]/p/[slug]">) {

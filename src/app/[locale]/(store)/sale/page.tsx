@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
+import { localeAlternates } from "@/lib/seo";
 import { setRequestLocale } from "next-intl/server";
 import { tr } from "@/lib/t";
 import { Listing } from "@/components/store/listing";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/sale">): Promise<Metadata> {
   const { locale } = await params;
-  return { title: tr(locale)("العروض", "Sale"), alternates: { languages: { ar: "/ar/sale", en: "/en/sale" } } };
+  return { title: tr(locale)("العروض", "Sale"), alternates: localeAlternates(locale, "/sale") };
 }
 
 /** Every product with a running automatic sale (manual "was" prices are not included). */

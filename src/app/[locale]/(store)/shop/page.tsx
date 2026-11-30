@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { localeAlternates } from "@/lib/seo";
 import { redirect } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
 import { tr } from "@/lib/t";
@@ -8,7 +9,11 @@ export async function generateMetadata({ params, searchParams }: PageProps<"/[lo
   const { locale } = await params;
   const sp = await searchParams;
   const t = tr(locale);
-  return { title: sp.q ? `${t("بحث", "Search")}: ${sp.q}` : t("كل المنتجات", "All products") };
+  return {
+    title: sp.q ? `${t("بحث", "Search")}: ${sp.q}` : t("كل المنتجات", "All products"),
+    alternates: localeAlternates(locale, "/shop"),
+    robots: sp.q ? { index: false } : undefined,
+  };
 }
 
 export default async function ShopPage({ params, searchParams }: PageProps<"/[locale]/shop">) {

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { localeAlternates } from "@/lib/seo";
 import { notFound } from "next/navigation";
 import { NOT_FOUND_METADATA } from "@/lib/not-found";
 import { setRequestLocale } from "next-intl/server";
@@ -26,7 +27,7 @@ export async function generateMetadata({ params }: PageProps<"/[locale]/products
     description: desc,
     // This openGraph replaces the layout's, so fall back to the default share image here.
     openGraph: { title: name, description: desc, images: image ? [{ url: img(image, 1200), width: 1200 }] : defaultOgImages(s.ogImageUrl), type: "website" },
-    alternates: { languages: { ar: `/ar/products/${p.slug}`, en: `/en/products/${p.slug}` } },
+    alternates: localeAlternates(locale, `/products/${p.slug}`),
   };
 }
 

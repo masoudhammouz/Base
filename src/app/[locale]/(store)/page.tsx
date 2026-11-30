@@ -1,3 +1,5 @@
+import type { Metadata } from "next";
+import { localeAlternates } from "@/lib/seo";
 import { setRequestLocale } from "next-intl/server";
 import { normalizeHomeSections } from "@/lib/theme";
 import { resolveCountdown, resolveHero } from "@/lib/home-content";
@@ -8,6 +10,11 @@ import { toCardData, toZoneInfo } from "@/core/slot-data";
 import type { HomeCategory } from "@/core/custom-types";
 import { HomeExtra } from "@/custom/home-extra";
 import { HomePage as HomePageSlot } from "@/custom/HomePage";
+
+export async function generateMetadata({ params }: PageProps<"/[locale]">): Promise<Metadata> {
+  const { locale } = await params;
+  return { alternates: localeAlternates(locale, "") };
+}
 
 export default async function HomePage({ params }: PageProps<"/[locale]">) {
   const { locale } = await params;

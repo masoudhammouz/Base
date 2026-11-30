@@ -1,6 +1,6 @@
 import createIntlMiddleware from "next-intl/middleware";
 import { NextRequest, NextResponse } from "next/server";
-import { routing } from "./i18n/routing";
+import { LANG_COOKIE, routing } from "./i18n/routing";
 import { AREA_HEADER } from "./lib/theme";
 import { SESSION_COOKIE, verifySession } from "./lib/session";
 
@@ -10,9 +10,20 @@ const intl = createIntlMiddleware(routing);
 const ADMIN_PATH = /^\/(ar|en)\/admin(?!\/login)(\/.*)?$/;
 // Any admin page, login included: the root layout never applies the storefront theme there.
 const ADMIN_AREA = /^\/(ar|en)\/admin(\/|$)/;
+// Starts with a locale segment (/ar, /en/...).
+const HAS_LOCALE = /^\/(ar|en)(\/|$)/;
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  // No locale in the URL: Arabic, unless the visitor picked English with the
+  // language switch (LANG_COOKIE). The browser language is never used.
+  if (!HAS_LOCALE.test(pathname) && request.cookies.get(LANG_COOKIE)?.value === "en") {
+    const url = request.nextUrl.clone();
+    url.pathname = `/en${pathname === "/" ? "" : pathname}`;
+    return NextResponse.redirect(url);
+  }
+
   const match = pathname.match(ADMIN_PATH);
 
   // Optimistic check only — real authorization happens in layouts & server actions.

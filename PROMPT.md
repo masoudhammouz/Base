@@ -34,7 +34,7 @@ First store: **Base** (بيس).
 | Framework | Next.js 16 App Router, Server Components, Server Actions, `proxy.ts` (formerly middleware) |
 | Database | PostgreSQL (Neon in production) |
 | ORM / migrations | Drizzle ORM + drizzle-kit (SQL migrations committed in `drizzle/`) |
-| i18n | next-intl, locales `ar` (default, RTL) and `en`, URLs `/ar/...`, `/en/...` |
+| i18n | next-intl, locales `ar` (default, RTL) and `en`, URLs `/ar/...`, `/en/...`. A URL without a locale always opens Arabic (no Accept-Language detection); only the language switch sets the `lang` cookie that sends it to English (`rememberLocaleChoice`, `src/proxy.ts`). Store pages set canonical + hreflang (x-default = ar) via `localeAlternates()` (`src/lib/seo.ts`) |
 | Styling | Tailwind CSS v4, font IBM Plex Sans Arabic (self-hosted via @fontsource) |
 | Auth | Own implementation: bcrypt + signed JWT (jose) in httpOnly cookies. Separate cookies for admins and customers |
 | Images | Cloudinary (signed direct upload from browser; delivery with transformations) |

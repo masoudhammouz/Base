@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { localeAlternates } from "@/lib/seo";
 import { notFound } from "next/navigation";
 import { NOT_FOUND_METADATA } from "@/lib/not-found";
 import { setRequestLocale } from "next-intl/server";
@@ -16,7 +17,7 @@ export async function generateMetadata({ params }: PageProps<"/[locale]/c/[slug]
     title: pick(c, "name", locale),
     description: pick(c, "description", locale) || undefined,
     openGraph: c.imageUrl ? { images: [img(c.imageUrl, 1200)] } : undefined,
-    alternates: { languages: { ar: `/ar/c/${c.slug}`, en: `/en/c/${c.slug}` } },
+    alternates: localeAlternates(locale, `/c/${c.slug}`),
   };
 }
 
