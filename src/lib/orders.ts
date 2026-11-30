@@ -72,6 +72,9 @@ export type CreateOrderInput = {
   email?: string | null;
   zoneId: number;
   city?: string | null;
+  /** Neighbourhood / area. Forms require it (src/lib/address.ts); optional here for imports. */
+  area?: string | null;
+  /** Address details (street, building, landmark). */
   address: string;
   note?: string | null;
   couponCode?: string | null;
@@ -149,8 +152,9 @@ export async function createOrder(input: CreateOrderInput) {
         phone,
         altPhone,
         shippingZoneId: zone.id,
-        city: input.city || null,
-        address: input.address,
+        city: input.city?.trim() || null,
+        area: input.area?.trim() || null,
+        address: input.address.trim(),
         customerNote: input.note || null,
         internalNote: input.internalNote || null,
         subtotal: money(subtotal),

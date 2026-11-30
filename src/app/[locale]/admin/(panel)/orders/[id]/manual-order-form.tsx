@@ -7,6 +7,7 @@ import { Field } from "@/components/ui";
 import { VariantPicker } from "@/components/admin/variant-picker";
 import type { VariantHit } from "../../variant-search";
 import { createManualOrder } from "../actions";
+import { addressError, addressLabels, addressProblems, type AddressField } from "@/lib/address";
 
 type Zone = { id: number; nameAr: string; nameEn: string; price: string };
 type Original = {
@@ -16,6 +17,7 @@ type Original = {
   altPhone: string;
   zoneId: number;
   city: string;
+  area: string;
   address: string;
   note: string;
   items: { id: number; nameAr: string; nameEn: string; labelAr: string; labelEn: string; qty: number; unitPrice: string }[];
@@ -30,6 +32,7 @@ export function ManualOrderForm({ zones, original }: { zones: Zone[]; original: 
     altPhone: original?.altPhone ?? "",
     zoneId: original?.zoneId || zones[0]?.id || 0,
     city: original?.city ?? "",
+    area: original?.area ?? "",
     address: original?.address ?? "",
     note: "",
     internalNote: original?.note ? `تبديل: ${original.note}` : "",
@@ -40,9 +43,15 @@ export function ManualOrderForm({ zones, original }: { zones: Zone[]; original: 
   const [lines, setLines] = useState<(VariantHit & { qty: number })[]>([]);
   const [returns, setReturns] = useState<Record<number, number>>({});
   const [error, setError] = useState("");
+  const [bad, setBad] = useState<string[]>([]);
+  const L = addressLabels(t);
+  const note = (k: AddressField) => (bad.includes(k) ? <span className="mt-1 block text-xs font-medium text-red-600">{addressError(k, t)}</span> : null);
+  const inv = (k: string) => (bad.includes(k) ? "input border-red-500 ring-2 ring-red-100" : "input");
   const [pending, start] = useTransition();
-  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     setF((s) => ({ ...s, [k]: k === "zoneId" || k === "extraDiscount" ? Number(e.target.value) : e.target.value }));
+    setBad((b) => b.filter((x) => x !== k));
+  };
 
   const subtotal = lines.reduce((s, l) => s + Number(l.price) * l.qty, 0);
   const returnedValue = original ? original.items.reduce((s, i) => s + Number(i.unitPrice) * (returns[i.id] ?? 0), 0) : 0;
@@ -80,11 +89,17 @@ export function ManualOrderForm({ zones, original }: { zones: Zone[]; original: 
               ))}
             </select>
           </Field>
-          <Field label={t("المدينة", "City")}>
-            <input value={f.city} onChange={set("city")} className="input" />
+          <Field label={`${L.city} *`}>
+            <input value={f.city} onChange={set("city")} className={inv("city")} required />
+            {note("city")}
           </Field>
-          <Field label={t("العنوان", "Address")} className="sm:col-span-2">
-            <input value={f.address} onChange={set("address")} className="input" required />
+          <Field label={`${L.area} *`}>
+            <input value={f.area} onChange={set("area")} className={inv("area")} required />
+            {note("area")}
+          </Field>
+          <Field label={`${L.address} *`} className="sm:col-span-2">
+            <input value={f.address} onChange={set("address")} placeholder={L.addressHint} className={inv("address")} required />
+            {note("address")}
           </Field>
           <Field label={t("ملاحظة الزبون", "Customer note")}>
             <input value={f.note} onChange={set("note")} className="input" />
@@ -176,8 +191,14 @@ export function ManualOrderForm({ zones, original }: { zones: Zone[]; original: 
         <button
           type="button"
           className="btn-primary w-full"
-          disabled={pending || !lines.length || !f.name || !f.phone || !f.address}
-          onClick={() =>
+          disabled={pending || !lines.length || !f.name || !f.phone}
+          onClick={() => {
+            const problems = addressProblems(f);
+            setBad(problems);
+            if (problems.length) {
+              setError(t("العنوان ناقص — شوف الحقول الحمرا", "The address is incomplete — see the fields in red"));
+              return;
+            }
             start(async () => {
               setError("");
               const r = await createManualOrder({
@@ -188,6 +209,7 @@ export function ManualOrderForm({ zones, original }: { zones: Zone[]; original: 
                 locale: locale === "en" ? "en" : "ar",
               });
               if (r?.error) {
+                if ("fields" in r && r.fields) setBad(r.fields);
                 const m: Record<string, [string, string]> = {
                   phone: ["رقم الهاتف غير صحيح", "Invalid phone"],
                   out_of_stock: ["في صنف مش متوفر بالكمية", "Not enough stock for an item"],
@@ -196,8 +218,8 @@ export function ManualOrderForm({ zones, original }: { zones: Zone[]; original: 
                 };
                 setError(t(...(m[r.error] ?? ["راجع البيانات", "Check the form"])));
               }
-            })
-          }
+            });
+          }}
         >
           {pending ? t("جارٍ الحفظ…", "Saving…") : t("إنشاء الطلب", "Create order")}
         </button>

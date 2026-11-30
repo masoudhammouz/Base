@@ -11,8 +11,10 @@ import { formatPrice } from "@/lib/utils";
 import { cartSavings, useFreshCart, wasPrice } from "../cart/cart-view";
 import { checkCoupon, placeOrder } from "../actions";
 import { Loader } from "@/custom/Loader";
+import { addressError, addressLabels, addressProblems, cityArea, type AddressField } from "@/lib/address";
 
-type Address = { id: number; label: string | null; zoneId: number | null; city: string | null; address: string };
+type Address = { id: number; label: string | null; zoneId: number | null; city: string | null; area: string | null; address: string };
+type FieldKey = "name" | "phone" | "zoneId" | AddressField;
 
 export function CheckoutForm({
   zones,
@@ -20,12 +22,15 @@ export function CheckoutForm({
   customer,
   addresses,
   initialZone,
+  citySuggestions = {},
 }: {
   zones: Zone[];
   currency: string;
   customer: { name: string; phone: string; email: string | null } | null;
   addresses: Address[];
   initialZone: number | null;
+  /** Cities from past orders per zone id (datalist; free text is still allowed). */
+  citySuggestions?: Record<number, string[]>;
 }) {
   const t = useT();
   const locale = useLocale();
@@ -39,6 +44,7 @@ export function CheckoutForm({
     altPhone: "",
     zoneId: first?.zoneId ?? initialZone ?? (zones.length === 1 ? zones[0].id : 0),
     city: first?.city ?? "",
+    area: first?.area ?? "",
     address: first?.address ?? "",
     note: "",
   });
@@ -49,9 +55,31 @@ export function CheckoutForm({
   const [error, setError] = useState("");
   const [errorCode, setErrorCode] = useState("");
   const [badFields, setBadFields] = useState<string[]>([]);
+  const L = addressLabels(t);
+  const fieldMsg = (k: string): string | null => {
+    if (!badFields.includes(k)) return null;
+    if (k === "city" || k === "area" || k === "address") return addressError(k, t);
+    if (k === "zoneId") return t("اختار منطقة التوصيل", "Select your delivery zone");
+    if (k === "name") return t("اكتب اسمك الكامل", "Enter your full name");
+    if (k === "phone") return t("رقم الهاتف غير صحيح", "Invalid phone number");
+    return null;
+  };
+  /** Error text under a field, linked with aria-describedby. */
+  const fieldNote = (k: FieldKey) => {
+    const m = fieldMsg(k);
+    return m ? (
+      <span id={`err-${k}`} className="block text-xs font-medium text-red-600">
+        {m}
+      </span>
+    ) : null;
+  };
+  const aria = (k: FieldKey) => (badFields.includes(k) ? { "aria-invalid": true, "aria-describedby": `err-${k}` } : {});
   const [pending, start] = useTransition();
-  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     setF((s) => ({ ...s, [k]: k === "zoneId" ? Number(e.target.value) : e.target.value }));
+    // Typing in a field clears its error.
+    setBadFields((b) => (b.includes(k) ? b.filter((x) => x !== k) : b));
+  };
 
   if (!cart.ready || !cart.checked) return <Loader locale={locale} size="md" />;
   if (!cart.items.length)
@@ -103,9 +131,16 @@ export function CheckoutForm({
     e.preventDefault();
     setError("");
     setBadFields([]);
-    if (!f.zoneId) {
-      setBadFields(["zoneId"]);
-      setError(t("اختار منطقة التوصيل", "Select your delivery area"));
+    // Same rules as the server (which checks again).
+    const bad: string[] = [];
+    if (f.name.trim().length < 2) bad.push("name");
+    if (f.phone.trim().length < 6) bad.push("phone");
+    if (!f.zoneId) bad.push("zoneId");
+    bad.push(...addressProblems(f));
+    if (bad.length) {
+      setBadFields(bad);
+      setError(t("في حقول ناقصة، شوف الملاحظات الحمرا", "Some fields need attention — see the notes in red"));
+      document.getElementById(bad[0] === "zoneId" ? "f-zone" : `f-${bad[0]}`)?.focus();
       return;
     }
     start(async () => {
@@ -137,6 +172,7 @@ export function CheckoutForm({
       setError(msgs[r.error] ?? msgs.invalid);
       setErrorCode(r.error);
       if (r.error === "phone") setBadFields(["phone"]);
+      if (r.error === "zone") setBadFields(["zoneId"]);
       if (r.error === "invalid" && Array.isArray(r.details)) setBadFields(r.details.map(String));
       if (r.error === "coupon") setCoupon(null);
     });
@@ -160,11 +196,13 @@ export function CheckoutForm({
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="space-y-1 text-sm sm:col-span-2">
               <span className="font-medium">{t("الاسم الكامل", "Full name")} *</span>
-              <input value={f.name} onChange={set("name")} required minLength={2} autoComplete="name" className={cls("name")} />
+              <input id="f-name" value={f.name} onChange={set("name")} autoComplete="name" className={cls("name")} {...aria("name")} />
+              {fieldNote("name")}
             </label>
             <label className="space-y-1 text-sm">
               <span className="font-medium">{t("رقم الهاتف", "Phone")} *</span>
-              <input value={f.phone} onChange={set("phone")} required type="tel" inputMode="tel" autoComplete="tel" dir="ltr" placeholder="059xxxxxxx" className={cls("phone")} />
+              <input id="f-phone" value={f.phone} onChange={set("phone")} type="tel" inputMode="tel" autoComplete="tel" dir="ltr" placeholder="059xxxxxxx" className={cls("phone")} {...aria("phone")} />
+              {fieldNote("phone")}
             </label>
             <label className="space-y-1 text-sm">
               <span className="font-medium">{t("رقم إضافي (اختياري)", "Alternative phone (optional)")}</span>
@@ -181,15 +219,20 @@ export function CheckoutForm({
                 <button
                   key={a.id}
                   type="button"
-                  onClick={() => setF((s) => ({ ...s, zoneId: a.zoneId ?? s.zoneId, city: a.city ?? "", address: a.address }))}
-                  className={`rounded-lg border px-3 py-2 text-start text-xs ${f.address === a.address ? "border-primary bg-primary/5" : ""}`}
+                  onClick={() => {
+                    setF((s) => ({ ...s, zoneId: a.zoneId ?? s.zoneId, city: a.city ?? "", area: a.area ?? "", address: a.address }));
+                    setBadFields([]);
+                  }}
+                  className={`min-h-11 rounded-lg border px-3 py-2 text-start text-xs ${f.address === a.address && f.city === (a.city ?? "") ? "border-primary bg-primary/5" : ""}`}
                 >
-                  <b>{a.label || a.city}</b>
+                  <b>{a.label || cityArea(a) || a.city}</b>
                   <span className="block max-w-48 truncate text-neutral-500">{a.address}</span>
                 </button>
               ))}
             </div>
           )}
+          <fieldset id="f-zone" tabIndex={-1} className="space-y-1" {...aria("zoneId")}>
+          <legend className="mb-2 text-sm font-medium">{L.zone} *</legend>
           <div className="grid gap-3 sm:grid-cols-3">
             {zones.map((z) => (
               <label key={z.id} className={`flex cursor-pointer flex-col rounded-xl border p-3 text-sm ${f.zoneId === z.id ? "border-primary bg-primary/5" : ""} ${badFields.includes("zoneId") ? "border-red-400" : ""}`}>
@@ -204,18 +247,41 @@ export function CheckoutForm({
               </label>
             ))}
           </div>
-          <div className="grid gap-4 sm:grid-cols-3">
+          {fieldNote("zoneId")}
+          </fieldset>
+          <div className="grid gap-4 sm:grid-cols-2">
             <label className="space-y-1 text-sm">
-              <span className="font-medium">{t("المدينة / البلدة", "City / town")}</span>
-              <input value={f.city} onChange={set("city")} autoComplete="address-level2" className="input" />
+              <span className="font-medium">{L.city} *</span>
+              <input
+                id="f-city"
+                value={f.city}
+                onChange={set("city")}
+                list="city-suggestions"
+                autoComplete="address-level2"
+                enterKeyHint="next"
+                className={cls("city")}
+                {...aria("city")}
+              />
+              <datalist id="city-suggestions">
+                {(citySuggestions[f.zoneId] ?? []).map((c) => (
+                  <option key={c} value={c} />
+                ))}
+              </datalist>
+              {fieldNote("city")}
+            </label>
+            <label className="space-y-1 text-sm">
+              <span className="font-medium">{L.area} *</span>
+              <input id="f-area" value={f.area} onChange={set("area")} autoComplete="address-level3" enterKeyHint="next" className={cls("area")} {...aria("area")} />
+              {fieldNote("area")}
             </label>
             <label className="space-y-1 text-sm sm:col-span-2">
-              <span className="font-medium">{t("العنوان بالتفصيل", "Full address")} *</span>
-              <input value={f.address} onChange={set("address")} required minLength={3} autoComplete="street-address" placeholder={t("الحي، الشارع، علامة مميزة", "Area, street, landmark")} className={cls("address")} />
+              <span className="font-medium">{L.address} *</span>
+              <input id="f-address" value={f.address} onChange={set("address")} autoComplete="street-address" placeholder={L.addressHint} className={cls("address")} {...aria("address")} />
+              {fieldNote("address")}
             </label>
           </div>
           <label className="block space-y-1 text-sm">
-            <span className="font-medium">{t("ملاحظة للطلب (اختياري)", "Order note (optional)")}</span>
+            <span className="font-medium">{L.notes}</span>
             <textarea value={f.note} onChange={set("note")} rows={2} className="input" />
           </label>
           {customer && (

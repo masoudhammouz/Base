@@ -3,11 +3,13 @@ import { setRequestLocale } from "next-intl/server";
 import { db, schema } from "@/db";
 import { getShippingZones } from "@/lib/catalog";
 import { tr } from "@/lib/t";
+import { ADDRESS_MIN, addressError, addressLabels, cityArea, type AddressField } from "@/lib/address";
 import { AccountShell, requireCustomerPage } from "@/components/store/account-shell";
 import { deleteAddress, saveAddress } from "../../actions";
 
-export default async function AddressesPage({ params }: PageProps<"/[locale]/account/addresses">) {
+export default async function AddressesPage({ params, searchParams }: PageProps<"/[locale]/account/addresses">) {
   const { locale } = await params;
+  const sp = await searchParams;
   setRequestLocale(locale);
   const t = tr(locale);
   const customer = await requireCustomerPage(locale, "/account/addresses");
@@ -15,6 +17,11 @@ export default async function AddressesPage({ params }: PageProps<"/[locale]/acc
     db.query.customerAddresses.findMany({ where: eq(schema.customerAddresses.customerId, customer.id), with: { zone: true }, orderBy: [desc(schema.customerAddresses.createdAt)] }),
     getShippingZones(),
   ]);
+
+  const L = addressLabels(t);
+  const bad = new Set(String(sp.error ?? "").split(",").filter(Boolean));
+  const note = (k: AddressField | "zoneId") =>
+    bad.has(k) ? <span className="block text-xs font-medium text-red-600">{k === "zoneId" ? t("اختار منطقة التوصيل", "Select your delivery zone") : addressError(k, t)}</span> : null;
 
   return (
     <AccountShell locale={locale} active="addresses" customer={customer}>
@@ -26,7 +33,7 @@ export default async function AddressesPage({ params }: PageProps<"/[locale]/acc
               <div>
                 {a.label && <p className="font-semibold">{a.label}</p>}
                 <p>
-                  {a.zone ? (locale === "ar" ? a.zone.nameAr : a.zone.nameEn) : ""} {a.city ? `— ${a.city}` : ""}
+                  {[a.zone ? (locale === "ar" ? a.zone.nameAr : a.zone.nameEn) : "", cityArea(a)].filter(Boolean).join(" — ")}
                 </p>
                 <p className="text-neutral-600">{a.address}</p>
               </div>
@@ -42,15 +49,32 @@ export default async function AddressesPage({ params }: PageProps<"/[locale]/acc
           <input type="hidden" name="locale" value={locale} />
           <p className="font-semibold">{t("عنوان جديد", "New address")}</p>
           <input name="label" placeholder={t("اسم العنوان (البيت، الشغل…)", "Label (Home, Work…)")} className="input" />
-          <select name="zoneId" className="input" required>
-            {zones.map((z) => (
-              <option key={z.id} value={z.id}>
-                {locale === "ar" ? z.nameAr : z.nameEn}
-              </option>
-            ))}
-          </select>
-          <input name="city" placeholder={t("المدينة", "City")} className="input" />
-          <input name="address" required minLength={3} placeholder={t("العنوان بالتفصيل", "Full address")} className="input" />
+          <label className="block space-y-1 text-sm">
+            <span className="font-medium">{L.zone} *</span>
+            <select name="zoneId" className="input" required>
+              {zones.map((z) => (
+                <option key={z.id} value={z.id}>
+                  {locale === "ar" ? z.nameAr : z.nameEn}
+                </option>
+              ))}
+            </select>
+            {note("zoneId")}
+          </label>
+          <label className="block space-y-1 text-sm">
+            <span className="font-medium">{L.city} *</span>
+            <input name="city" required minLength={ADDRESS_MIN.city} autoComplete="address-level2" className="input" aria-invalid={bad.has("city") || undefined} />
+            {note("city")}
+          </label>
+          <label className="block space-y-1 text-sm">
+            <span className="font-medium">{L.area} *</span>
+            <input name="area" required minLength={ADDRESS_MIN.area} autoComplete="address-level3" className="input" aria-invalid={bad.has("area") || undefined} />
+            {note("area")}
+          </label>
+          <label className="block space-y-1 text-sm">
+            <span className="font-medium">{L.address} *</span>
+            <input name="address" required minLength={ADDRESS_MIN.address} autoComplete="street-address" placeholder={L.addressHint} className="input" aria-invalid={bad.has("address") || undefined} />
+            {note("address")}
+          </label>
           <button className="btn-primary">{t("حفظ", "Save")}</button>
         </form>
       </div>

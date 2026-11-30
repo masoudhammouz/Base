@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
-import { eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { setRequestLocale } from "next-intl/server";
 import { db, schema } from "@/db";
 import { getShippingZones } from "@/lib/catalog";
 import { getCurrentCustomer } from "@/lib/customer-auth";
+import { getCitySuggestions } from "@/lib/address-suggestions";
 import { getSettings } from "@/lib/settings";
 import { tr } from "@/lib/t";
 import { CheckoutForm } from "./checkout-form";
@@ -17,12 +18,13 @@ export default async function CheckoutPage({ params, searchParams }: PageProps<"
   const { locale } = await params;
   const sp = await searchParams;
   setRequestLocale(locale);
-  const [s, zones, customer] = await Promise.all([getSettings(), getShippingZones(), getCurrentCustomer()]);
+  const [s, zones, customer, cities] = await Promise.all([getSettings(), getShippingZones(), getCurrentCustomer(), getCitySuggestions()]);
   const addresses = customer
     ? await db
-        .select({ id: schema.customerAddresses.id, label: schema.customerAddresses.label, zoneId: schema.customerAddresses.shippingZoneId, city: schema.customerAddresses.city, address: schema.customerAddresses.address })
+        .select({ id: schema.customerAddresses.id, label: schema.customerAddresses.label, zoneId: schema.customerAddresses.shippingZoneId, city: schema.customerAddresses.city, area: schema.customerAddresses.area, address: schema.customerAddresses.address })
         .from(schema.customerAddresses)
         .where(eq(schema.customerAddresses.customerId, customer.id))
+        .orderBy(desc(schema.customerAddresses.isDefault), desc(schema.customerAddresses.createdAt))
     : [];
 
   return (
@@ -34,6 +36,7 @@ export default async function CheckoutPage({ params, searchParams }: PageProps<"
         customer={customer ? { name: customer.name, phone: customer.phone, email: customer.email } : null}
         addresses={addresses}
         initialZone={Number(sp.zone) || null}
+        citySuggestions={cities}
       />
     </div>
   );

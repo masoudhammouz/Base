@@ -36,7 +36,7 @@ export async function GET(req: Request) {
       .orderBy(desc(schema.orders.createdAt))
       .limit(20000);
     body = csv([
-      ["order", "date", "status", "source", "customer", "phone", "zone", "city", "address", "subtotal", "discount", "shipping", "total", "coupon", "tracking", "cod_collected"],
+      ["order", "date", "status", "source", "customer", "phone", "zone", "city", "area", "address", "subtotal", "discount", "shipping", "total", "coupon", "tracking", "cod_collected"],
       ...rows.map(({ o, zone }) => [
         o.orderNumber,
         o.createdAt.toISOString(),
@@ -46,6 +46,7 @@ export async function GET(req: Request) {
         o.phone,
         zone,
         o.city,
+        o.area,
         o.address,
         o.subtotal,
         o.discount,

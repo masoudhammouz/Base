@@ -69,7 +69,7 @@ First store: **Base** (بيس).
   share link with OG image; WhatsApp "ask about this product"; related products.
 - Search with live suggestions (Arabic & English names, SKU).
 - Cart (persisted in the browser), zone-based delivery fee, coupon code, free-shipping progress.
-- Checkout (single page): name, phone, alt phone, zone, city, address, note; account holders get saved addresses.
+- Checkout (single page): name, phone, alt phone, delivery zone, and a **required address**: city / town (datalist of cities from past orders in that zone; free text allowed), neighbourhood / area, address details (street, building, landmark, ≥ 5 chars); delivery notes optional. Validated on the server with zod (`src/lib/address.ts`, the same rules for saved addresses and the admin manual / exchange order form), with an error next to each field. Account holders get saved addresses (pre-filled). Orders placed before `area` existed keep their whole address in "address details".
   Server re-validates stock & prices inside a transaction.
 - Order confirmation (order number, summary, WhatsApp button) and order tracking (order number + phone, or from account).
 - Customer account: register/login (phone or email + password), orders & statuses, addresses, in-site notifications

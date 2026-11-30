@@ -44,10 +44,10 @@ export default async function PrintOrderPage({ params }: PageProps<"/[locale]/ad
           </div>
           <div>
             <p className="text-xs text-neutral-500">العنوان</p>
-            <p className="font-bold">
-              {order.zone?.nameAr} — {order.city}
-            </p>
+            <p className="font-bold">{[order.zone?.nameAr, order.city].filter(Boolean).join(" — ")}</p>
+            {order.area && <p className="font-bold">الحي: {order.area}</p>}
             <p>{order.address}</p>
+            {order.customerNote && <p className="mt-1 text-sm">ملاحظات التوصيل: {order.customerNote}</p>}
           </div>
         </div>
         <p className="mt-3 text-xs text-neutral-500">

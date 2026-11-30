@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { addressLine, cityArea } from "@/lib/address";
 import { asc, desc, eq, sql } from "drizzle-orm";
 import { setRequestLocale } from "next-intl/server";
 import { db, schema } from "@/db";
@@ -61,7 +62,7 @@ export default async function OrderAdminPage({ params, searchParams }: PageProps
   const site = process.env.NEXT_PUBLIC_SITE_URL ?? "";
   const trackUrl = `${site}/${order.locale}/orders/${order.orderNumber}?t=${orderToken(order.id)}`;
   const itemsText = order.items.map((i) => `• ${i.productNameAr} (${i.variantLabelAr ?? ""}) × ${i.quantity}`).join("\n");
-  const waMsg = `مرحبا ${order.customerName} 👋\nمعك ${s.storeNameAr}. بنأكد طلبك رقم #${order.orderNumber}:\n${itemsText}\nالمجموع مع التوصيل: ${order.total} ₪ (الدفع عند الاستلام)\nالعنوان: ${order.zone?.nameAr ?? ""} - ${order.city ?? ""} - ${order.address}\nتأكد الطلب؟\nتتبع الطلب: ${trackUrl}`;
+  const waMsg = `مرحبا ${order.customerName} 👋\nمعك ${s.storeNameAr}. بنأكد طلبك رقم #${order.orderNumber}:\n${itemsText}\nالمجموع مع التوصيل: ${order.total} ₪ (الدفع عند الاستلام)\nالعنوان: ${addressLine(order, order.zone?.nameAr)}\nتأكد الطلب؟\nتتبع الطلب: ${trackUrl}`;
   const next = TRANSITIONS[order.status];
 
   return (
@@ -262,10 +263,10 @@ export default async function OrderAdminPage({ params, searchParams }: PageProps
                 {order.altPhone && ` · ${order.altPhone}`}
               </p>
               <p>
-                {pick(order.zone ?? { nameAr: "", nameEn: "" }, "name", locale)}
-                {order.city && ` — ${order.city}`}
+                {[pick(order.zone ?? { nameAr: "", nameEn: "" }, "name", locale), cityArea(order)].filter(Boolean).join(" — ")}
               </p>
               <p>{order.address}</p>
+              {!order.area && <p className="text-xs text-neutral-400">{t("طلب قديم: العنوان كامل بسطر واحد", "Older order: the whole address is on one line")}</p>}
               {order.customerNote && <p className="mt-2 rounded-lg bg-neutral-50 p-2">📝 {order.customerNote}</p>}
               <p className="pt-2 text-xs text-neutral-500">
                 {t("عدد طلباته", "Orders")}: {customerStats[0]?.n ?? 0}

@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { addressLine } from "@/lib/address";
 import { revalidatePath } from "next/cache";
 import { desc, eq } from "drizzle-orm";
 import { setRequestLocale } from "next-intl/server";
@@ -118,7 +119,7 @@ export default async function CustomerPage({ params }: PageProps<"/[locale]/admi
               <ul className="space-y-2 text-sm">
                 {customer.addresses.map((a) => (
                   <li key={a.id}>
-                    {a.zone ? (locale === "ar" ? a.zone.nameAr : a.zone.nameEn) : ""} {a.city} — {a.address}
+                    {addressLine(a, a.zone ? (locale === "ar" ? a.zone.nameAr : a.zone.nameEn) : null)}
                   </li>
                 ))}
               </ul>

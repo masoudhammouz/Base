@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { addressFields } from "@/lib/address";
 import { headers } from "next/headers";
 import { and, desc, eq, ilike, or, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -86,9 +87,9 @@ const CheckoutSchema = z.object({
   phone: z.string().trim().min(6).max(32),
   altPhone: z.string().trim().max(32).optional(),
   email: z.string().trim().max(160).optional(),
-  zoneId: z.number().int(),
-  city: z.string().trim().max(120).optional(),
-  address: z.string().trim().min(3).max(500),
+  zoneId: z.number().int().positive(),
+  // Delivery address: city, area and details are required (src/lib/address.ts).
+  ...addressFields,
   note: z.string().trim().max(1000).optional(),
   couponCode: z.string().trim().max(40).optional(),
   saveAddress: z.boolean().optional(),
@@ -113,11 +114,12 @@ export async function placeOrder(input: z.infer<typeof CheckoutSchema>): Promise
       source: "website",
     });
     if (customer && d.saveAddress) {
+      const A = schema.customerAddresses;
       const exists = await db.query.customerAddresses.findFirst({
-        where: and(eq(schema.customerAddresses.customerId, customer.id), eq(schema.customerAddresses.address, d.address)),
+        where: and(eq(A.customerId, customer.id), eq(A.address, d.address), eq(A.city, d.city), eq(A.area, d.area)),
       });
       if (!exists) {
-        await db.insert(schema.customerAddresses).values({ customerId: customer.id, shippingZoneId: d.zoneId, city: d.city || null, address: d.address });
+        await db.insert(A).values({ customerId: customer.id, shippingZoneId: d.zoneId, city: d.city, area: d.area, address: d.address });
       }
     }
     return { ok: true, url: `/${d.locale}/orders/${order.orderNumber}?t=${token}&new=1` };
@@ -217,18 +219,27 @@ async function requireCustomer(locale: string) {
   return c;
 }
 
+const SavedAddressSchema = z.object({
+  label: z.string().trim().max(60).optional(),
+  zoneId: z.coerce.number().int().positive(),
+  ...addressFields,
+});
+
 export async function saveAddress(fd: FormData) {
   const locale = fd.get("locale") === "en" ? "en" : "ar";
   const c = await requireCustomer(locale);
-  const address = String(fd.get("address") ?? "").trim().slice(0, 500);
-  const zoneId = Number(fd.get("zoneId")) || null;
-  if (address.length < 3) redirect(`/${locale}/account/addresses?error=1`);
+  const d = SavedAddressSchema.safeParse(Object.fromEntries(fd));
+  if (!d.success) {
+    const bad = [...new Set(d.error.issues.map((i) => String(i.path[0])))].join(",");
+    redirect(`/${locale}/account/addresses?error=${encodeURIComponent(bad)}`);
+  }
   await db.insert(schema.customerAddresses).values({
     customerId: c.id,
-    label: String(fd.get("label") ?? "").slice(0, 60) || null,
-    shippingZoneId: zoneId,
-    city: String(fd.get("city") ?? "").slice(0, 120) || null,
-    address,
+    label: d.data.label || null,
+    shippingZoneId: d.data.zoneId,
+    city: d.data.city,
+    area: d.data.area,
+    address: d.data.address,
   });
   redirect(`/${locale}/account/addresses`);
 }

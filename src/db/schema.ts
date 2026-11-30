@@ -438,6 +438,9 @@ export const customerAddresses = pgTable("customer_addresses", {
   label: varchar("label", { length: 60 }),
   shippingZoneId: integer("shipping_zone_id").references(() => shippingZones.id, { onDelete: "set null" }),
   city: varchar("city", { length: 120 }),
+  /** Neighbourhood / area (الحي / المنطقة). Required at checkout; empty on orders placed before it existed. */
+  area: varchar("area", { length: 120 }),
+  /** Address details: street, building, landmark (older orders: the whole address text). */
   address: text("address").notNull(),
   isDefault: boolean("is_default").notNull().default(false),
   createdAt: timestamps.createdAt,
@@ -510,6 +513,9 @@ export const orders = pgTable("orders", {
   altPhone: varchar("alt_phone", { length: 32 }),
   shippingZoneId: integer("shipping_zone_id").references(() => shippingZones.id, { onDelete: "set null" }),
   city: varchar("city", { length: 120 }),
+  /** Neighbourhood / area (الحي / المنطقة). Required at checkout; empty on orders placed before it existed. */
+  area: varchar("area", { length: 120 }),
+  /** Address details: street, building, landmark (older orders: the whole address text). */
   address: text("address").notNull(),
   customerNote: text("customer_note"),
   internalNote: text("internal_note"),

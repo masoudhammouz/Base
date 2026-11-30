@@ -31,6 +31,7 @@ export async function NewOrderPage({ locale, exchangeOf }: { locale: string; exc
                 altPhone: original.altPhone ?? "",
                 zoneId: original.shippingZoneId ?? 0,
                 city: original.city ?? "",
+                area: original.area ?? "",
                 address: original.address,
                 note: original.exchangeRequestNote ?? "",
                 items: original.items.map((i) => ({

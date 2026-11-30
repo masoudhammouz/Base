@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { addressFields } from "@/lib/address";
 import { redirect } from "next/navigation";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
@@ -71,9 +72,9 @@ const ManualSchema = z.object({
   name: z.string().trim().min(2).max(160),
   phone: z.string().trim().min(6).max(32),
   altPhone: z.string().trim().max(32).optional(),
-  zoneId: z.number().int(),
-  city: z.string().trim().max(120).optional(),
-  address: z.string().trim().min(2).max(500),
+  zoneId: z.number().int().positive(),
+  // Same required address as checkout (city, area, details ≥ 5).
+  ...addressFields,
   note: z.string().trim().max(1000).optional(),
   internalNote: z.string().trim().max(1000).optional(),
   source: z.enum(["website", "instagram", "whatsapp", "other"]),
@@ -88,7 +89,7 @@ const ManualSchema = z.object({
 export async function createManualOrder(input: z.infer<typeof ManualSchema>) {
   const user = await requireUser("staff");
   const parsed = ManualSchema.safeParse(input);
-  if (!parsed.success) return { error: "invalid" as const };
+  if (!parsed.success) return { error: "invalid" as const, fields: [...new Set(parsed.error.issues.map((i) => String(i.path[0])))] };
   const d = parsed.data;
 
   // Exchange: value of the returned items is credited as a discount.
@@ -113,6 +114,7 @@ export async function createManualOrder(input: z.infer<typeof ManualSchema>) {
       altPhone: d.altPhone,
       zoneId: d.zoneId,
       city: d.city,
+      area: d.area,
       address: d.address,
       note: d.note,
       internalNote: d.internalNote || (d.exchangeOfOrderId ? `تبديل للطلب / exchange of #${d.exchangeOfOrderId}` : null),

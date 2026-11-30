@@ -1,4 +1,5 @@
 import { asc, eq } from "drizzle-orm";
+import { cityArea } from "@/lib/address";
 import { db, schema } from "@/db";
 import { STATUS_LABELS } from "@/lib/orders";
 import { formatDate, formatPrice } from "@/lib/utils";
@@ -119,8 +120,7 @@ export async function OrderDetails({
           {order.phone}
         </p>
         <p>
-          {order.zone ? (locale === "ar" ? order.zone.nameAr : order.zone.nameEn) : ""}
-          {order.city ? ` — ${order.city}` : ""}
+          {[order.zone ? (locale === "ar" ? order.zone.nameAr : order.zone.nameEn) : "", cityArea(order)].filter(Boolean).join(" — ")}
         </p>
         <p>{order.address}</p>
       </div>
