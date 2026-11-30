@@ -8,7 +8,9 @@ import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { adminAction, UserError, zf, type ActionState } from "@/lib/action";
 import { invalidate } from "@/lib/cache";
-import { coversSql, expandCategories } from "@/lib/sales";
+import { coversSql, expandCategories, productsInCollections } from "@/lib/sales";
+import { ruleFilters } from "@/lib/sale-match";
+import { loadSleeve } from "@/lib/sleeve-db";
 import { fromLocalInput } from "@/lib/tz";
 
 const ids = (fd: FormData, key: string) =>
@@ -31,7 +33,9 @@ const SaleSchema = z.object({
   startsAt: z.string().trim(),
   endsAt: z.string().trim(),
   isActive: zf.bool,
-  scope: z.enum(["all", "categories", "products"]),
+  /** Form only: "all" = whole store, "filter" = the chosen categories / collections / products. */
+  scope: z.enum(["all", "filter"]),
+  sleeve: z.enum(["", "short", "long"]).default(""),
   badgeAr: zf.optional(40),
   badgeEn: zf.optional(40),
 });
@@ -55,11 +59,15 @@ export const saveSale = adminAction("admin", SaleSchema, async (d, _user, fd): P
   if (d.endsAt && !endsAt) return { ok: false, errors: { endsAt: "تاريخ غير صحيح / Invalid date" } };
   if (endsAt && endsAt <= startsAt) return { ok: false, errors: { endsAt: "لازم بعد البداية / Must be after the start" } };
 
-  const categoryIds = d.scope === "categories" ? ids(fd, "categoryIds") : [];
-  const productIds = d.scope === "products" ? ids(fd, "productIds") : [];
+  // Filters: OR inside each list, AND between lists (lib/sale-match.ts). Whole store = no list.
+  const filtered = d.scope === "filter";
+  const categoryIds = filtered ? ids(fd, "categoryIds") : [];
+  const collectionIds = filtered ? ids(fd, "collectionIds") : [];
+  const productIds = filtered ? ids(fd, "productIds") : [];
   const excludedProductIds = ids(fd, "excludedProductIds");
-  if (d.scope === "categories" && !categoryIds.length) return { ok: false, errors: { scope: "اختار تصنيف واحد على الأقل / Pick at least one category" } };
-  if (d.scope === "products" && !productIds.length) return { ok: false, errors: { scope: "اختار منتج واحد على الأقل / Pick at least one product" } };
+  if (filtered && !categoryIds.length && !collectionIds.length && !productIds.length) {
+    return { ok: false, errors: { scope: "اختار تصنيف أو مجموعة أو منتج واحد على الأقل / Pick at least one category, collection or product" } };
+  }
 
   const values = {
     nameAr: d.nameAr,
@@ -69,9 +77,10 @@ export const saveSale = adminAction("admin", SaleSchema, async (d, _user, fd): P
     startsAt,
     endsAt,
     isActive: d.isActive,
-    scope: d.scope,
     categoryIds,
+    collectionIds,
     productIds,
+    sleeve: d.sleeve || null,
     excludedProductIds,
     badgeAr: d.badgeAr,
     badgeEn: d.badgeEn,
@@ -91,9 +100,10 @@ export const saveSale = adminAction("admin", SaleSchema, async (d, _user, fd): P
 });
 
 const PreviewSchema = z.object({
-  scope: z.enum(["all", "categories", "products"]),
   categoryIds: z.array(z.number().int()).max(2000),
+  collectionIds: z.array(z.number().int()).max(2000),
   productIds: z.array(z.number().int()).max(2000),
+  sleeve: z.enum(["short", "long"]).nullable(),
   excludedProductIds: z.array(z.number().int()).max(2000),
 });
 
@@ -102,13 +112,20 @@ export async function previewSale(input: z.infer<typeof PreviewSchema>): Promise
   await requireUser("admin");
   const d = PreviewSchema.parse(input);
   const p = schema.products;
+  // Same rule as the storefront (pass [] for "whole store").
+  const [cats, members, sleeve] = await Promise.all([expandCategories(d.categoryIds), productsInCollections(d.collectionIds), loadSleeve()]);
   const rule = {
-    scope: d.scope,
-    categoryIds: d.scope === "categories" ? await expandCategories(d.categoryIds) : [],
-    productIds: d.scope === "products" ? d.productIds : [],
+    ...ruleFilters(
+      d,
+      () => cats,
+      (cs) => cs.flatMap((c) => members.get(c) ?? []),
+    ),
+    sleeve: d.sleeve,
+    longSleeveIds: sleeve?.long.map((l) => l.id) ?? [],
     excludedProductIds: d.excludedProductIds,
   };
-  const cond = coversSql(rule, p.id, p.categoryId);
+  // A product counts when some active variant gets the sale (sleeve filter).
+  const cond = coversSql(rule, p.id, p.categoryId, "any-variant");
   const [row] = await db
     .select({
       total: sql<number>`count(*)::int`,

@@ -62,7 +62,8 @@ export async function priceLines(lines: CartLine[]): Promise<{ lines: PricedLine
       continue;
     }
     const regular = v.price ?? v.product.price;
-    const best = bestSale(rules, v.productId, v.product.categoryId, toNumber(regular));
+    // Per variant: a sale can target one sleeve (lib/sale-match.ts).
+    const best = bestSale(rules, v.productId, v.product.categoryId, toNumber(regular), v.options.map((o) => o.attributeValueId));
     const unit = best ? money(best.price) : regular;
     const qty = Math.max(1, Math.min(99, Math.floor(l.qty)));
     const labels = variantLabels(v.options);

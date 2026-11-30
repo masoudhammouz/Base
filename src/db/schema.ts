@@ -84,7 +84,6 @@ export const orderSource = pgEnum("order_source", ["website", "instagram", "what
 export const couponType = pgEnum("coupon_type", ["percent", "fixed", "free_shipping"]);
 export const stocktakeStatus = pgEnum("stocktake_status", ["open", "closed"]);
 export const saleDiscountType = pgEnum("sale_discount_type", ["percent", "fixed"]);
-export const saleScope = pgEnum("sale_scope", ["all", "categories", "products"]);
 
 /* ───────────────────────── Store settings (single row) ───────────────────────── */
 
@@ -498,11 +497,19 @@ export const sales = pgTable("sales", {
   /** null → runs until switched off. */
   endsAt: timestamp("ends_at", { withTimezone: true }),
   isActive: boolean("is_active").notNull().default(true),
-  scope: saleScope("scope").notNull().default("all"),
-  /** scope = categories (their sub-categories are included automatically). */
+  /*
+   * What it covers (lib/sale-match.ts). Each list is a filter; an empty list =
+   * not used. Any match inside one filter (OR), every used filter must match
+   * (AND). No filter used = the whole store.
+   */
+  /** Categories (their sub-categories are included automatically). */
   categoryIds: integer("category_ids").array().notNull().default(sql`'{}'::integer[]`),
-  /** scope = products */
+  /** Collections (seasons, drops…): products in any of them. */
+  collectionIds: integer("collection_ids").array().notNull().default(sql`'{}'::integer[]`),
+  /** Specific products. */
   productIds: integer("product_ids").array().notNull().default(sql`'{}'::integer[]`),
+  /** "short" | "long" | null (both). Per variant; no sleeve value = short (lib/sleeve.ts). */
+  sleeve: varchar("sleeve", { length: 5 }),
   excludedProductIds: integer("excluded_product_ids").array().notNull().default(sql`'{}'::integer[]`),
   /** Optional badge; empty → "-20%" / "-15₪". */
   badgeAr: varchar("badge_ar", { length: 40 }),

@@ -107,6 +107,7 @@ First store: **Base** (بيس).
 - Customers: profile, orders, total spent, notes, **blocklist** (warn on new orders).
 - Back-in-stock requests list (notify when restocked).
 - Coupons: percent / fixed / free shipping, min order, expiry, usage limit.
+- Sales (automatic discounts, `src/lib/sale-match.ts` + `sales.ts`): percent / fixed, start/end. Covers the whole store or any mix of categories (sub-categories included), collections and specific products — OR inside one filter, AND between filters — plus an optional sleeve (short / long, per variant; product-level prices = short), minus excluded products. Biggest discount wins (never stacked), computed at request time in JS and SQL (same rule as checkout). Admin shows a live «هذا التخفيض رح يشمل X منتج» and a scope summary («موسم 24/25 · نسخة لاعب»).
 - Banners, static pages.
 - Reports: sales by period & source, profit (owner/admin), best sellers by product/size/color, stock value; CSV export.
 - Users: owner adds admins/staff, disables accounts, resets passwords.

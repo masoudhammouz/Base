@@ -9,6 +9,7 @@ import { SALE_STATUS, saleStatus } from "@/lib/sale-status";
 import { tr } from "@/lib/t";
 import { toLocalInput } from "@/lib/tz";
 import { Badge, PageHeader } from "@/components/ui";
+import { loadSleeve } from "@/lib/sleeve-db";
 import { SaleForm } from "../sale-form";
 
 export default async function SaleEditPage({ params }: PageProps<"/[locale]/admin/sales/[id]">) {
@@ -21,17 +22,22 @@ export default async function SaleEditPage({ params }: PageProps<"/[locale]/admi
   const sale = isNew || !/^\d+$/.test(id) ? null : await db.query.sales.findFirst({ where: eq(schema.sales.id, Number(id)) });
   if (!isNew && !sale) notFound();
 
-  const [s, categories, products] = await Promise.all([
+  const [s, categories, collections, products, sleeve] = await Promise.all([
     getSettings(),
     db
       .select({ id: schema.categories.id, nameAr: schema.categories.nameAr, nameEn: schema.categories.nameEn, parentId: schema.categories.parentId })
       .from(schema.categories)
       .orderBy(asc(schema.categories.sortOrder), asc(schema.categories.id)),
     db
+      .select({ id: schema.collections.id, nameAr: schema.collections.nameAr, nameEn: schema.collections.nameEn, isActive: schema.collections.isActive })
+      .from(schema.collections)
+      .orderBy(asc(schema.collections.sortOrder), asc(schema.collections.id)),
+    db
       .select({ id: schema.products.id, nameAr: schema.products.nameAr, nameEn: schema.products.nameEn, status: schema.products.status, price: schema.products.price })
       .from(schema.products)
       .where(ne(schema.products.status, "archived"))
       .orderBy(asc(schema.products.nameEn)),
+    loadSleeve(),
   ]);
   const st = sale ? SALE_STATUS[saleStatus(sale)] : null;
 
@@ -45,7 +51,9 @@ export default async function SaleEditPage({ params }: PageProps<"/[locale]/admi
         currency={s.currencyCode}
         defaultStart={toLocalInput(new Date())}
         categories={categories}
+        collections={collections}
         products={products}
+        hasSleeve={!!sleeve}
         sale={
           sale
             ? {
@@ -57,9 +65,10 @@ export default async function SaleEditPage({ params }: PageProps<"/[locale]/admi
                 startsAt: toLocalInput(sale.startsAt),
                 endsAt: toLocalInput(sale.endsAt),
                 isActive: sale.isActive,
-                scope: sale.scope,
                 categoryIds: sale.categoryIds,
+                collectionIds: sale.collectionIds,
                 productIds: sale.productIds,
+                sleeve: sale.sleeve === "short" || sale.sleeve === "long" ? sale.sleeve : "",
                 excludedProductIds: sale.excludedProductIds,
                 badgeAr: sale.badgeAr ?? "",
                 badgeEn: sale.badgeEn ?? "",

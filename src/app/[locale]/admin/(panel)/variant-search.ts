@@ -50,7 +50,7 @@ export async function searchVariants(q: string): Promise<VariantHit[]> {
   return variants.map((vv) => {
     const l = variantLabels(vv.options);
     const regular = variantPrice(vv, vv.product);
-    const best = bestSale(rules, vv.productId, vv.product.categoryId, Number(regular));
+    const best = bestSale(rules, vv.productId, vv.product.categoryId, Number(regular), vv.options.map((o) => o.attributeValueId));
     return {
       id: vv.id,
       sku: vv.sku,

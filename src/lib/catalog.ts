@@ -603,7 +603,7 @@ export async function getProduct(slug: string) {
     salePrice: base ? base.price.toFixed(2) : null,
     sale: base?.sale ?? null,
     variants: product.variants.map((x) => {
-      const best = bestSale(rules, product.id, product.categoryId, Number(x.price));
+      const best = bestSale(rules, product.id, product.categoryId, Number(x.price), x.valueIds);
       return { ...x, salePrice: best ? best.price.toFixed(2) : null, sale: best?.sale ?? null };
     }),
   };

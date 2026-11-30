@@ -78,6 +78,20 @@
       "when": 1796032213847,
       "tag": "0010_size_assistant",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796038229596,
+      "tag": "0011_sale_filters",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796038243810,
+      "tag": "0012_sale_drop_scope",
+      "breakpoints": true
     }
   ]
 }

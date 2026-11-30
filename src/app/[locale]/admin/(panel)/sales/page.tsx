@@ -19,7 +19,29 @@ export default async function SalesPage({ params, searchParams }: PageProps<"/[l
   await requirePageUser(locale, "admin");
   const t = tr(locale);
   const s = await getSettings();
-  const sales = await db.select().from(schema.sales).orderBy(desc(schema.sales.createdAt));
+  const [sales, cats, cols, prods] = await Promise.all([
+    db.select().from(schema.sales).orderBy(desc(schema.sales.createdAt)),
+    db.select({ id: schema.categories.id, nameAr: schema.categories.nameAr, nameEn: schema.categories.nameEn }).from(schema.categories),
+    db.select({ id: schema.collections.id, nameAr: schema.collections.nameAr, nameEn: schema.collections.nameEn }).from(schema.collections),
+    db.select({ id: schema.products.id, nameAr: schema.products.nameAr, nameEn: schema.products.nameEn }).from(schema.products),
+  ]);
+  const names = (list: { id: number; nameAr: string; nameEn: string }[]) => new Map(list.map((x) => [x.id, pick(x, "name", locale)]));
+  const catName = names(cats);
+  const colName = names(cols);
+  const prodName = names(prods);
+  /** «موسم 24/25 · نسخة لاعب»: filters joined by « · », choices inside one filter by «، ». */
+  const scopeSummary = (sale: (typeof sales)[number]) => {
+    const parts: string[] = [];
+    const join = (ids: number[], m: Map<number, string>) => ids.map((id) => m.get(id) ?? `#${id}`).join(locale === "ar" ? "، " : ", ");
+    if (sale.collectionIds.length) parts.push(join(sale.collectionIds, colName));
+    if (sale.categoryIds.length) parts.push(join(sale.categoryIds, catName));
+    if (sale.productIds.length)
+      parts.push(sale.productIds.length === 1 ? join(sale.productIds, prodName) : t(`${sale.productIds.length} منتجات`, `${sale.productIds.length} products`));
+    if (!parts.length) parts.push(t("كل المتجر", "Whole store"));
+    if (sale.sleeve === "long") parts.push(t("كم طويل", "Long sleeve"));
+    if (sale.sleeve === "short") parts.push(t("نص كم", "Short sleeve"));
+    return parts.join(" · ");
+  };
   const now = new Date();
 
   const flash = sp.saved ? t("انحفظ التخفيض", "Sale saved") : sp.duplicated ? t("انعملت نسخة (متوقفة لحد ما تشغّلها)", "Copied (off until you switch it on)") : sp.deleted ? t("انحذف التخفيض", "Sale deleted") : null;
@@ -50,11 +72,7 @@ export default async function SalesPage({ params, searchParams }: PageProps<"/[l
                 </Td>
                 <Td className="font-semibold">{sale.type === "percent" ? `${Number(sale.value)}%` : formatPrice(sale.value, s.currencyCode, locale)}</Td>
                 <Td className="text-sm">
-                  {sale.scope === "all"
-                    ? t("كل المتجر", "Whole store")
-                    : sale.scope === "categories"
-                      ? t(`${sale.categoryIds.length} تصنيف`, `${sale.categoryIds.length} categories`)
-                      : t(`${sale.productIds.length} منتج`, `${sale.productIds.length} products`)}
+                  {scopeSummary(sale)}
                   {sale.excludedProductIds.length > 0 && (
                     <span className="block text-xs text-neutral-500">{t(`ما عدا ${sale.excludedProductIds.length}`, `except ${sale.excludedProductIds.length}`)}</span>
                   )}

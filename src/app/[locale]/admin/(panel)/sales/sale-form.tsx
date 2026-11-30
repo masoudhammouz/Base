@@ -10,7 +10,9 @@ import { previewSale, saveSale } from "./actions";
 
 type Cat = { id: number; nameAr: string; nameEn: string; parentId: number | null };
 type Prod = { id: number; nameAr: string; nameEn: string; status: string; price: string };
-type Scope = "all" | "categories" | "products";
+type Col = { id: number; nameAr: string; nameEn: string; isActive: boolean };
+type Scope = "all" | "filter";
+type Sleeve = "" | "short" | "long";
 export type SaleFormValues = {
   id: number;
   nameAr: string;
@@ -20,9 +22,10 @@ export type SaleFormValues = {
   startsAt: string;
   endsAt: string;
   isActive: boolean;
-  scope: Scope;
   categoryIds: number[];
+  collectionIds: number[];
   productIds: number[];
+  sleeve: Sleeve;
   excludedProductIds: number[];
   badgeAr: string;
   badgeEn: string;
@@ -31,13 +34,18 @@ export type SaleFormValues = {
 export function SaleForm({
   sale,
   categories,
+  collections,
   products,
+  hasSleeve,
   currency,
   defaultStart,
 }: {
   sale: SaleFormValues | null;
   categories: Cat[];
+  collections: Col[];
   products: Prod[];
+  /** The store has the sleeve attribute (lib/sleeve.ts). */
+  hasSleeve: boolean;
   currency: string;
   defaultStart: string;
 }) {
@@ -46,9 +54,11 @@ export function SaleForm({
   const [state, action] = useActionState(saveSale, undefined);
   const [type, setType] = useState<"percent" | "fixed">(sale?.type ?? "percent");
   const [value, setValue] = useState(sale?.value ? String(Number(sale.value)) : "20");
-  const [scope, setScope] = useState<Scope>(sale?.scope ?? "all");
   const [cats, setCats] = useState<number[]>(sale?.categoryIds ?? []);
+  const [cols, setCols] = useState<number[]>(sale?.collectionIds ?? []);
   const [prods, setProds] = useState<number[]>(sale?.productIds ?? []);
+  const [scope, setScope] = useState<Scope>(sale && (sale.categoryIds.length || sale.collectionIds.length || sale.productIds.length) ? "filter" : "all");
+  const [sleeve, setSleeve] = useState<Sleeve>(sale?.sleeve ?? "");
   const [excluded, setExcluded] = useState<number[]>(sale?.excludedProductIds ?? []);
   const [preview, setPreview] = useState<{ count: number; total: number } | null>(null);
   const name = (x: { nameAr: string; nameEn: string }) => (locale === "ar" ? x.nameAr || x.nameEn : x.nameEn || x.nameAr);
@@ -58,7 +68,14 @@ export function SaleForm({
     let live = true;
     const id = setTimeout(async () => {
       try {
-        const r = await previewSale({ scope, categoryIds: cats, productIds: prods, excludedProductIds: excluded });
+        const f = scope === "filter";
+        const r = await previewSale({
+          categoryIds: f ? cats : [],
+          collectionIds: f ? cols : [],
+          productIds: f ? prods : [],
+          sleeve: sleeve || null,
+          excludedProductIds: excluded,
+        });
         if (live) setPreview(r);
       } catch {
         if (live) setPreview(null);
@@ -68,7 +85,7 @@ export function SaleForm({
       live = false;
       clearTimeout(id);
     };
-  }, [scope, cats, prods, excluded]);
+  }, [scope, cats, cols, prods, sleeve, excluded]);
 
   const example = useMemo(() => {
     const v = Number(value);
@@ -88,6 +105,9 @@ export function SaleForm({
       <input type="hidden" name="locale" value={locale} />
       {cats.map((id) => (
         <input key={`c${id}`} type="hidden" name="categoryIds" value={id} />
+      ))}
+      {cols.map((id) => (
+        <input key={`k${id}`} type="hidden" name="collectionIds" value={id} />
       ))}
       {prods.map((id) => (
         <input key={`p${id}`} type="hidden" name="productIds" value={id} />
@@ -144,8 +164,7 @@ export function SaleForm({
           {(
             [
               ["all", t("كل المتجر", "Whole store")],
-              ["categories", t("تصنيفات محددة", "Selected categories")],
-              ["products", t("منتجات محددة", "Selected products")],
+              ["filter", t("حسب التصنيف / المجموعة / المنتج", "By category / collection / product")],
             ] as [Scope, string][]
           ).map(([k, label]) => (
             <label key={k} className="flex cursor-pointer items-center gap-2 rounded-full border px-4 py-2 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary has-[:checked]:text-white">
@@ -156,8 +175,18 @@ export function SaleForm({
         </div>
         <FieldError state={state} name="scope" />
 
-        {scope === "categories" && (
-          <div className="space-y-3">
+        {scope === "filter" && (
+          <p className="rounded-lg bg-neutral-50 p-3 text-xs text-neutral-600">
+            {t(
+              "اختار فلتر أو أكثر. جوّا الفلتر الواحد أي اختيار بيكفي؛ إذا اخترت بأكثر من فلتر، المنتج لازم يطابق كلهم (مثلاً: «كأس العالم 2026» + «نسخة لاعب» = بس قمصان اللاعب تبع كأس العالم). الفلتر الفاضي ما بينحسب.",
+              "Pick one or more filters. Inside one filter any choice counts; with several filters a product must match all of them (e.g. «World Cup 2026» + «Player version» = only World Cup player shirts). An empty filter is ignored.",
+            )}
+          </p>
+        )}
+
+        {scope === "filter" && (
+          <fieldset className="space-y-3">
+            <legend className="mb-1 text-sm font-semibold">{t("التصنيفات", "Categories")}</legend>
             <p className="text-xs text-neutral-500">{t("التصنيفات الفرعية بتدخل تلقائياً.", "Sub-categories are included automatically.")}</p>
             {parents.map((p) => (
               <div key={p.id} className="space-y-1">
@@ -177,10 +206,58 @@ export function SaleForm({
                 )}
               </div>
             ))}
+          </fieldset>
+        )}
+
+        {scope === "filter" && collections.length > 0 && (
+          <fieldset className="border-t pt-4">
+            <legend className="sr-only">{t("المجموعات", "Collections")}</legend>
+            <p aria-hidden className="mb-2 text-sm font-semibold">
+              {t("المجموعات (المواسم…)", "Collections (seasons…)")}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {collections.map((c) => (
+                <label key={c.id} className="flex min-h-10 cursor-pointer items-center gap-2 rounded-full border px-3 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/5">
+                  <input type="checkbox" checked={cols.includes(c.id)} onChange={() => toggle(cols, setCols, c.id)} className="size-4" />
+                  {name(c)}
+                  {!c.isActive && <span className="text-xs text-neutral-400">({t("مخفية", "hidden")})</span>}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
+
+        {scope === "filter" && (
+          <div className="border-t pt-4">
+            <p className="mb-2 text-sm font-semibold">{t("منتجات محددة", "Specific products")}</p>
+            <ProductPicker products={products} selected={prods} onChange={setProds} />
           </div>
         )}
 
-        {scope === "products" && <ProductPicker products={products} selected={prods} onChange={setProds} />}
+        {hasSleeve && (
+          <fieldset className="border-t pt-4">
+            <legend className="mb-2 text-sm font-semibold">{t("الكم", "Sleeve")}</legend>
+            <div className="flex flex-wrap gap-2">
+              {(
+                [
+                  ["", t("الكل", "Both")],
+                  ["short", t("نص كم بس", "Short sleeve only")],
+                  ["long", t("كم طويل بس", "Long sleeve only")],
+                ] as [Sleeve, string][]
+              ).map(([k, label]) => (
+                <label key={k || "both"} className="flex min-h-10 cursor-pointer items-center gap-2 rounded-full border px-4 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary has-[:checked]:text-white">
+                  <input type="radio" name="sleeve" value={k} checked={sleeve === k} onChange={() => setSleeve(k)} className="sr-only" />
+                  {label}
+                </label>
+              ))}
+            </div>
+            {sleeve === "long" && (
+              <p className="mt-2 text-xs text-neutral-500">
+                {t("الخصم بيبين بصفحة المنتج لما يختار «كم طويل» وبالسلة؛ الكروت بتعرض سعر النص كم.", "The discount shows on the product page when «Long sleeve» is picked and in the cart; cards show the short-sleeve price.")}
+              </p>
+            )}
+          </fieldset>
+        )}
 
         <div className="border-t pt-4">
           <p className="mb-2 text-sm font-medium">{t("استثناء منتجات (اختياري)", "Excluded products (optional)")}</p>
