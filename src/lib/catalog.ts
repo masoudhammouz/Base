@@ -309,6 +309,12 @@ const cardFields = {
   )`,
 };
 
+/** Search text: product name (ar/en) or a variant SKU. */
+function productSearchSql(q: string): SQL {
+  const like = `%${q}%`;
+  return sql`(${p.nameAr} ilike ${like} or ${p.nameEn} ilike ${like} or exists (select 1 from ${v} vv where vv.product_id = ${qcol(p)} and vv.sku ilike ${like}))`;
+}
+
 /** Card with the best running sale applied (same rule as the SQL price). */
 export function withSale<T extends { id: number; categoryId: number | null; price: string }>(item: T, rules: SaleRule[]) {
   const best = bestSale(rules, item.id, item.categoryId, Number(item.price));
@@ -340,12 +346,7 @@ async function _listProducts(query: ProductQuery, rules: SaleRule[]): Promise<{ 
   if (query.excludeId) where.push(sql`${p.id} <> ${query.excludeId}`);
   if (query.minPrice != null) where.push(sql`${price} >= ${query.minPrice}`);
   if (query.maxPrice != null) where.push(sql`${price} <= ${query.maxPrice}`);
-  if (query.q) {
-    const like = `%${query.q}%`;
-    where.push(
-      sql`(${p.nameAr} ilike ${like} or ${p.nameEn} ilike ${like} or exists (select 1 from ${v} vv where vv.product_id = ${qcol(p)} and vv.sku ilike ${like}))`,
-    );
-  }
+  if (query.q) where.push(productSearchSql(query.q));
   if (query.inStock) {
     where.push(sql`exists (select 1 from ${v} vv where vv.product_id = ${qcol(p)} and vv.is_active and vv.stock_quantity > 0)`);
   }
@@ -462,10 +463,12 @@ export const getFilterOptions = unstable_cache(
 
 /**
  * The «الكم» chip row: the sleeve attribute's labels, only when some active
- * product in these categories (null = all) has an active long-sleeve variant.
+ * product in THIS listing has an active long-sleeve variant. The listing's
+ * scope: categories, collections (product in any), search text (as listProducts).
  */
 export const getSleeveFilter = unstable_cache(
-  async (categoryIds: number[] | null) => {
+  async (scope: { categoryIds?: number[] | null; collectionIds?: number[] | null; q?: string | null }) => {
+    const { categoryIds, collectionIds, q } = scope;
     const sleeve = await loadSleeve();
     if (!sleeve) return null;
     const [row] = await db
@@ -482,6 +485,13 @@ export const getSleeveFilter = unstable_cache(
             sleeve.long.map((l) => l.id),
           ),
           categoryIds?.length ? inArray(p.categoryId, categoryIds) : undefined,
+          collectionIds?.length
+            ? sql`exists (select 1 from ${pc} xpc where xpc.product_id = ${qcol(p)} and xpc.collection_id in (${sql.join(
+                collectionIds.map((i) => sql`${i}`),
+                sql`, `,
+              )}))`
+            : undefined,
+          q ? productSearchSql(q) : undefined,
         ),
       )
       .limit(1);

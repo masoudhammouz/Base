@@ -66,11 +66,13 @@ export async function Listing({
   const showCollections = collectionFilter ?? (!collectionIds?.length && !onSale);
   const collectionOptions = showCollections ? await getCollectionOptions(categoryIds ?? null) : [];
   const activeCollection = collectionOptions.find((c) => c.slug === String(sp.collection ?? "")) ?? null;
+  const scopeCollections = activeCollection ? [activeCollection.id] : collectionIds;
   const [s, { items, total }, filters, sleeveFilter] = await Promise.all([
     getSettings(),
-    listProducts({ ...query, categoryIds, collectionIds: activeCollection ? [activeCollection.id] : collectionIds }),
+    listProducts({ ...query, categoryIds, collectionIds: scopeCollections }),
     getFilterOptions(categoryIds ?? null),
-    getSleeveFilter(categoryIds ?? null),
+    // Same scope as the listing (categories, collection, search), so the row only shows when it can match.
+    getSleeveFilter({ categoryIds: categoryIds ?? null, collectionIds: scopeCollections ?? null, q: query.q ?? null }),
   ]);
   const pages = Math.ceil(total / (query.perPage ?? 24));
   const selected = new Set(query.valueIds);
