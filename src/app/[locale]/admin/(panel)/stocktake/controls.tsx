@@ -4,7 +4,7 @@ import { useActionState, useState } from "react";
 import { useRouter } from "@/i18n/navigation";
 import { useLocale } from "next-intl";
 import { useT } from "@/lib/use-t";
-import { FormMessage, SubmitButton } from "@/components/form";
+import { ActionForm, FormMessage, SubmitButton } from "@/components/form";
 import { closeSessionAction, startSessionAction, undoLast } from "./actions";
 
 export function StartSessionForm({ defaultName }: { defaultName: string }) {
@@ -60,33 +60,32 @@ export function CloseSessionForm({ sessionId }: { sessionId: number }) {
   const t = useT();
   const locale = useLocale();
   const [open, setOpen] = useState(false);
-  const [state, action] = useActionState(closeSessionAction, undefined);
   if (!open)
     return (
       <button type="button" onClick={() => setOpen(true)} className="btn-danger min-h-12">
         {t("إنهاء الجرد", "Finish stocktake")}
       </button>
     );
+  // Two-step confirm + 15 s timeout (ActionForm), no window.confirm: it can freeze phones.
   return (
-    <form
-      action={action}
-      onSubmit={(e) => {
-        if (!window.confirm(t("أكيد بدك تسكّر الجرد؟", "Close this stocktake?"))) e.preventDefault();
-      }}
+    <ActionForm
+      action={(fd) => closeSessionAction(undefined, fd)}
+      confirmText={t("أكيد بدك تسكّر الجرد؟", "Close this stocktake?")}
+      confirmLabel={t("تأكيد الإنهاء؟", "Confirm finish?")}
+      successText={t("انسكّر الجرد", "Stocktake closed")}
       className="w-full space-y-2 rounded-xl border bg-white p-3"
     >
       <input type="hidden" name="locale" value={locale} />
       <input type="hidden" name="sessionId" value={sessionId} />
       <textarea name="note" rows={2} maxLength={500} placeholder={t("ملاحظة (اختياري)", "Note (optional)")} className="input" />
       <div className="flex flex-wrap items-center gap-2">
-        <SubmitButton variant="danger" className="min-h-12">
+        <button type="submit" className="btn-danger min-h-12">
           {t("إنهاء الجرد", "Finish stocktake")}
-        </SubmitButton>
+        </button>
         <button type="button" onClick={() => setOpen(false)} className="btn-secondary min-h-12">
           {t("إلغاء", "Cancel")}
         </button>
-        <FormMessage state={state} />
       </div>
-    </form>
+    </ActionForm>
   );
 }

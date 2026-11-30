@@ -73,6 +73,7 @@ export function ActionForm({
   className,
   id,
   confirmText,
+  confirmLabel,
   successText,
 }: {
   action: (fd: FormData) => unknown;
@@ -81,6 +82,8 @@ export function ActionForm({
   id?: string;
   /** Ask before submitting (deletes): the button turns into «تأكيد الحذف؟» for 4 s; this text is read to screen readers. */
   confirmText?: string;
+  /** The armed button's label (default «تأكيد الحذف؟» / "Confirm delete?"). */
+  confirmLabel?: string;
   /** Message after success (default "Saved"). */
   successText?: string;
 }) {
@@ -194,7 +197,7 @@ export function ActionForm({
         const el = ((e.nativeEvent as SubmitEvent).submitter as HTMLElement | null) ?? e.currentTarget.querySelector<HTMLElement>("button[type=submit], button:not([type])");
         if (!el) return;
         el.dataset.confirmArmed = "";
-        el.dataset.confirmLabel = t("تأكيد الحذف؟", "Confirm delete?");
+        el.dataset.confirmLabel = confirmLabel ?? t("تأكيد الحذف؟", "Confirm delete?");
         armed.current = { el, at: now, timer: setTimeout(disarm, CONFIRM_WINDOW_MS) };
         setArmedNow(true);
       }}
