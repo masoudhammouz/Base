@@ -14,6 +14,7 @@ import { Badge, Card, PageHeader } from "@/components/ui";
 import { setOrderStatus, updateOrderMeta } from "../actions";
 import { ActionForm } from "@/components/form";
 import { ItemsEditor } from "./items-editor";
+import { BostaOrderCard } from "../../bosta/order-card";
 
 export default async function OrderAdminPage({ params, searchParams }: PageProps<"/[locale]/admin/orders/[id]">) {
   const { locale, id } = await params;
@@ -307,6 +308,8 @@ export default async function OrderAdminPage({ params, searchParams }: PageProps
               )}
             </div>
           </Card>
+
+          <BostaOrderCard order={order} locale={locale} role={user.role} currency={cur} />
 
           <Card title={t("ملاحظة داخلية", "Internal note")}>
             <ActionForm action={updateOrderMeta} className="space-y-2">

@@ -92,6 +92,13 @@
       "when": 1796038243810,
       "tag": "0012_sale_drop_scope",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796163089441,
+      "tag": "0013_bosta",
+      "breakpoints": true
     }
   ]
 }

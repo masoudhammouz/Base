@@ -558,11 +558,23 @@ export const orders = pgTable("orders", {
   shipmentTrackingNumber: varchar("shipment_tracking_number", { length: 120 }),
   shipmentStatus: varchar("shipment_status", { length: 60 }),
   shipmentPayload: jsonb("shipment_payload"),
+  /** Bosta (Olivery) integration (optional, src/lib/bosta). Set when sending starts; cleared if it fails. */
+  bostaSentAt: timestamp("bosta_sent_at", { withTimezone: true }),
+  /** Bosta's internal order ID (create_order → ID). */
+  bostaOrderId: varchar("bosta_order_id", { length: 60 }),
+  /** Bosta's sequence number, when returned. */
+  bostaSequence: varchar("bosta_sequence", { length: 60 }),
+  /** Raw Bosta status, e.g. "waiting". */
+  bostaStatus: varchar("bosta_status", { length: 120 }),
+  bostaStatusAt: timestamp("bosta_status_at", { withTimezone: true }),
+  /** Last Bosta request/response (debugging). */
+  bostaPayload: jsonb("bosta_payload"),
   ...timestamps,
 }, (t) => [
   index("orders_status_idx").on(t.status, t.createdAt),
   index("orders_phone_idx").on(t.phone),
   uniqueIndex("orders_tracking_idx").on(t.shipmentProvider, t.shipmentTrackingNumber),
+  index("orders_bosta_idx").on(t.bostaOrderId),
 ]);
 
 export const orderItems = pgTable("order_items", {
@@ -601,6 +613,46 @@ export const orderStatusHistory = pgTable("order_status_history", {
   userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
   createdAt: timestamps.createdAt,
 }, (t) => [index("order_status_history_order_idx").on(t.orderId)]);
+
+/* ───────────────────────── Bosta (Olivery) delivery, optional ───────────────────────── */
+
+/** Bosta areas, synced from /get_areas. Never deleted: missing ones become inactive. */
+export const bostaAreas = pgTable("bosta_areas", {
+  id: serial("id").primaryKey(),
+  bostaId: integer("bosta_id").notNull().unique(),
+  name: varchar("name", { length: 200 }).notNull(),
+  code: varchar("code", { length: 60 }),
+  active: boolean("active").notNull().default(true),
+  raw: jsonb("raw"),
+  syncedAt: timestamp("synced_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Bosta sub-areas, synced from /get_sub_areas. */
+export const bostaSubAreas = pgTable("bosta_sub_areas", {
+  id: serial("id").primaryKey(),
+  bostaId: integer("bosta_id").notNull().unique(),
+  areaBostaId: integer("area_bosta_id").notNull(),
+  name: varchar("name", { length: 200 }).notNull(),
+  code: varchar("code", { length: 60 }),
+  active: boolean("active").notNull().default(true),
+  raw: jsonb("raw"),
+  syncedAt: timestamp("synced_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("bosta_sub_areas_area_idx").on(t.areaBostaId)]);
+
+/**
+ * Our checkout city / neighbourhood → Bosta area / sub-area.
+ * area = "" is the city's default. Keys are lower(btrim()) of the texts.
+ */
+export const bostaLocationMap = pgTable("bosta_location_map", {
+  id: serial("id").primaryKey(),
+  city: varchar("city", { length: 120 }).notNull(),
+  area: varchar("area", { length: 120 }).notNull().default(""),
+  cityKey: varchar("city_key", { length: 120 }).notNull(),
+  areaKey: varchar("area_key", { length: 120 }).notNull().default(""),
+  bostaAreaId: integer("bosta_area_id"),
+  bostaSubAreaId: integer("bosta_sub_area_id"),
+  updatedAt: timestamps.updatedAt,
+}, (t) => [uniqueIndex("bosta_location_map_key_idx").on(t.cityKey, t.areaKey)]);
 
 /* ───────────────────────── Relations ───────────────────────── */
 

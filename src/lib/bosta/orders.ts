@@ -1,0 +1,206 @@
+import "server-only";
+import { and, asc, eq, inArray, isNotNull, isNull, notInArray, sql } from "drizzle-orm";
+import { db, schema } from "@/db";
+import { normalizePhone, toNumber } from "@/lib/utils";
+import { BostaError, createOrder, getOrderStatus, type CreateOrderInput } from "./client";
+
+type Order = typeof schema.orders.$inferSelect;
+type Item = typeof schema.orderItems.$inferSelect;
+
+/* ───────────────────────── Easy-to-change rules ───────────────────────── */
+
+/** Cash Bosta collects from the customer: the order total (items − discounts + delivery). */
+export function bostaCodAmount(order: Pick<Order, "total">): number {
+  return toNumber(order.total);
+}
+
+/** Only orders in this status can be sent. */
+export const BOSTA_SENDABLE_STATUS = "confirmed" as const;
+
+/** Our statuses that need no more status refreshes. */
+const FINAL_STATUSES = ["delivered", "cancelled", "returned"] as const;
+
+/** "name – size ×qty" per line, e.g. «تيشيرت أسود – M ×2». */
+export function bostaItemsSummary(items: Pick<Item, "productNameAr" | "variantLabelAr" | "quantity">[]): string {
+  return items
+    .map((i) => `${i.productNameAr}${i.variantLabelAr ? ` – ${i.variantLabelAr}` : ""} ×${i.quantity}`)
+    .join("\n")
+    .slice(0, 2000);
+}
+
+/** Local format 05XXXXXXXX: no spaces/dashes, +970/+972 → 0. */
+export function bostaPhone(phone: string): string {
+  return normalizePhone(phone) ?? phone.replace(/[^\d]/g, "");
+}
+
+/** The id Bosta's status/edit endpoints get: the sequence when we have one, else the internal ID. */
+export function bostaRef(o: Pick<Order, "bostaOrderId" | "bostaSequence">): string | null {
+  return o.bostaSequence || o.bostaOrderId || null;
+}
+
+/* ───────────────────────── City / neighbourhood → Bosta ───────────────────────── */
+
+export const locationKey = (v: string | null | undefined) => (v ?? "").trim().toLowerCase().replace(/\s+/g, " ").slice(0, 120);
+
+/** Linked Bosta area / sub-area for an order's city + neighbourhood (exact pair first, then the city default). */
+export async function resolveBostaLocation(city: string | null, area: string | null): Promise<{ areaId: number | null; subAreaId: number | null }> {
+  const cityKey = locationKey(city);
+  if (!cityKey) return { areaId: null, subAreaId: null };
+  const areaKey = locationKey(area);
+  const m = schema.bostaLocationMap;
+  const rows = await db
+    .select({ areaKey: m.areaKey, areaId: m.bostaAreaId, subAreaId: m.bostaSubAreaId })
+    .from(m)
+    .where(and(eq(m.cityKey, cityKey), inArray(m.areaKey, areaKey ? [areaKey, ""] : [""])));
+  const exact = areaKey ? rows.find((r) => r.areaKey === areaKey) : undefined;
+  const def = rows.find((r) => r.areaKey === "");
+  if (exact?.areaId) return { areaId: exact.areaId, subAreaId: exact.subAreaId ?? (def?.areaId === exact.areaId ? (def.subAreaId ?? null) : null) };
+  return { areaId: def?.areaId ?? null, subAreaId: def?.subAreaId ?? null };
+}
+
+/** Save (or clear, when areaId is null) the link for a city + neighbourhood ("" = city default). */
+export async function saveBostaLocation(city: string, area: string, areaId: number | null, subAreaId: number | null) {
+  const cityKey = locationKey(city);
+  if (!cityKey) return;
+  const areaKey = locationKey(area);
+  await db
+    .insert(schema.bostaLocationMap)
+    .values({ city: city.trim().slice(0, 120), area: area.trim().slice(0, 120), cityKey, areaKey, bostaAreaId: areaId, bostaSubAreaId: areaId ? subAreaId : null })
+    .onConflictDoUpdate({
+      target: [schema.bostaLocationMap.cityKey, schema.bostaLocationMap.areaKey],
+      set: { bostaAreaId: areaId, bostaSubAreaId: areaId ? subAreaId : null, updatedAt: new Date() },
+    });
+}
+
+/** Checks that the sub-area exists, is active and belongs to the area. */
+export async function validBostaPair(areaId: number, subAreaId: number): Promise<boolean> {
+  const [row] = await db
+    .select({ id: schema.bostaSubAreas.id })
+    .from(schema.bostaSubAreas)
+    .innerJoin(schema.bostaAreas, eq(schema.bostaAreas.bostaId, schema.bostaSubAreas.areaBostaId))
+    .where(
+      and(
+        eq(schema.bostaSubAreas.bostaId, subAreaId),
+        eq(schema.bostaSubAreas.areaBostaId, areaId),
+        eq(schema.bostaSubAreas.active, true),
+        eq(schema.bostaAreas.active, true),
+      ),
+    )
+    .limit(1);
+  return !!row;
+}
+
+/* ───────────────────────── Send / status ───────────────────────── */
+
+export type BostaResult = { ok: true; message?: string } | { ok: false; code: "not_found" | "status" | "sent" | "location" | "no_ref" | "bosta"; message?: string; noAnswer?: boolean };
+
+/** Merge one entry into orders.bosta_payload (keeps the other keys). */
+const payloadPatch = (key: "send" | "status", value: unknown) =>
+  sql`coalesce(${schema.orders.bostaPayload}, '{}'::jsonb) || jsonb_build_object(${key}::text, ${JSON.stringify(value)}::jsonb)`;
+
+export async function sendOrderToBosta(orderId: number, location: { areaId: number; subAreaId: number }): Promise<BostaResult> {
+  const order = await db.query.orders.findFirst({ where: eq(schema.orders.id, orderId), with: { items: { orderBy: (i, { asc }) => [asc(i.id)] } } });
+  if (!order) return { ok: false, code: "not_found" };
+  if (order.status !== BOSTA_SENDABLE_STATUS) return { ok: false, code: "status" };
+  if (order.bostaOrderId || order.bostaSentAt) return { ok: false, code: "sent" };
+  if (!(await validBostaPair(location.areaId, location.subAreaId))) return { ok: false, code: "location" };
+
+  // Claim the order first, so a double click / second admin can't create two Bosta orders.
+  const claimed = await db
+    .update(schema.orders)
+    .set({ bostaSentAt: new Date() })
+    .where(and(eq(schema.orders.id, orderId), eq(schema.orders.status, BOSTA_SENDABLE_STATUS), isNull(schema.orders.bostaOrderId), isNull(schema.orders.bostaSentAt)))
+    .returning({ id: schema.orders.id });
+  if (!claimed.length) return { ok: false, code: "sent" };
+
+  const input: CreateOrderInput = {
+    customer_name: order.customerName,
+    customer_mobile: bostaPhone(order.phone),
+    customer_address: [order.city, order.area, order.address].map((v) => v?.trim()).filter(Boolean).join(" - "),
+    customer_area: location.areaId,
+    customer_sub_area: location.subAreaId,
+    reference_id: String(order.orderNumber),
+    cost: bostaCodAmount(order),
+    no_of_items: order.items.reduce((n, i) => n + i.quantity, 0),
+    product_note: bostaItemsSummary(order.items),
+  };
+
+  try {
+    const res = await createOrder(input);
+    await db
+      .update(schema.orders)
+      .set({
+        bostaOrderId: res.id.slice(0, 60),
+        bostaSequence: res.sequence?.slice(0, 60) ?? null,
+        bostaStatus: "created",
+        bostaStatusAt: new Date(),
+        bostaPayload: payloadPatch("send", { at: new Date().toISOString(), request: input, response: res.raw }),
+      })
+      .where(eq(schema.orders.id, orderId));
+    console.info(`[bosta] order #${order.orderNumber} sent: ID=${res.id} sequence=${res.sequence ?? "-"}`);
+    return { ok: true, message: res.id };
+  } catch (e) {
+    const err = e instanceof BostaError ? e : new BostaError((e as Error).message);
+    // Release the claim so it can be retried (after checking Bosta's panel when there was no answer).
+    await db
+      .update(schema.orders)
+      .set({ bostaSentAt: null, bostaPayload: payloadPatch("send", { at: new Date().toISOString(), request: input, error: err.message, response: err.raw }) })
+      .where(eq(schema.orders.id, orderId));
+    console.error(`[bosta] order #${order.orderNumber} send failed:`, err.message);
+    return { ok: false, code: "bosta", message: err.message, noAnswer: err.noAnswer };
+  }
+}
+
+export async function refreshBostaStatus(orderId: number): Promise<BostaResult> {
+  const order = await db.query.orders.findFirst({
+    where: eq(schema.orders.id, orderId),
+    columns: { id: true, orderNumber: true, bostaOrderId: true, bostaSequence: true },
+  });
+  if (!order) return { ok: false, code: "not_found" };
+  const ref = bostaRef(order);
+  if (!ref) return { ok: false, code: "no_ref" };
+  try {
+    const res = await getOrderStatus(ref);
+    console.info(`[bosta] order #${order.orderNumber} status via order_id=${ref} (${order.bostaSequence ? "sequence" : "ID"}): ${res.status}`);
+    await db
+      .update(schema.orders)
+      .set({
+        bostaStatus: res.status.slice(0, 120),
+        bostaStatusAt: new Date(),
+        bostaPayload: payloadPatch("status", { at: new Date().toISOString(), orderId: ref, response: res.raw }),
+      })
+      .where(eq(schema.orders.id, orderId));
+    return { ok: true, message: res.status };
+  } catch (e) {
+    const msg = (e as Error).message;
+    console.error(`[bosta] order #${order.orderNumber} status via order_id=${ref} failed:`, msg);
+    await db
+      .update(schema.orders)
+      .set({ bostaPayload: payloadPatch("status", { at: new Date().toISOString(), orderId: ref, error: msg, response: e instanceof BostaError ? e.raw : null }) })
+      .where(eq(schema.orders.id, orderId));
+    return { ok: false, code: "bosta", message: msg };
+  }
+}
+
+/** Refresh sent orders that aren't final on our side, oldest check first (capped per click). */
+export async function refreshAllBostaStatuses(limit = 30): Promise<{ total: number; ok: number; failed: number }> {
+  const o = schema.orders;
+  const rows = await db
+    .select({ id: o.id })
+    .from(o)
+    .where(and(isNotNull(o.bostaOrderId), notInArray(o.status, [...FINAL_STATUSES])))
+    .orderBy(sql`${o.bostaStatusAt} asc nulls first`, asc(o.id))
+    .limit(limit);
+  let ok = 0;
+  let failed = 0;
+  const queue = rows.map((r) => r.id);
+  const worker = async () => {
+    for (let id = queue.shift(); id !== undefined; id = queue.shift()) {
+      const r = await refreshBostaStatus(id);
+      if (r.ok) ok++;
+      else failed++;
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(6, queue.length) }, worker));
+  return { total: rows.length, ok, failed };
+}

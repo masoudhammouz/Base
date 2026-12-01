@@ -9,6 +9,7 @@ import { tr } from "@/lib/t";
 import { formDataObject } from "@/lib/utils";
 import { ActionForm } from "@/components/form";
 import { Card, PageHeader } from "@/components/ui";
+import { BostaLink } from "../bosta/order-card";
 
 const ZoneSchema = z.object({
   id: z.string().optional(),
@@ -95,7 +96,7 @@ export default async function ShippingPage({ params }: PageProps<"/[locale]/admi
 
   return (
     <div className="max-w-6xl space-y-6">
-      <PageHeader title={t("مناطق التوصيل", "Shipping zones")} subtitle={t("الزبون بيختار منطقته وسعر التوصيل بينحسب لحاله.", "Customers pick a zone; the fee is applied automatically.")} />
+      <PageHeader title={t("مناطق التوصيل", "Shipping zones")} subtitle={t("الزبون بيختار منطقته وسعر التوصيل بينحسب لحاله.", "Customers pick a zone; the fee is applied automatically.")} actions={<BostaLink locale={locale} />} />
       <Card>
         <div className="space-y-4">{zones.map((z) => row(z))}</div>
       </Card>

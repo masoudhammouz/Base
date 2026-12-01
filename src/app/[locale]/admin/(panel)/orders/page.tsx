@@ -8,6 +8,7 @@ import { tr } from "@/lib/t";
 import { formatDate, formatPrice } from "@/lib/utils";
 import { Link } from "@/i18n/navigation";
 import { Badge, EmptyState, LinkButton, PageHeader, Pagination, Table, Td } from "@/components/ui";
+import { BostaRefreshAllButton } from "../bosta/order-card";
 
 const PER_PAGE = 40;
 
@@ -71,7 +72,7 @@ export default async function OrdersPage({ params, searchParams }: PageProps<"/[
 
   return (
     <div className="max-w-7xl">
-      <PageHeader title={t("الطلبات", "Orders")} actions={<LinkButton href="/admin/orders/new">{t("+ طلب يدوي", "+ Manual order")}</LinkButton>} />
+      <PageHeader title={t("الطلبات", "Orders")} actions={<><BostaRefreshAllButton locale={locale} /><LinkButton href="/admin/orders/new">{t("+ طلب يدوي", "+ Manual order")}</LinkButton></>} />
 
       <div className="mb-4 flex gap-1 overflow-x-auto pb-1">
         <Link href={href({ status: null, page: null })} className={`whitespace-nowrap rounded-full px-3 py-1.5 text-sm ${!status ? "bg-primary text-white" : "bg-white border"}`}>
