@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq, inArray, isNotNull, isNull, notInArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, lt, notInArray, notLike, or, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { normalizePhone, toNumber } from "@/lib/utils";
 import { BostaError, bostaEnabled, createOrder, getOrderStatus, type CreateOrderInput } from "./client";
@@ -17,6 +17,18 @@ export function bostaCodAmount(order: Pick<Order, "total">): number {
 
 /** Only orders in this status can be sent. */
 export const BOSTA_SENDABLE_STATUS = "confirmed" as const;
+
+/**
+ * A send that started this long ago and never saved an answer was cut off
+ * (server stopped mid-send; each Bosta call times out after 12 s). After it,
+ * the admin may retry, after checking Bosta's panel.
+ */
+export const BOSTA_STUCK_MS = 2 * 60_000;
+
+/** "Sending…" for longer than BOSTA_STUCK_MS, and not a known "sent but not saved". */
+export function bostaSendStuck(o: Pick<Order, "bostaOrderId" | "bostaSentAt" | "bostaError">, now = Date.now()): boolean {
+  return !o.bostaOrderId && !!o.bostaSentAt && !o.bostaError?.startsWith(BOSTA_ERR_UNSAVED) && now - o.bostaSentAt.getTime() > BOSTA_STUCK_MS;
+}
 
 /** Our statuses that need no more status refreshes. */
 const FINAL_STATUSES = ["delivered", "cancelled", "returned"] as const;
@@ -103,14 +115,26 @@ export async function sendOrderToBosta(orderId: number, location: { areaId: numb
   const order = await db.query.orders.findFirst({ where: eq(schema.orders.id, orderId), with: { items: { orderBy: (i, { asc }) => [asc(i.id)] } } });
   if (!order) return { ok: false, code: "not_found" };
   if (order.status !== BOSTA_SENDABLE_STATUS) return { ok: false, code: "status" };
-  if (order.bostaOrderId || order.bostaSentAt) return { ok: false, code: "sent" };
+  if (order.bostaOrderId || (order.bostaSentAt && !bostaSendStuck(order))) return { ok: false, code: "sent" };
   if (!(await validBostaPair(location.areaId, location.subAreaId))) return { ok: false, code: "location" };
 
   // Claim the order first, so a double click / second admin can't create two Bosta orders.
+  // A stuck claim (cut-off send, see bostaSendStuck) can be taken over by a retry.
+  const o = schema.orders;
   const claimed = await db
-    .update(schema.orders)
+    .update(o)
     .set({ bostaSentAt: new Date() })
-    .where(and(eq(schema.orders.id, orderId), eq(schema.orders.status, BOSTA_SENDABLE_STATUS), isNull(schema.orders.bostaOrderId), isNull(schema.orders.bostaSentAt)))
+    .where(
+      and(
+        eq(o.id, orderId),
+        eq(o.status, BOSTA_SENDABLE_STATUS),
+        isNull(o.bostaOrderId),
+        or(
+          isNull(o.bostaSentAt),
+          and(lt(o.bostaSentAt, new Date(Date.now() - BOSTA_STUCK_MS)), or(isNull(o.bostaError), notLike(o.bostaError, `${BOSTA_ERR_UNSAVED}%`))),
+        ),
+      ),
+    )
     .returning({ id: schema.orders.id });
   if (!claimed.length) return { ok: false, code: "sent" };
 

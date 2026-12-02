@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { db, schema } from "@/db";
 import { hasRole, type Role } from "@/lib/auth";
 import { bostaEnabled } from "@/lib/bosta/client";
-import { BOSTA_ERR_LOCATION, BOSTA_ERR_UNSAVED, BOSTA_SENDABLE_STATUS, bostaCodAmount, bostaLocationForOrder } from "@/lib/bosta/orders";
+import { BOSTA_ERR_LOCATION, BOSTA_ERR_UNSAVED, BOSTA_SENDABLE_STATUS, bostaCodAmount, bostaLocationForOrder, bostaSendStuck } from "@/lib/bosta/orders";
 import { tr } from "@/lib/t";
 import { formatDate, formatPrice } from "@/lib/utils";
 import { Link } from "@/i18n/navigation";
@@ -19,6 +19,8 @@ export async function BostaOrderCard({ order, locale, role, currency }: { order:
   if (!bostaEnabled()) return null;
   const t = tr(locale);
   const isAdmin = hasRole({ role }, "admin");
+  // "Sending…" for over 2 minutes: the send was cut off; allow a retry (after checking Bosta).
+  const stuck = bostaSendStuck(order);
 
   let body: ReactNode;
   if (order.bostaOrderId) {
@@ -62,7 +64,7 @@ export async function BostaOrderCard({ order, locale, role, currency }: { order:
         )}
       </p>
     );
-  } else if (order.bostaSentAt) {
+  } else if (order.bostaSentAt && !stuck) {
     body = <p className="text-sm text-amber-700">{t("جارٍ الإرسال لبوسطة… حدّث الصفحة بعد شوي.", "Sending to Bosta… reload in a moment.")}</p>;
   } else if (order.status !== BOSTA_SENDABLE_STATUS) {
     body = <p className="text-sm text-neutral-500">{t("بتقدر تبعته لبوسطة لما يكون الطلب «مؤكد».", "You can send it to Bosta once the order is “Confirmed”.")}</p>;
@@ -79,7 +81,17 @@ export async function BostaOrderCard({ order, locale, role, currency }: { order:
     const err = order.bostaError;
     body = (
       <div className="space-y-2">
-        {err && (
+        {stuck && (
+          <p role="alert" className="rounded-lg bg-amber-50 p-2 text-xs text-amber-800">
+            ⚠ {t("الإرسال لبوسطة ما كمل", "The send to Bosta didn't finish")}
+            {order.bostaSentAt && <> ({formatDate(order.bostaSentAt, locale)})</>}.{" "}
+            {t(
+              "افحص لوحة بوسطة أولاً (المرجع = رقم الطلب)، يمكن الطلب وصل. إذا مش موجود، أعد المحاولة.",
+              "Check the Bosta panel first (reference = order number), the order may have arrived. If it isn't there, retry.",
+            )}
+          </p>
+        )}
+        {err && !stuck && (
           <p role="alert" className="rounded-lg bg-red-50 p-2 text-xs text-red-700">
             ⚠ {t("فشل الإرسال التلقائي لبوسطة", "Automatic send to Bosta failed")}
             {order.bostaErrorAt && <> ({formatDate(order.bostaErrorAt, locale)})</>}:{" "}
@@ -113,7 +125,7 @@ export async function BostaOrderCard({ order, locale, role, currency }: { order:
           subAreas={subAreas}
           canRemember={isAdmin && !order.bostaSubAreaId}
           costLabel={formatPrice(bostaCodAmount(order), currency, locale)}
-          retry={!!err}
+          retry={!!err || stuck}
         />
       </div>
     );
