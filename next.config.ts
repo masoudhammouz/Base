@@ -3,7 +3,44 @@ import createNextIntlPlugin from "next-intl/plugin";
 
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
+const isDev = process.env.NODE_ENV === "development";
+
+/**
+ * Content-Security-Policy (no nonces: Next's inline scripts need 'unsafe-inline').
+ * Allows what the store loads from elsewhere:
+ * - Meta Pixel: connect.facebook.net (script), www.facebook.com (tracking requests)
+ * - Google Analytics: *.googletagmanager.com, *.google-analytics.com, *.analytics.google.com
+ * - Cloudinary: api.cloudinary.com (admin uploads); images and product videos may be any
+ *   https URL (admin logo / banner / image URL fields), so img-src and media-src allow https:
+ */
+const csp = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} https://connect.facebook.net https://*.googletagmanager.com`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https:",
+  "media-src 'self' blob: https:",
+  "font-src 'self' data:",
+  `connect-src 'self' https://api.cloudinary.com https://www.facebook.com https://connect.facebook.net https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com${isDev ? " ws: wss:" : ""}`,
+  "frame-src 'self' https://www.facebook.com https://*.googletagmanager.com",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'self'",
+].join("; ");
+
+const securityHeaders = [
+  { key: "Content-Security-Policy", value: csp },
+  { key: "X-Frame-Options", value: "SAMEORIGIN" },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
+];
+
 const nextConfig: NextConfig = {
+  async headers() {
+    return [{ source: "/(.*)", headers: securityHeaders }];
+  },
   // Admin + store data changes constantly, so we render dynamically and
   // add caching deliberately per page later (instead of Cache Components).
   //
