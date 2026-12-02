@@ -4,7 +4,7 @@ import { after } from "next/server";
 import { and, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { invalidate } from "./cache";
-import { sendEmail } from "./email";
+import { escapeHtml, sendEmail } from "./email";
 import { moveStock, OutOfStockError } from "./inventory";
 import { evaluateCoupon, priceLines, shippingFee, type CartLine } from "./pricing";
 import { getSettings } from "./settings";
@@ -309,13 +309,13 @@ async function notifyNewOrder(orderId: number) {
     if (!o) return;
     const customerEmail = await accountEmail(o.accountCustomerId);
     if (s.email) {
-      await sendEmail(s.email, `طلب جديد #${o.orderNumber} — ${o.total}`, `<p dir="rtl">طلب جديد من ${o.customerName} (${o.phone}) بقيمة ${o.total}.</p>`);
+      await sendEmail(s.email, `طلب جديد #${o.orderNumber} — ${o.total}`, `<p dir="rtl">طلب جديد من ${escapeHtml(o.customerName)} (${escapeHtml(o.phone)}) بقيمة ${escapeHtml(o.total)}.</p>`);
     }
     if (customerEmail) {
       await sendEmail(
         customerEmail,
         `${s.storeNameAr}: استلمنا طلبك #${o.orderNumber}`,
-        `<div dir="rtl" style="font-family:sans-serif"><p>شكراً ${o.customerName}! استلمنا طلبك رقم <b>#${o.orderNumber}</b> بقيمة ${o.total}.</p><p>رح نتواصل معك لتأكيده.</p></div>`,
+        `<div dir="rtl" style="font-family:sans-serif"><p>شكراً ${escapeHtml(o.customerName)}! استلمنا طلبك رقم <b>#${o.orderNumber}</b> بقيمة ${escapeHtml(o.total)}.</p><p>رح نتواصل معك لتأكيده.</p></div>`,
       );
     }
   } catch (e) {

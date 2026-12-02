@@ -1,7 +1,7 @@
 import "server-only";
 import { and, inArray, isNotNull, isNull } from "drizzle-orm";
 import { db, schema } from "@/db";
-import { sendEmail } from "./email";
+import { escapeHtml, sendEmail } from "./email";
 import { getSettings } from "./settings";
 
 /**
@@ -27,8 +27,8 @@ export async function notifyBackInStock(variantIds: number[]) {
     const ok = await sendEmail(
       r.email!,
       `${p.nameAr} رجع متوفر | ${s.storeNameAr}`,
-      `<div dir="rtl" style="font-family:sans-serif"><p>المنتج <b>${p.nameAr}</b> اللي طلبت نخبرك عنه رجع متوفر.</p>
-       <p><a href="${site}/ar/products/${p.slug}">اطلبه الآن</a></p></div>`,
+      `<div dir="rtl" style="font-family:sans-serif"><p>المنتج <b>${escapeHtml(p.nameAr)}</b> اللي طلبت نخبرك عنه رجع متوفر.</p>
+       <p><a href="${escapeHtml(`${site}/ar/products/${encodeURIComponent(p.slug)}`)}">اطلبه الآن</a></p></div>`,
     );
     if (ok) {
       await db

@@ -1,5 +1,10 @@
 import "server-only";
 
+/** Escape text before putting it in an email's HTML (customer names, product names…). */
+export function escapeHtml(v: string | number | null | undefined): string {
+  return String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+}
+
 /**
  * Sends an email through Resend's HTTP API when RESEND_API_KEY is set.
  * Without a key it just logs — the shop works fine without email.
