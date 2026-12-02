@@ -9,6 +9,7 @@ import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { changeOrderStatus, createOrder, OrderError, restockExchangeReturn, updateOrderItems, type OrderStatus } from "@/lib/orders";
 import { toNumber } from "@/lib/utils";
+import { autoSendToBosta } from "@/lib/bosta/orders";
 
 const loc = (fd: FormData) => (fd.get("locale") === "en" ? "en" : "ar");
 const back = (fd: FormData, id: number, q = "") => redirect(`/${loc(fd)}/admin/orders/${id}${q}`);
@@ -25,6 +26,8 @@ export async function setOrderStatus(fd: FormData) {
     console.error(e);
     back(fd, id, "?error=status");
   }
+  // Bosta (when configured): send confirmed orders automatically; failures are saved on the order.
+  if (to === "confirmed") await autoSendToBosta(id);
   revalidatePath("/[locale]/admin/(panel)/orders", "layout");
   back(fd, id, "?saved=1");
 }

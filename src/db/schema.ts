@@ -569,6 +569,12 @@ export const orders = pgTable("orders", {
   bostaStatusAt: timestamp("bosta_status_at", { withTimezone: true }),
   /** Last Bosta request/response (debugging). */
   bostaPayload: jsonb("bosta_payload"),
+  /** Bosta area / sub-area chosen at checkout (Bosta's ids; plain values, no FK). */
+  bostaAreaId: integer("bosta_area_id"),
+  bostaSubAreaId: integer("bosta_sub_area_id"),
+  /** Last failed send to Bosta (cleared on success). */
+  bostaError: text("bosta_error"),
+  bostaErrorAt: timestamp("bosta_error_at", { withTimezone: true }),
   ...timestamps,
 }, (t) => [
   index("orders_status_idx").on(t.status, t.createdAt),
@@ -623,6 +629,8 @@ export const bostaAreas = pgTable("bosta_areas", {
   name: varchar("name", { length: 200 }).notNull(),
   code: varchar("code", { length: 60 }),
   active: boolean("active").notNull().default(true),
+  /** Our delivery zone (price) for this Bosta area; null = not offered at checkout. */
+  shippingZoneId: integer("shipping_zone_id").references(() => shippingZones.id, { onDelete: "set null" }),
   raw: jsonb("raw"),
   syncedAt: timestamp("synced_at", { withTimezone: true }).notNull().defaultNow(),
 });
@@ -653,6 +661,19 @@ export const bostaLocationMap = pgTable("bosta_location_map", {
   bostaSubAreaId: integer("bosta_sub_area_id"),
   updatedAt: timestamps.updatedAt,
 }, (t) => [uniqueIndex("bosta_location_map_key_idx").on(t.cityKey, t.areaKey)]);
+
+/**
+ * Every Bosta status seen → our order status (null = no change).
+ * reviewed = false: new / unmapped (never changes an order).
+ */
+export const bostaStatusMap = pgTable("bosta_status_map", {
+  bostaStatus: varchar("bosta_status", { length: 120 }).primaryKey(),
+  orderStatus: orderStatus("order_status"),
+  reviewed: boolean("reviewed").notNull().default(false),
+  seenCount: integer("seen_count").notNull().default(0),
+  firstSeenAt: timestamp("first_seen_at", { withTimezone: true }).notNull().defaultNow(),
+  lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull().defaultNow(),
+});
 
 /* ───────────────────────── Relations ───────────────────────── */
 

@@ -99,6 +99,13 @@
       "when": 1796163089441,
       "tag": "0013_bosta",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796165347683,
+      "tag": "0014_bosta_checkout_auto",
+      "breakpoints": true
     }
   ]
 }

@@ -9,6 +9,7 @@ import { formatDate, formatPrice } from "@/lib/utils";
 import { Link } from "@/i18n/navigation";
 import { Badge, EmptyState, LinkButton, PageHeader, Pagination, Table, Td } from "@/components/ui";
 import { BostaRefreshAllButton } from "../bosta/order-card";
+import { bostaEnabled } from "@/lib/bosta/client";
 
 const PER_PAGE = 40;
 
@@ -62,6 +63,7 @@ export default async function OrdersPage({ params, searchParams }: PageProps<"/[
     db.select({ status: o.status, n: sql<number>`count(*)::int` }).from(o).groupBy(o.status),
   ]);
   const count = (st: string) => counts.find((c) => c.status === st)?.n ?? 0;
+  const bosta = bostaEnabled();
 
   const href = (patch: Record<string, string | null>) => {
     const u = new URLSearchParams();
@@ -138,6 +140,7 @@ export default async function OrdersPage({ params, searchParams }: PageProps<"/[
               <Td>
                 <div className="flex flex-wrap gap-1">
                   <Badge color={STATUS_COLORS[r.status]}>{t(...STATUS_LABELS[r.status])}</Badge>
+                  {bosta && r.status === "confirmed" && r.bostaError && !r.bostaOrderId && <Badge color="red">⚠ {t("بوسطة", "Bosta")}</Badge>}
                   {r.exchangeRequestedAt && <Badge color="amber">🔁</Badge>}
                   {r.status === "delivered" && !r.codCollectedAt && <Badge color="gray">💵 {t("لم يُحصّل", "Not collected")}</Badge>}
                 </div>

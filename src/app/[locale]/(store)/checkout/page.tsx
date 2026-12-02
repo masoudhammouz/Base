@@ -5,6 +5,7 @@ import { db, schema } from "@/db";
 import { getShippingZones } from "@/lib/catalog";
 import { getCurrentCustomer } from "@/lib/customer-auth";
 import { getCitySuggestions } from "@/lib/address-suggestions";
+import { getBostaCheckoutLocations } from "@/lib/bosta/checkout";
 import { getSettings } from "@/lib/settings";
 import { tr } from "@/lib/t";
 import { CheckoutForm } from "./checkout-form";
@@ -18,7 +19,7 @@ export default async function CheckoutPage({ params, searchParams }: PageProps<"
   const { locale } = await params;
   const sp = await searchParams;
   setRequestLocale(locale);
-  const [s, zones, customer, cities] = await Promise.all([getSettings(), getShippingZones(), getCurrentCustomer(), getCitySuggestions()]);
+  const [s, zones, customer, cities, bostaLocations] = await Promise.all([getSettings(), getShippingZones(), getCurrentCustomer(), getCitySuggestions(), getBostaCheckoutLocations()]);
   const addresses = customer
     ? await db
         .select({ id: schema.customerAddresses.id, label: schema.customerAddresses.label, zoneId: schema.customerAddresses.shippingZoneId, city: schema.customerAddresses.city, area: schema.customerAddresses.area, address: schema.customerAddresses.address })
@@ -37,6 +38,7 @@ export default async function CheckoutPage({ params, searchParams }: PageProps<"
         addresses={addresses}
         initialZone={Number(sp.zone) || null}
         citySuggestions={cities}
+        bostaLocations={bostaLocations}
       />
     </div>
   );

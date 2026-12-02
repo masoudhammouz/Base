@@ -123,6 +123,7 @@ export function SendToBostaForm({
   subAreas,
   canRemember,
   costLabel,
+  retry = false,
 }: {
   orderId: number;
   city: string;
@@ -133,6 +134,8 @@ export function SendToBostaForm({
   subAreas: PickerSubArea[];
   canRemember: boolean;
   costLabel: string;
+  /** The automatic send failed: the button says "Retry". */
+  retry?: boolean;
 }) {
   const t = useT();
   const locale = useLocale();
@@ -157,7 +160,7 @@ export function SendToBostaForm({
       <p className="text-xs text-neutral-500">
         {t("المبلغ اللي بتحصّله بوسطة", "Bosta collects")}: <b dir="ltr">{costLabel}</b>
       </p>
-      <button className="btn-primary w-full">{t("إرسال لبوسطة", "Send to Bosta")}</button>
+      <button className="btn-primary w-full">{retry ? t("إعادة المحاولة", "Retry") : t("إرسال لبوسطة", "Send to Bosta")}</button>
     </ActionForm>
   );
 }

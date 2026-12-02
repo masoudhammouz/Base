@@ -1,16 +1,19 @@
 import { notFound } from "next/navigation";
-import { asc, eq, max, sql } from "drizzle-orm";
+import { asc, desc, eq, max, sql } from "drizzle-orm";
 import { setRequestLocale } from "next-intl/server";
 import { db, schema } from "@/db";
+import { q as qcol } from "@/db/qualify";
 import { requirePageUser } from "@/lib/auth";
 import { bostaEnabled } from "@/lib/bosta/client";
 import { locationKey } from "@/lib/bosta/orders";
 import { tr } from "@/lib/t";
-import { formatDate } from "@/lib/utils";
+import { formatDate, formatPrice } from "@/lib/utils";
+import { STATUS_LABELS } from "@/lib/orders";
+import { getSettings } from "@/lib/settings";
 import { Link } from "@/i18n/navigation";
 import { ActionForm } from "@/components/form";
 import { Card, PageHeader } from "@/components/ui";
-import { syncBostaAreasAction } from "./actions";
+import { saveBostaAreaZoneAction, saveBostaStatusMapAction, syncBostaAreasAction } from "./actions";
 import { LocationRow } from "./pickers";
 
 const ROW_LIMIT = 300;
@@ -48,6 +51,34 @@ export default async function BostaPage({ params, searchParams }: PageProps<"/[l
     db.select({ city: sql<string>`min(btrim(${o.city}))`, ck, n: sql<number>`count(*)::int` }).from(o).where(hasCity).groupBy(ck),
     db.select().from(schema.bostaLocationMap),
   ]);
+  const [settings, zones, areaRows, statusRows] = await Promise.all([
+    getSettings(),
+    db.select().from(schema.shippingZones).orderBy(asc(schema.shippingZones.sortOrder), asc(schema.shippingZones.id)),
+    db
+      .select({
+        id: schema.bostaAreas.bostaId,
+        name: schema.bostaAreas.name,
+        code: schema.bostaAreas.code,
+        zoneId: schema.bostaAreas.shippingZoneId,
+        subs: sql<number>`(select count(*)::int from ${schema.bostaSubAreas} s where s.area_bosta_id = ${qcol(schema.bostaAreas, "bosta_id")} and s.active)`,
+      })
+      .from(schema.bostaAreas)
+      .where(eq(schema.bostaAreas.active, true))
+      .orderBy(asc(schema.bostaAreas.name)),
+    db
+      .select({
+        status: schema.bostaStatusMap.bostaStatus,
+        orderStatus: schema.bostaStatusMap.orderStatus,
+        reviewed: schema.bostaStatusMap.reviewed,
+        seen: schema.bostaStatusMap.seenCount,
+        lastSeen: schema.bostaStatusMap.lastSeenAt,
+        orders: sql<number>`(select count(*)::int from ${schema.orders} o where o.bosta_status = ${qcol(schema.bostaStatusMap, "bosta_status")} and o.bosta_order_id is not null)`,
+      })
+      .from(schema.bostaStatusMap)
+      .orderBy(asc(schema.bostaStatusMap.reviewed), desc(schema.bostaStatusMap.lastSeenAt)),
+  ]);
+  const unmappedStatuses = statusRows.filter((r) => !r.reviewed).length;
+  const pricedAreas = areaRows.filter((a) => a.zoneId).length;
 
   type Row = { city: string; area: string; key: string; n: number; areaId: number | null; subAreaId: number | null };
   const rows = new Map<string, Row>();
@@ -100,7 +131,93 @@ export default async function BostaPage({ params, searchParams }: PageProps<"/[l
         </ActionForm>
       </Card>
 
-      <Card title={t("ربط المدن والأحياء", "Link cities & neighbourhoods")}>
+      <Card title={t("سعر التوصيل لكل منطقة بوسطة", "Delivery price per Bosta area")}>
+        <p className="mb-3 text-xs text-neutral-500">
+          {t(
+            `بصفحة الدفع الزبون بيختار «العنوان الكامل» من قائمة بوسطة، وسعر التوصيل من منطقة التوصيل المربوطة. المناطق بدون سعر ما بتظهر للزبون. (${pricedAreas} من ${areaRows.length} مربوطة${pricedAreas ? "" : " — صفحة الدفع القديمة شغّالة لحد ما تربط وحدة على الأقل"})`,
+            `At checkout the customer picks a "Full address" from Bosta's list; delivery is priced by the linked zone. Areas without a zone aren't offered. (${pricedAreas} of ${areaRows.length} linked${pricedAreas ? "" : " — the old checkout stays on until at least one is linked"})`,
+          )}
+        </p>
+        {!areaRows.length ? (
+          <p className="text-sm text-amber-700">{t("اعمل مزامنة لمناطق بوسطة أول.", "Sync the Bosta areas first.")}</p>
+        ) : (
+          <div>
+            {areaRows.map((a) => (
+              <ActionForm key={a.id} action={saveBostaAreaZoneAction} className="grid gap-2 border-b py-3 last:border-0 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-center">
+                <input type="hidden" name="locale" value={locale} />
+                <input type="hidden" name="areaId" value={a.id} />
+                <div className="min-w-0 text-sm">
+                  <div className="font-medium break-words">
+                    {a.name}
+                    {a.code && <span className="text-neutral-500"> ({a.code})</span>}
+                  </div>
+                  <div className="text-xs text-neutral-500">
+                    {t(`${a.subs} منطقة فرعية`, `${a.subs} sub-areas`)}
+                    {!a.zoneId && <span className="text-amber-700"> · {t("ما بتظهر بصفحة الدفع", "not offered at checkout")}</span>}
+                  </div>
+                </div>
+                <select name="zoneId" defaultValue={a.zoneId ?? ""} className="input min-w-0" aria-label={t("منطقة التوصيل", "Delivery zone")}>
+                  <option value="">{t("— بدون (ما بتظهر) —", "— none (not offered) —")}</option>
+                  {zones.map((z) => (
+                    <option key={z.id} value={z.id}>
+                      {(locale === "ar" ? z.nameAr : z.nameEn) + " – " + formatPrice(z.price, settings.currencyCode, locale)}
+                      {z.isActive ? "" : t(" (موقوفة)", " (inactive)")}
+                    </option>
+                  ))}
+                </select>
+                <button className="btn-secondary">{t("حفظ", "Save")}</button>
+              </ActionForm>
+            ))}
+          </div>
+        )}
+      </Card>
+
+      <Card title={t("حالات بوسطة", "Bosta statuses")}>
+        <p className="mb-3 text-xs text-neutral-500">
+          {t(
+            "كل حالة بترجع من بوسطة بتنحفظ هون. الحالة الجديدة «غير مربوطة» وما بتغيّر الطلب. لما تربطها، الطلب بيتحرك لقدّام بس (ما برجع لورا)، وبينكتب بسجلّه «تحديث تلقائي من بوسطة».",
+            "Every status Bosta returns is saved here. A new one is “unmapped” and doesn't change the order. Once mapped, orders only move forward (never back), and the history says “Automatic Bosta update”.",
+          )}
+          {unmappedStatuses > 0 && <b className="text-amber-700"> {t(`${unmappedStatuses} غير مربوطة`, `${unmappedStatuses} unmapped`)}</b>}
+        </p>
+        {!statusRows.length ? (
+          <p className="text-sm text-neutral-500">{t("لسا ما وصلت أي حالة من بوسطة.", "No status from Bosta yet.")}</p>
+        ) : (
+          <div>
+            {statusRows.map((r) => (
+              <ActionForm
+                key={r.status}
+                action={saveBostaStatusMapAction}
+                className={`grid gap-2 border-b py-3 last:border-0 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-center ${r.reviewed ? "" : "bg-amber-50 px-2"}`}
+              >
+                <input type="hidden" name="locale" value={locale} />
+                <input type="hidden" name="bostaStatus" value={r.status} />
+                <div className="min-w-0 text-sm">
+                  <div className="font-medium break-words" dir="ltr">
+                    {r.status}
+                  </div>
+                  <div className="text-xs text-neutral-500">
+                    {!r.reviewed && <span className="font-medium text-amber-700">{t("جديدة · ", "new · ")}</span>}
+                    {t(`${r.orders} طلب حالياً · شوهدت ${r.seen} مرة · آخر مرة ${formatDate(r.lastSeen, locale)}`, `${r.orders} orders now · seen ${r.seen}× · last ${formatDate(r.lastSeen, locale)}`)}
+                  </div>
+                </div>
+                <select name="orderStatus" defaultValue={r.reviewed ? (r.orderStatus ?? "none") : ""} className="input min-w-0" aria-label={t("حالة الطلب عندنا", "Our order status")}>
+                  <option value="">{t("— غير مربوطة —", "— unmapped —")}</option>
+                  <option value="none">{t("بدون تغيير", "No change")}</option>
+                  {schema.orderStatus.enumValues.map((st) => (
+                    <option key={st} value={st}>
+                      → {t(...STATUS_LABELS[st])}
+                    </option>
+                  ))}
+                </select>
+                <button className="btn-secondary">{t("حفظ", "Save")}</button>
+              </ActionForm>
+            ))}
+          </div>
+        )}
+      </Card>
+
+      <Card title={t("ربط المدن والأحياء (للطلبات القديمة)", "Link cities & neighbourhoods (older orders)")}>
         <p className="mb-3 text-xs text-neutral-500">
           {t(
             "«كل المدينة» هو الافتراضي لأي حي مش مربوط لحاله. عند الإرسال لازم منطقة + منطقة فرعية.",

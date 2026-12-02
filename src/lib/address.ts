@@ -51,6 +51,9 @@ export function addressLabels(t: T) {
     address: t("تفاصيل العنوان", "Address details"),
     addressHint: t("الشارع، البناية، علامة مميزة", "Street, building, landmark"),
     notes: t("ملاحظات للتوصيل (اختياري)", "Delivery notes (optional)"),
+    /** Bosta checkout only. */
+    fullAddress: t("العنوان الكامل", "Full address"),
+    customerAddress: t("عنوان الزبون", "Customer address"),
   };
 }
 

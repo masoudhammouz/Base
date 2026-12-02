@@ -85,6 +85,9 @@ export type CreateOrderInput = {
   extraDiscount?: number; // manual order only
   internalNote?: string | null;
   exchangeOfOrderId?: number | null;
+  /** Bosta area / sub-area chosen at checkout (only when Bosta checkout is on). */
+  bostaAreaId?: number | null;
+  bostaSubAreaId?: number | null;
 };
 
 export async function createOrder(input: CreateOrderInput) {
@@ -169,6 +172,8 @@ export async function createOrder(input: CreateOrderInput) {
         couponId,
         couponCode,
         exchangeOfOrderId: input.exchangeOfOrderId ?? null,
+        bostaAreaId: input.bostaAreaId ?? null,
+        bostaSubAreaId: input.bostaSubAreaId ?? null,
       })
       .returning();
 

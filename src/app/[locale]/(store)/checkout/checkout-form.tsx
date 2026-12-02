@@ -12,9 +12,10 @@ import { cartSavings, useFreshCart, wasPrice } from "../cart/cart-view";
 import { checkCoupon, placeOrder } from "../actions";
 import { Loader } from "@/custom/Loader";
 import { addressError, addressLabels, addressProblems, cityArea, type AddressField } from "@/lib/address";
+import { BostaLocationPicker, type PickerLocation } from "./bosta-location-picker";
 
 type Address = { id: number; label: string | null; zoneId: number | null; city: string | null; area: string | null; address: string };
-type FieldKey = "name" | "phone" | "zoneId" | AddressField;
+type FieldKey = "name" | "phone" | "zoneId" | "bostaSubAreaId" | AddressField;
 
 export function CheckoutForm({
   zones,
@@ -23,6 +24,7 @@ export function CheckoutForm({
   addresses,
   initialZone,
   citySuggestions = {},
+  bostaLocations = null,
 }: {
   zones: Zone[];
   currency: string;
@@ -31,6 +33,8 @@ export function CheckoutForm({
   initialZone: number | null;
   /** Cities from past orders per zone id (datalist; free text is still allowed). */
   citySuggestions?: Record<number, string[]>;
+  /** Bosta checkout (src/lib/bosta/checkout.ts): one "Full address" list instead of zone + city + neighbourhood. null = the normal form. */
+  bostaLocations?: PickerLocation[] | null;
 }) {
   const t = useT();
   const locale = useLocale();
@@ -38,16 +42,27 @@ export function CheckoutForm({
   const cart = useFreshCart();
   const first = addresses[0];
 
+  // Bosta checkout: a saved address matches an option by its names (city = area, neighbourhood = sub-area).
+  const bostaMatch = (city: string | null, area: string | null) =>
+    bostaLocations?.find((l) => l.areaName === (city ?? "").trim() && l.name === (area ?? "").trim()) ?? null;
+  const firstBosta = first ? bostaMatch(first.city, first.area) : null;
+
   const [f, setF] = useState({
     name: customer?.name ?? "",
     phone: customer?.phone ?? "",
     altPhone: "",
-    zoneId: first?.zoneId ?? initialZone ?? (zones.length === 1 ? zones[0].id : 0),
+    zoneId: bostaLocations ? (firstBosta?.zoneId ?? 0) : (first?.zoneId ?? initialZone ?? (zones.length === 1 ? zones[0].id : 0)),
     city: first?.city ?? "",
     area: first?.area ?? "",
     address: first?.address ?? "",
     note: "",
   });
+  const [bostaId, setBostaId] = useState<number | null>(firstBosta?.id ?? null);
+  const chooseBosta = (l: PickerLocation | null) => {
+    setBostaId(l?.id ?? null);
+    if (l) setF((s) => ({ ...s, zoneId: l.zoneId, city: l.areaName, area: l.name }));
+    setBadFields((b) => b.filter((x) => x !== "bostaSubAreaId" && x !== "zoneId" && x !== "city" && x !== "area"));
+  };
   const [saveAddress, setSaveAddress] = useState(!!customer && !addresses.length);
   const [couponInput, setCouponInput] = useState("");
   const [coupon, setCoupon] = useState<{ code: string; discount: number; freeShipping: boolean } | null>(null);
@@ -60,6 +75,7 @@ export function CheckoutForm({
     if (!badFields.includes(k)) return null;
     if (k === "city" || k === "area" || k === "address") return addressError(k, t);
     if (k === "zoneId") return t("اختار منطقة التوصيل", "Select your delivery zone");
+    if (k === "bostaSubAreaId") return t("اختار عنوانك من القائمة", "Choose your address from the list");
     if (k === "name") return t("اكتب اسمك الكامل", "Enter your full name");
     if (k === "phone") return t("رقم الهاتف غير صحيح", "Invalid phone number");
     return null;
@@ -135,18 +151,24 @@ export function CheckoutForm({
     const bad: string[] = [];
     if (f.name.trim().length < 2) bad.push("name");
     if (f.phone.trim().length < 6) bad.push("phone");
-    if (!f.zoneId) bad.push("zoneId");
-    bad.push(...addressProblems(f));
+    if (bostaLocations) {
+      if (!bostaId) bad.push("bostaSubAreaId");
+      if (addressProblems(f).includes("address")) bad.push("address");
+    } else {
+      if (!f.zoneId) bad.push("zoneId");
+      bad.push(...addressProblems(f));
+    }
     if (bad.length) {
       setBadFields(bad);
       setError(t("في حقول ناقصة، شوف الملاحظات الحمرا", "Some fields need attention — see the notes in red"));
-      document.getElementById(bad[0] === "zoneId" ? "f-zone" : `f-${bad[0]}`)?.focus();
+      document.getElementById(bad[0] === "zoneId" ? "f-zone" : bad[0] === "bostaSubAreaId" ? "f-bosta" : `f-${bad[0]}`)?.focus();
       return;
     }
     start(async () => {
       const r = await placeOrder({
         lines: cart.items.map((i) => ({ variantId: i.variantId, qty: i.qty, sizeRecommended: i.sizeRecommended })),
         ...f,
+        ...(bostaLocations && bostaId ? { bostaSubAreaId: bostaId } : {}),
         couponCode: coupon?.code,
         saveAddress,
         email: customer?.email ?? undefined,
@@ -222,6 +244,7 @@ export function CheckoutForm({
                   onClick={() => {
                     setF((s) => ({ ...s, zoneId: a.zoneId ?? s.zoneId, city: a.city ?? "", area: a.area ?? "", address: a.address }));
                     setBadFields([]);
+                    if (bostaLocations) chooseBosta(bostaMatch(a.city, a.area));
                   }}
                   className={`min-h-11 rounded-lg border px-3 py-2 text-start text-xs ${f.address === a.address && f.city === (a.city ?? "") ? "border-primary bg-primary/5" : ""}`}
                 >
@@ -231,6 +254,29 @@ export function CheckoutForm({
               ))}
             </div>
           )}
+          {bostaLocations ? (
+            <div className="space-y-1 text-sm">
+              <label htmlFor="f-bosta" className="block font-medium">
+                {L.fullAddress} *
+              </label>
+              <BostaLocationPicker
+                inputId="f-bosta"
+                locations={bostaLocations}
+                value={bostaId}
+                onChange={chooseBosta}
+                invalid={badFields.includes("bostaSubAreaId")}
+                describedBy={badFields.includes("bostaSubAreaId") ? "err-bostaSubAreaId" : undefined}
+              />
+              {zone && bostaId && (
+                <p className="text-xs text-neutral-500">
+                  {t("التوصيل", "Delivery")}: {formatPrice(zone.price, currency, locale)}
+                  {zone.estimatedDaysMin ? ` · ${zone.estimatedDaysMin}${zone.estimatedDaysMax ? `–${zone.estimatedDaysMax}` : ""} ${t("أيام", "days")}` : ""}
+                </p>
+              )}
+              {fieldNote("bostaSubAreaId")}
+            </div>
+          ) : (
+          <>
           <fieldset id="f-zone" tabIndex={-1} className="space-y-1" {...aria("zoneId")}>
           <legend className="mb-2 text-sm font-medium">{L.zone} *</legend>
           <div className="grid gap-3 sm:grid-cols-3">
@@ -249,7 +295,11 @@ export function CheckoutForm({
           </div>
           {fieldNote("zoneId")}
           </fieldset>
+          </>
+          )}
           <div className="grid gap-4 sm:grid-cols-2">
+          {!bostaLocations && (
+          <>
             <label className="space-y-1 text-sm">
               <span className="font-medium">{L.city} *</span>
               <input
@@ -274,8 +324,10 @@ export function CheckoutForm({
               <input id="f-area" value={f.area} onChange={set("area")} autoComplete="address-level3" enterKeyHint="next" className={cls("area")} {...aria("area")} />
               {fieldNote("area")}
             </label>
+          </>
+          )}
             <label className="space-y-1 text-sm sm:col-span-2">
-              <span className="font-medium">{L.address} *</span>
+              <span className="font-medium">{bostaLocations ? L.customerAddress : L.address} *</span>
               <input id="f-address" value={f.address} onChange={set("address")} autoComplete="street-address" placeholder={L.addressHint} className={cls("address")} {...aria("address")} />
               {fieldNote("address")}
             </label>

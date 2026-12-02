@@ -10,6 +10,7 @@ import { q as qcol } from "@/db/qualify";
 import { createCustomerSession, destroyCustomerSession, getCurrentCustomer } from "@/lib/customer-auth";
 import { hashPassword, verifyPassword } from "@/lib/auth";
 import { createOrder, OrderError, orderToken } from "@/lib/orders";
+import { getBostaCheckoutLocations, resolveBostaCheckoutLocation } from "@/lib/bosta/checkout";
 import { evaluateCoupon, priceLines, type PricedLine } from "@/lib/pricing";
 import { getSettings } from "@/lib/settings";
 import { bestSale, getRunningSales } from "@/lib/sales";
@@ -103,6 +104,8 @@ const CheckoutSchema = z.object({
   couponCode: z.string().trim().max(40).optional(),
   saveAddress: z.boolean().optional(),
   locale: z.enum(["ar", "en"]),
+  /** Bosta checkout: the chosen sub-area (zone, city and neighbourhood are then set on the server). */
+  bostaSubAreaId: z.number().int().positive().optional(),
 });
 
 export type CheckoutResult =
@@ -116,9 +119,20 @@ export async function placeOrder(input: z.infer<typeof CheckoutSchema>): Promise
   const d = parsed.data;
   const customer = await getCurrentCustomer();
 
+  // Bosta checkout: the chosen sub-area decides zone (price), city (= area name) and
+  // neighbourhood (= sub-area name). What the browser sent for those is ignored.
+  let bosta: { bostaAreaId: number; bostaSubAreaId: number } | null = null;
+  if (await getBostaCheckoutLocations()) {
+    const loc = d.bostaSubAreaId ? await resolveBostaCheckoutLocation(d.bostaSubAreaId) : null;
+    if (!loc) return { ok: false, error: "invalid", details: ["bostaSubAreaId"] };
+    Object.assign(d, { zoneId: loc.zoneId, city: loc.areaName.slice(0, 120), area: loc.name.slice(0, 120) });
+    bosta = { bostaAreaId: loc.areaId, bostaSubAreaId: loc.id };
+  }
+
   try {
     const { order, token } = await createOrder({
       ...d,
+      ...bosta,
       customerId: customer?.id ?? null,
       source: "website",
     });

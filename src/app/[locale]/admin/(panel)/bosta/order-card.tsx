@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { db, schema } from "@/db";
 import { hasRole, type Role } from "@/lib/auth";
 import { bostaEnabled } from "@/lib/bosta/client";
-import { BOSTA_SENDABLE_STATUS, bostaCodAmount, resolveBostaLocation } from "@/lib/bosta/orders";
+import { BOSTA_ERR_LOCATION, BOSTA_SENDABLE_STATUS, bostaCodAmount, bostaLocationForOrder } from "@/lib/bosta/orders";
 import { tr } from "@/lib/t";
 import { formatDate, formatPrice } from "@/lib/utils";
 import { Link } from "@/i18n/navigation";
@@ -56,10 +56,22 @@ export async function BostaOrderCard({ order, locale, role, currency }: { order:
         .from(schema.bostaSubAreas)
         .where(eq(schema.bostaSubAreas.active, true))
         .orderBy(asc(schema.bostaSubAreas.name)),
-      resolveBostaLocation(order.city, order.area),
+      bostaLocationForOrder(order),
     ]);
+    const err = order.bostaError;
     body = (
       <div className="space-y-2">
+        {err && (
+          <p role="alert" className="rounded-lg bg-red-50 p-2 text-xs text-red-700">
+            ⚠ {t("فشل الإرسال التلقائي لبوسطة", "Automatic send to Bosta failed")}
+            {order.bostaErrorAt && <> ({formatDate(order.bostaErrorAt, locale)})</>}:{" "}
+            {err === BOSTA_ERR_LOCATION
+              ? t("العنوان مش مربوط بمنطقة بوسطة — اختارها تحت.", "The address isn't linked to a Bosta area — choose it below.")
+              : err.startsWith("no_answer:")
+                ? t("ما وصل رد من بوسطة. افحص لوحة بوسطة (المرجع = رقم الطلب) قبل إعادة المحاولة.", "No answer from Bosta. Check the Bosta panel (reference = order number) before retrying.")
+                : <span dir="auto">{err}</span>}
+          </p>
+        )}
         {(!loc.areaId || !loc.subAreaId) && (
           <p className="text-xs text-amber-700">
             {t("المدينة/الحي مش مربوطين ببوسطة — اختار المنطقة والمنطقة الفرعية.", "This city / neighbourhood isn't linked to Bosta — choose the area and sub-area.")}
@@ -81,8 +93,9 @@ export async function BostaOrderCard({ order, locale, role, currency }: { order:
           subAreaId={loc.subAreaId}
           areas={areas}
           subAreas={subAreas}
-          canRemember={isAdmin}
+          canRemember={isAdmin && !order.bostaSubAreaId}
           costLabel={formatPrice(bostaCodAmount(order), currency, locale)}
+          retry={!!err}
         />
       </div>
     );

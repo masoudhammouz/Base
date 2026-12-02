@@ -2,7 +2,8 @@ import "server-only";
 import { and, asc, eq, inArray, isNotNull, isNull, notInArray, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { normalizePhone, toNumber } from "@/lib/utils";
-import { BostaError, createOrder, getOrderStatus, type CreateOrderInput } from "./client";
+import { BostaError, bostaEnabled, createOrder, getOrderStatus, type CreateOrderInput } from "./client";
+import { applyBostaStatus, recordBostaStatus } from "./statuses";
 
 type Order = typeof schema.orders.$inferSelect;
 type Item = typeof schema.orderItems.$inferSelect;
@@ -134,6 +135,8 @@ export async function sendOrderToBosta(orderId: number, location: { areaId: numb
         bostaSequence: res.sequence?.slice(0, 60) ?? null,
         bostaStatus: "created",
         bostaStatusAt: new Date(),
+        bostaError: null,
+        bostaErrorAt: null,
         bostaPayload: payloadPatch("send", { at: new Date().toISOString(), request: input, response: res.raw }),
       })
       .where(eq(schema.orders.id, orderId));
@@ -144,7 +147,12 @@ export async function sendOrderToBosta(orderId: number, location: { areaId: numb
     // Release the claim so it can be retried (after checking Bosta's panel when there was no answer).
     await db
       .update(schema.orders)
-      .set({ bostaSentAt: null, bostaPayload: payloadPatch("send", { at: new Date().toISOString(), request: input, error: err.message, response: err.raw }) })
+      .set({
+        bostaSentAt: null,
+        bostaError: (err.noAnswer ? `no_answer: ${err.message}` : err.message).slice(0, 1000),
+        bostaErrorAt: new Date(),
+        bostaPayload: payloadPatch("send", { at: new Date().toISOString(), request: input, error: err.message, response: err.raw }),
+      })
       .where(eq(schema.orders.id, orderId));
     console.error(`[bosta] order #${order.orderNumber} send failed:`, err.message);
     return { ok: false, code: "bosta", message: err.message, noAnswer: err.noAnswer };
@@ -170,6 +178,13 @@ export async function refreshBostaStatus(orderId: number): Promise<BostaResult> 
         bostaPayload: payloadPatch("status", { at: new Date().toISOString(), orderId: ref, response: res.raw }),
       })
       .where(eq(schema.orders.id, orderId));
+    // Auto order status (mapping in admin → Bosta). Never fails the refresh.
+    try {
+      await recordBostaStatus(res.status);
+      await applyBostaStatus(orderId, res.status);
+    } catch (e) {
+      console.error(`[bosta] order #${order.orderNumber} status mapping failed:`, (e as Error).message);
+    }
     return { ok: true, message: res.status };
   } catch (e) {
     const msg = (e as Error).message;
@@ -203,4 +218,45 @@ export async function refreshAllBostaStatuses(limit = 30): Promise<{ total: numb
   };
   await Promise.all(Array.from({ length: Math.min(6, queue.length) }, worker));
   return { total: rows.length, ok, failed };
+}
+
+/* ───────────────────────── Automatic send (order confirmed) ───────────────────────── */
+
+/** Error codes saved in orders.bosta_error besides Bosta's own messages. */
+export const BOSTA_ERR_LOCATION = "location";
+
+/** Where to send an order: its checkout ids, else the linking screen (older / manual orders). */
+export async function bostaLocationForOrder(o: Pick<Order, "bostaAreaId" | "bostaSubAreaId" | "city" | "area">) {
+  if (o.bostaAreaId && o.bostaSubAreaId) return { areaId: o.bostaAreaId, subAreaId: o.bostaSubAreaId };
+  return resolveBostaLocation(o.city, o.area);
+}
+
+/**
+ * Called after an admin moves an order to "confirmed". Sends it to Bosta with
+ * the usual rules (double-send protection included). Never throws: a failure
+ * is saved on the order (bosta_error) for the "Retry" button and the list flag.
+ */
+export async function autoSendToBosta(orderId: number): Promise<void> {
+  if (!bostaEnabled()) return;
+  try {
+    const order = await db.query.orders.findFirst({ where: eq(schema.orders.id, orderId) });
+    if (!order || order.status !== BOSTA_SENDABLE_STATUS || order.bostaOrderId || order.bostaSentAt) return;
+    const loc = await bostaLocationForOrder(order);
+    const r =
+      loc.areaId && loc.subAreaId
+        ? await sendOrderToBosta(orderId, { areaId: loc.areaId, subAreaId: loc.subAreaId })
+        : ({ ok: false, code: "location" } as const);
+    // Bosta failures are already saved by sendOrderToBosta; save ours (no / invalid location).
+    if (!r.ok && r.code === "location") {
+      await db.update(schema.orders).set({ bostaError: BOSTA_ERR_LOCATION, bostaErrorAt: new Date() }).where(eq(schema.orders.id, orderId));
+    }
+    console.info(`[bosta] order #${order.orderNumber} auto-send: ${r.ok ? "sent" : `failed (${r.code})`}`);
+  } catch (e) {
+    console.error(`[bosta] auto-send for order ${orderId} failed:`, e);
+    await db
+      .update(schema.orders)
+      .set({ bostaError: String((e as Error).message ?? e).slice(0, 1000), bostaErrorAt: new Date() })
+      .where(and(eq(schema.orders.id, orderId), isNull(schema.orders.bostaOrderId)))
+      .catch(() => {});
+  }
 }

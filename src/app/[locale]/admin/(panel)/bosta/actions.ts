@@ -8,6 +8,10 @@ import { tr, type T } from "@/lib/t";
 import { bostaEnabled } from "@/lib/bosta/client";
 import { refreshAllBostaStatuses, refreshBostaStatus, saveBostaLocation, sendOrderToBosta, type BostaResult } from "@/lib/bosta/orders";
 import { syncBostaAreas } from "@/lib/bosta/sync";
+import { invalidateBosta } from "@/lib/bosta/checkout";
+import { applyBostaStatusToAll, bostaStatusKey } from "@/lib/bosta/statuses";
+import { eq } from "drizzle-orm";
+import { db, schema } from "@/db";
 import { formDataObject } from "@/lib/utils";
 
 const tOf = (fd: FormData) => tr(fd.get("locale") === "en" ? "en" : "ar");
@@ -58,6 +62,7 @@ export async function syncBostaAreasAction(fd: FormData): Promise<ActionState> {
   const t = tOf(fd);
   try {
     const r = await syncBostaAreas();
+    invalidateBosta();
     refresh();
     return { ok: true, message: t(`تمت المزامنة: ${r.areas} منطقة، ${r.subAreas} منطقة فرعية`, `Synced: ${r.areas} areas, ${r.subAreas} sub-areas`) };
   } catch (e) {
@@ -134,4 +139,48 @@ export async function refreshAllBostaAction(fd: FormData): Promise<ActionState> 
   if (!r.total) return { ok: true, message: t("ما في طلبات بوسطة مفتوحة", "No open Bosta orders") };
   const msg = t(`تحدّث ${r.ok} من ${r.total}`, `Updated ${r.ok} of ${r.total}`) + (r.failed ? t(` · فشل ${r.failed}`, ` · ${r.failed} failed`) : "");
   return { ok: r.failed === 0, message: msg };
+}
+
+const AreaZoneSchema = z.object({ areaId: id, zoneId: z.string().trim().regex(/^\d*$/) });
+
+/** Delivery zone (price) for one Bosta area; empty = not offered at checkout. */
+export async function saveBostaAreaZoneAction(fd: FormData): Promise<ActionState> {
+  const denied = await guard(fd, "admin");
+  if (denied) return denied;
+  const t = tOf(fd);
+  const v = AreaZoneSchema.safeParse(formDataObject(fd));
+  if (!v.success) return { ok: false, message: t("بيانات غير صحيحة", "Invalid data") };
+  const zoneId = v.data.zoneId ? Number(v.data.zoneId) : null;
+  if (zoneId && !(await db.query.shippingZones.findFirst({ where: eq(schema.shippingZones.id, zoneId), columns: { id: true } }))) {
+    return { ok: false, message: t("منطقة التوصيل مش موجودة", "Delivery zone not found") };
+  }
+  await db.update(schema.bostaAreas).set({ shippingZoneId: zoneId }).where(eq(schema.bostaAreas.bostaId, v.data.areaId));
+  invalidateBosta();
+  refresh();
+  return { ok: true };
+}
+
+const StatusMapSchema = z.object({
+  bostaStatus: z.string().trim().min(1).max(120),
+  // "" = unmapped (no change, still listed as new) · "none" = no change · or one of our statuses.
+  orderStatus: z.union([z.literal(""), z.literal("none"), z.enum(schema.orderStatus.enumValues)]),
+});
+
+/** Bosta status → our order status; applied right away to open orders in that Bosta status. */
+export async function saveBostaStatusMapAction(fd: FormData): Promise<ActionState> {
+  const denied = await guard(fd, "admin");
+  if (denied) return denied;
+  const t = tOf(fd);
+  const v = StatusMapSchema.safeParse(formDataObject(fd));
+  if (!v.success) return { ok: false, message: t("بيانات غير صحيحة", "Invalid data") };
+  const key = bostaStatusKey(v.data.bostaStatus);
+  const reviewed = v.data.orderStatus !== "";
+  const orderStatus = v.data.orderStatus === "" || v.data.orderStatus === "none" ? null : v.data.orderStatus;
+  await db
+    .insert(schema.bostaStatusMap)
+    .values({ bostaStatus: key, orderStatus, reviewed })
+    .onConflictDoUpdate({ target: schema.bostaStatusMap.bostaStatus, set: { orderStatus, reviewed } });
+  const changed = orderStatus ? await applyBostaStatusToAll(key) : 0;
+  refresh();
+  return { ok: true, message: changed ? t(`تم الحفظ · تحدّث ${changed} طلب`, `Saved · ${changed} orders updated`) : t("تم الحفظ", "Saved") };
 }
