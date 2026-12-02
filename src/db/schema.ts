@@ -522,6 +522,12 @@ export const orders = pgTable("orders", {
   /** Human-friendly number shown to customers, e.g. 100245. */
   orderNumber: integer("order_number").notNull().unique().default(sql`nextval('order_number_seq')`),
   customerId: integer("customer_id").references(() => customers.id, { onDelete: "set null" }),
+  /**
+   * The customer account that was signed in when the order was placed (null for guest,
+   * manual and older orders). "My orders", notifications and emails use this, never the
+   * phone match in customerId, so registering with someone's phone shows none of their orders.
+   */
+  accountCustomerId: integer("account_customer_id").references(() => customers.id, { onDelete: "set null" }),
   customerName: varchar("customer_name", { length: 160 }).notNull(),
   phone: varchar("phone", { length: 32 }).notNull(),
   altPhone: varchar("alt_phone", { length: 32 }),
@@ -579,6 +585,7 @@ export const orders = pgTable("orders", {
 }, (t) => [
   index("orders_status_idx").on(t.status, t.createdAt),
   index("orders_phone_idx").on(t.phone),
+  index("orders_account_customer_idx").on(t.accountCustomerId, t.createdAt),
   uniqueIndex("orders_tracking_idx").on(t.shipmentProvider, t.shipmentTrackingNumber),
   index("orders_bosta_idx").on(t.bostaOrderId),
 ]);

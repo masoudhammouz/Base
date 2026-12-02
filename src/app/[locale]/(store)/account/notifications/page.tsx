@@ -23,7 +23,7 @@ export default async function NotificationsPage({ params }: PageProps<"/[locale]
       await db
         .select({ id: schema.orders.id, n: schema.orders.orderNumber })
         .from(schema.orders)
-        .where(eq(schema.orders.customerId, customer.id))
+        .where(eq(schema.orders.accountCustomerId, customer.id))
     ).map((o) => [o.id, o.n]),
   );
   const unread = list.some((n) => !n.readAt);

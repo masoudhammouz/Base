@@ -19,7 +19,7 @@ const findVisibleOrder = cache(async (number: string, token: string) => {
   const order = await db.query.orders.findFirst({ where: eq(schema.orders.orderNumber, Number(number) || 0) });
   if (!order) return null;
   const customer = await getCurrentCustomer();
-  const allowed = token === orderToken(order.id) || (customer && order.customerId === customer.id);
+  const allowed = token === orderToken(order.id) || (customer && order.accountCustomerId === customer.id);
   return allowed ? order : null;
 });
 

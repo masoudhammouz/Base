@@ -20,7 +20,7 @@ export default async function AccountPage({ params }: PageProps<"/[locale]/accou
   const orders = await db
     .select()
     .from(schema.orders)
-    .where(eq(schema.orders.customerId, customer.id))
+    .where(eq(schema.orders.accountCustomerId, customer.id))
     .orderBy(desc(schema.orders.createdAt))
     .limit(100);
 

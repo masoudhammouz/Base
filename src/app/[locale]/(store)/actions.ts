@@ -204,8 +204,11 @@ export async function registerCustomer(_prev: ActionState, fd: FormData): Promis
   const passwordHash = await hashPassword(d.password);
   let id: number;
   if (existing) {
-    // A guest who ordered before: claim their history.
+    // A guest who ordered before: the phone is the same customer record (admin history),
+    // but the new account sees none of the guest orders: nobody proves they own the phone.
+    // Older guest orders left notifications on this record; drop them so they don't show.
     await db.update(schema.customers).set({ name: d.name, email, passwordHash }).where(eq(schema.customers.id, existing.id));
+    await db.delete(schema.customerNotifications).where(eq(schema.customerNotifications.customerId, existing.id));
     id = existing.id;
   } else {
     const [c] = await db.insert(schema.customers).values({ name: d.name, phone, email, passwordHash }).returning({ id: schema.customers.id });
@@ -294,7 +297,7 @@ export async function requestExchange(fd: FormData) {
   const token = String(fd.get("t") ?? "");
   const customer = await getCurrentCustomer();
   const order = await db.query.orders.findFirst({ where: eq(schema.orders.orderNumber, number) });
-  const allowed = order && ((customer && order.customerId === customer.id) || token === orderToken(order.id));
+  const allowed = order && ((customer && order.accountCustomerId === customer.id) || token === orderToken(order.id));
   if (!order || !allowed) redirect(`/${locale}`);
   const s = await getSettings();
   const deadline = order.deliveredAt ? order.deliveredAt.getTime() + s.exchangeDays * 86400_000 : 0;

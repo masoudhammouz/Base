@@ -16,7 +16,7 @@ import { ExchangeForm } from "@/components/store/exchange-form";
 /** The signed-in customer's order with this number, or null. Cached per request (metadata + page). */
 const findOwnOrder = cache(async (number: string, customerId: number) =>
   (await db.query.orders.findFirst({
-    where: and(eq(schema.orders.orderNumber, Number(number) || 0), eq(schema.orders.customerId, customerId)),
+    where: and(eq(schema.orders.orderNumber, Number(number) || 0), eq(schema.orders.accountCustomerId, customerId)),
   })) ?? null,
 );
 
