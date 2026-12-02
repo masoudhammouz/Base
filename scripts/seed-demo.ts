@@ -5,7 +5,7 @@
  * and placeholder images, a banner and a coupon (WELCOME10).
  * Delete them later from the admin panel.
  */
-import "dotenv/config";
+import "./env";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { eq } from "drizzle-orm";
 import { Pool } from "pg";

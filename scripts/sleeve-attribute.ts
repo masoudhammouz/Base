@@ -8,7 +8,7 @@
  *   npx tsx --conditions=react-server scripts/sleeve-attribute.ts           → dry run (writes nothing)
  *   npx tsx --conditions=react-server scripts/sleeve-attribute.ts --apply   → write (idempotent)
  */
-import "dotenv/config";
+import "./env";
 import { sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { ensureSleeve, planSleeve } from "@/lib/sleeve-db";

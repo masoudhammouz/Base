@@ -9,7 +9,7 @@
  *
  * Safe to run again: it never overwrites existing data.
  */
-import "dotenv/config";
+import { databaseHost, directDatabaseUrl } from "./env";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { eq } from "drizzle-orm";
@@ -24,7 +24,10 @@ const env = (k: string, fallback?: string) => {
 };
 
 async function main() {
-  const pool = new Pool({ connectionString: env("DATABASE_URL") });
+  // Migrations use the direct connection (scripts/env.ts), not the pooler.
+  const url = directDatabaseUrl();
+  console.log(`→ Database: ${databaseHost(url)}`);
+  const pool = new Pool({ connectionString: url });
   const db = drizzle(pool, { schema });
 
   console.log("→ Running migrations…");

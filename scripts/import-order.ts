@@ -9,7 +9,7 @@
  * Step 2 creates ONE purchase receipt for the supplier and adds stock for every
  *   line. Refuses to run twice for the same reference.
  */
-import "dotenv/config";
+import "./env";
 import { readFileSync } from "node:fs";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { and, eq, inArray, sql } from "drizzle-orm";
