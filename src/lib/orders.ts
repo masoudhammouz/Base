@@ -1,5 +1,6 @@
 import "server-only";
 import { createHmac } from "node:crypto";
+import { after } from "next/server";
 import { and, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { invalidate } from "./cache";
@@ -233,7 +234,7 @@ export async function createOrder(input: CreateOrderInput) {
   });
 
   invalidate("catalog");
-  void notifyNewOrder(order.id);
+  inBackground(() => notifyNewOrder(order.id));
   return { order, token: orderToken(order.id) };
 }
 
@@ -275,8 +276,22 @@ export async function changeOrderStatus(orderId: number, to: OrderStatus, opts: 
     return updated;
   });
   invalidate("catalog");
-  void emailStatus(result.id);
+  inBackground(() => emailStatus(result.id));
   return result;
+}
+
+/**
+ * Emails go out after the response, without slowing the checkout. after() keeps the
+ * serverless function alive until they're sent (a bare `void promise` can be frozen
+ * on Vercel once the response is out, so the email silently never leaves).
+ * Errors are caught inside the senders: a failed email never affects the order.
+ */
+function inBackground(task: () => Promise<void>) {
+  try {
+    after(task);
+  } catch {
+    void task(); // outside a request (scripts)
+  }
 }
 
 /** Email of the account that placed the order (guest orders: none, never matched by phone). */
