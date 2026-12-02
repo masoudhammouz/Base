@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
@@ -5,6 +6,12 @@ import { getCurrentCustomer } from "@/lib/customer-auth";
 import { tr } from "@/lib/t";
 import { Link } from "@/i18n/navigation";
 import { LoginForm } from "../auth-forms";
+
+/** <title> (same words as the page / account menu); account pages aren't indexed. */
+export async function generateMetadata({ params }: PageProps<"/[locale]/account/login">): Promise<Metadata> {
+  const { locale } = await params;
+  return { title: tr(locale)("تسجيل الدخول", "Log in"), robots: { index: false } };
+}
 
 export default async function CustomerLoginPage({ params, searchParams }: PageProps<"/[locale]/account/login">) {
   const { locale } = await params;

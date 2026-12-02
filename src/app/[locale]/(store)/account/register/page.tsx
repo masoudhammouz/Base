@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
@@ -5,6 +6,12 @@ import { getCurrentCustomer } from "@/lib/customer-auth";
 import { tr } from "@/lib/t";
 import { Link } from "@/i18n/navigation";
 import { RegisterForm } from "../auth-forms";
+
+/** <title> (same words as the page / account menu); account pages aren't indexed. */
+export async function generateMetadata({ params }: PageProps<"/[locale]/account/register">): Promise<Metadata> {
+  const { locale } = await params;
+  return { title: tr(locale)("حساب جديد", "Create account"), robots: { index: false } };
+}
 
 export default async function RegisterPage({ params, searchParams }: PageProps<"/[locale]/account/register">) {
   const { locale } = await params;

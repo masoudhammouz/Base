@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { desc, eq } from "drizzle-orm";
 import { setRequestLocale } from "next-intl/server";
 import { db, schema } from "@/db";
@@ -6,6 +7,12 @@ import { tr } from "@/lib/t";
 import { ADDRESS_MIN, addressError, addressLabels, cityArea, type AddressField } from "@/lib/address";
 import { AccountShell, requireCustomerPage } from "@/components/store/account-shell";
 import { deleteAddress, saveAddress } from "../../actions";
+
+/** <title> (same words as the page / account menu); account pages aren't indexed. */
+export async function generateMetadata({ params }: PageProps<"/[locale]/account/addresses">): Promise<Metadata> {
+  const { locale } = await params;
+  return { title: tr(locale)("عناويني", "My addresses"), robots: { index: false } };
+}
 
 export default async function AddressesPage({ params, searchParams }: PageProps<"/[locale]/account/addresses">) {
   const { locale } = await params;

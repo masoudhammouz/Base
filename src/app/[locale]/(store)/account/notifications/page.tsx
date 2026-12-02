@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { desc, eq } from "drizzle-orm";
 import { setRequestLocale } from "next-intl/server";
 import { db, schema } from "@/db";
@@ -7,6 +8,12 @@ import { pick } from "@/lib/localized";
 import { Link } from "@/i18n/navigation";
 import { AccountShell, requireCustomerPage } from "@/components/store/account-shell";
 import { markNotificationsRead } from "../../actions";
+
+/** <title> (same words as the page / account menu); account pages aren't indexed. */
+export async function generateMetadata({ params }: PageProps<"/[locale]/account/notifications">): Promise<Metadata> {
+  const { locale } = await params;
+  return { title: tr(locale)("الإشعارات", "Notifications"), robots: { index: false } };
+}
 
 export default async function NotificationsPage({ params }: PageProps<"/[locale]/account/notifications">) {
   const { locale } = await params;
