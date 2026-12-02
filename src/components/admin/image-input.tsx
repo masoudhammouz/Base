@@ -9,7 +9,7 @@ export type UploadSignature = NonNullable<Awaited<ReturnType<typeof getUploadSig
 
 /**
  * Upload one file with an existing signature (one signature can serve a whole
- * batch: it only covers folder + timestamp and is valid for an hour).
+ * batch: it only covers formats + folder + timestamp and is valid for an hour).
  * XHR rather than fetch so we get upload progress (0–1).
  */
 export function uploadSigned(file: File, sig: UploadSignature, onProgress?: (p: number) => void): Promise<string> {
@@ -20,6 +20,7 @@ export function uploadSigned(file: File, sig: UploadSignature, onProgress?: (p: 
     body.append("timestamp", String(sig.timestamp));
     body.append("signature", sig.signature);
     body.append("folder", sig.folder);
+    body.append("allowed_formats", sig.allowedFormats);
     const xhr = new XMLHttpRequest();
     xhr.open("POST", `https://api.cloudinary.com/v1_1/${sig.cloudName}/image/upload`);
     xhr.responseType = "json";
@@ -48,6 +49,7 @@ export async function uploadToCloudinary(file: File, folder: string): Promise<st
   body.append("timestamp", String(sig.timestamp));
   body.append("signature", sig.signature);
   body.append("folder", sig.folder);
+  body.append("allowed_formats", sig.allowedFormats);
   const res = await fetch(`https://api.cloudinary.com/v1_1/${sig.cloudName}/image/upload`, { method: "POST", body });
   const json = await res.json();
   if (!res.ok) throw new Error(json?.error?.message ?? "Upload failed");
