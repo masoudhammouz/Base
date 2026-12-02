@@ -7,7 +7,7 @@ import { Link } from "@/i18n/navigation";
 import type { Zone } from "@/lib/catalog";
 import { useT } from "@/lib/use-t";
 import { img } from "@/lib/images";
-import { formatPrice } from "@/lib/utils";
+import { formatPrice, normalizePhone, phoneError } from "@/lib/utils";
 import { cartSavings, useFreshCart, wasPrice } from "../cart/cart-view";
 import { checkCoupon, placeOrder } from "../actions";
 import { Loader } from "@/custom/Loader";
@@ -15,7 +15,7 @@ import { addressError, addressLabels, addressProblems, cityArea, type AddressFie
 import { BostaLocationPicker, type PickerLocation } from "./bosta-location-picker";
 
 type Address = { id: number; label: string | null; zoneId: number | null; city: string | null; area: string | null; address: string };
-type FieldKey = "name" | "phone" | "zoneId" | "bostaSubAreaId" | AddressField;
+type FieldKey = "name" | "phone" | "altPhone" | "zoneId" | "bostaSubAreaId" | AddressField;
 
 export function CheckoutForm({
   zones,
@@ -77,7 +77,7 @@ export function CheckoutForm({
     if (k === "zoneId") return t("اختار منطقة التوصيل", "Select your delivery zone");
     if (k === "bostaSubAreaId") return t("اختار عنوانك من القائمة", "Choose your address from the list");
     if (k === "name") return t("اكتب اسمك الكامل", "Enter your full name");
-    if (k === "phone") return t("رقم الهاتف غير صحيح", "Invalid phone number");
+    if (k === "phone" || k === "altPhone") return phoneError(t);
     return null;
   };
   /** Error text under a field, linked with aria-describedby. */
@@ -150,7 +150,8 @@ export function CheckoutForm({
     // Same rules as the server (which checks again).
     const bad: string[] = [];
     if (f.name.trim().length < 2) bad.push("name");
-    if (f.phone.trim().length < 6) bad.push("phone");
+    if (!normalizePhone(f.phone)) bad.push("phone");
+    if (f.altPhone.trim() && !normalizePhone(f.altPhone)) bad.push("altPhone");
     if (bostaLocations) {
       if (!bostaId) bad.push("bostaSubAreaId");
       if (addressProblems(f).includes("address")) bad.push("address");
@@ -183,7 +184,7 @@ export function CheckoutForm({
         return;
       }
       const msgs: Record<string, string> = {
-        phone: t("رقم الهاتف غير صحيح", "Invalid phone number"),
+        phone: phoneError(t),
         zone: t("اختار منطقة التوصيل", "Select your delivery area"),
         empty: t("السلة فاضية", "Your cart is empty"),
         coupon: t("الكوبون ما عاد صالح", "The coupon is no longer valid"),
@@ -193,7 +194,7 @@ export function CheckoutForm({
       };
       setError(msgs[r.error] ?? msgs.invalid);
       setErrorCode(r.error);
-      if (r.error === "phone") setBadFields(["phone"]);
+      if (r.error === "phone") setBadFields([r.details === "altPhone" ? "altPhone" : "phone"]);
       if (r.error === "zone") setBadFields(["zoneId"]);
       if (r.error === "invalid" && Array.isArray(r.details)) setBadFields(r.details.map(String));
       if (r.error === "coupon") setCoupon(null);
@@ -228,7 +229,8 @@ export function CheckoutForm({
             </label>
             <label className="space-y-1 text-sm">
               <span className="font-medium">{t("رقم إضافي (اختياري)", "Alternative phone (optional)")}</span>
-              <input value={f.altPhone} onChange={set("altPhone")} type="tel" inputMode="tel" dir="ltr" className="input" />
+              <input id="f-altPhone" value={f.altPhone} onChange={set("altPhone")} type="tel" inputMode="tel" dir="ltr" className={cls("altPhone")} {...aria("altPhone")} />
+              {fieldNote("altPhone")}
             </label>
           </div>
         </section>

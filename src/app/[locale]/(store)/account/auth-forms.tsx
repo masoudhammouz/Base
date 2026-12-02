@@ -1,9 +1,10 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { useLocale } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { useT } from "@/lib/use-t";
+import { normalizePhone, phoneError } from "@/lib/utils";
 import { SubmitButton } from "@/components/form";
 import { loginCustomer, registerCustomer } from "../actions";
 
@@ -39,17 +40,27 @@ export function RegisterForm() {
   const locale = useLocale();
   const next = useSearchParams().get("next") ?? "";
   const [state, action] = useActionState(registerCustomer, undefined);
+  // Browser check of the phone (the server checks again with the same rule).
+  const [phoneBad, setPhoneBad] = useState(false);
   const err = (k: string) => {
-    const e = state && !state.ok ? state.errors?.[k] : undefined;
+    const e = k === "phone" && phoneBad ? "invalid" : state && !state.ok ? state.errors?.[k] : undefined;
     if (!e) return null;
     return (
       <span className="text-xs text-red-600">
-        {e === "taken" ? t("مسجّل من قبل — سجّل دخول", "Already registered — log in") : t("قيمة غير صحيحة", "Invalid value")}
+        {e === "taken" ? t("مسجّل من قبل — سجّل دخول", "Already registered — log in") : k === "phone" ? phoneError(t) : t("قيمة غير صحيحة", "Invalid value")}
       </span>
     );
   };
   return (
-    <form action={action} className="space-y-4">
+    <form
+      action={action}
+      onSubmit={(e) => {
+        const bad = !normalizePhone(String(new FormData(e.currentTarget).get("phone") ?? ""));
+        setPhoneBad(bad);
+        if (bad) e.preventDefault();
+      }}
+      className="space-y-4"
+    >
       <input type="hidden" name="locale" value={locale} />
       <input type="hidden" name="next" value={next} />
       <label className="block space-y-1 text-sm">
@@ -59,7 +70,7 @@ export function RegisterForm() {
       </label>
       <label className="block space-y-1 text-sm">
         <span className="font-medium">{t("رقم الهاتف", "Phone")}</span>
-        <input name="phone" required type="tel" dir="ltr" autoComplete="tel" placeholder="059xxxxxxx" className="input" />
+        <input name="phone" required type="tel" dir="ltr" autoComplete="tel" placeholder="059xxxxxxx" className="input" onChange={() => setPhoneBad(false)} />
         {err("phone")}
       </label>
       <label className="block space-y-1 text-sm">

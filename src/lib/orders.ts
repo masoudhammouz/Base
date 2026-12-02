@@ -94,7 +94,8 @@ export type CreateOrderInput = {
 export async function createOrder(input: CreateOrderInput) {
   const phone = normalizePhone(input.phone);
   if (!phone) throw new OrderError("phone");
-  const altPhone = input.altPhone ? normalizePhone(input.altPhone) : null;
+  const altPhone = input.altPhone?.trim() ? normalizePhone(input.altPhone) : null;
+  if (input.altPhone?.trim() && !altPhone) throw new OrderError("phone", "altPhone");
 
   const zone = await db.query.shippingZones.findFirst({
     where: and(eq(schema.shippingZones.id, input.zoneId), eq(schema.shippingZones.isActive, true)),

@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useLocale } from "next-intl";
 import { useT } from "@/lib/use-t";
+import { phoneError } from "@/lib/utils";
 import { Field } from "@/components/ui";
 import { VariantPicker } from "@/components/admin/variant-picker";
 import type { VariantHit } from "../../variant-search";
@@ -216,7 +217,7 @@ export function ManualOrderForm({ zones, original }: { zones: Zone[]; original: 
                   coupon: ["الكوبون غير صالح", "Invalid coupon"],
                   zone: ["اختار المنطقة", "Pick a zone"],
                 };
-                setError(t(...(m[r.error] ?? ["راجع البيانات", "Check the form"])));
+                setError(r.error === "phone" ? phoneError(t) : t(...(m[r.error] ?? ["راجع البيانات", "Check the form"])));
               }
             });
           }}

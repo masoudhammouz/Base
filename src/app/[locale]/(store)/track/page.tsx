@@ -4,7 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { setRequestLocale } from "next-intl/server";
 import { db, schema } from "@/db";
 import { orderToken } from "@/lib/orders";
-import { normalizePhone } from "@/lib/utils";
+import { normalizePhone, phoneError } from "@/lib/utils";
 import { tr } from "@/lib/t";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/track">): Promise<Metadata> {
@@ -17,7 +17,8 @@ async function track(fd: FormData) {
   const locale = fd.get("locale") === "en" ? "en" : "ar";
   const number = Number(String(fd.get("number") ?? "").replace(/\D/g, ""));
   const phone = normalizePhone(String(fd.get("phone") ?? ""));
-  if (!number || !phone) redirect(`/${locale}/track?error=1`);
+  if (!phone) redirect(`/${locale}/track?error=phone`);
+  if (!number) redirect(`/${locale}/track?error=1`);
   const order = await db.query.orders.findFirst({ where: and(eq(schema.orders.orderNumber, number), eq(schema.orders.phone, phone)) });
   if (!order) redirect(`/${locale}/track?error=1`);
   redirect(`/${locale}/orders/${order.orderNumber}?t=${orderToken(order.id)}`);
@@ -42,7 +43,7 @@ export default async function TrackPage({ params, searchParams }: PageProps<"/[l
           <span className="font-medium">{t("رقم الهاتف", "Phone")}</span>
           <input name="phone" required type="tel" dir="ltr" placeholder="059xxxxxxx" className="input" />
         </label>
-        {sp.error && <p className="text-sm text-red-600">{t("ما لقينا طلب بهالمعلومات", "No order found with these details")}</p>}
+        {sp.error && <p className="text-sm text-red-600">{sp.error === "phone" ? phoneError(t) : t("ما لقينا طلب بهالمعلومات", "No order found with these details")}</p>}
         <button className="btn-primary w-full">{t("عرض الطلب", "Show order")}</button>
       </form>
     </div>
