@@ -59,8 +59,11 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  // No next/image in the store: Cloudinary resizes every image through its URL
+  // (src/lib/images.ts: f_auto,q_auto,w_…). Vercel's /_next/image optimizer stays
+  // off and accepts no outside URLs, so nobody can spend the store's quota with it.
   images: {
-    remotePatterns: [{ protocol: "https", hostname: "**" }],
+    unoptimized: true,
   },
 };
 
