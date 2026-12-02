@@ -5,6 +5,7 @@ import { setRequestLocale } from "next-intl/server";
 import { db, schema } from "@/db";
 import { orderToken } from "@/lib/orders";
 import { normalizePhone, phoneError } from "@/lib/utils";
+import { clientIp, hitLimit } from "@/lib/rate-limit";
 import { tr } from "@/lib/t";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/track">): Promise<Metadata> {
@@ -15,6 +16,8 @@ export async function generateMetadata({ params }: PageProps<"/[locale]/track">)
 async function track(fd: FormData) {
   "use server";
   const locale = fd.get("locale") === "en" ? "en" : "ar";
+  // Guessing order number + phone: 20 tries per 10 minutes per IP (src/lib/rate-limit.ts).
+  if (await hitLimit(`track:${await clientIp()}`, 20, 10 * 60_000)) redirect(`/${locale}/track?error=rate`);
   const number = Number(String(fd.get("number") ?? "").replace(/\D/g, ""));
   const phone = normalizePhone(String(fd.get("phone") ?? ""));
   if (!phone) redirect(`/${locale}/track?error=phone`);
@@ -43,7 +46,11 @@ export default async function TrackPage({ params, searchParams }: PageProps<"/[l
           <span className="font-medium">{t("رقم الهاتف", "Phone")}</span>
           <input name="phone" required type="tel" dir="ltr" placeholder="059xxxxxxx" className="input" />
         </label>
-        {sp.error && <p className="text-sm text-red-600">{sp.error === "phone" ? phoneError(t) : t("ما لقينا طلب بهالمعلومات", "No order found with these details")}</p>}
+        {sp.error && <p className="text-sm text-red-600">{sp.error === "phone"
+              ? phoneError(t)
+              : sp.error === "rate"
+                ? t("محاولات كثيرة، جرّب بعد شوي", "Too many attempts, try again shortly")
+                : t("ما لقينا طلب بهالمعلومات", "No order found with these details")}</p>}
         <button className="btn-primary w-full">{t("عرض الطلب", "Show order")}</button>
       </form>
     </div>
