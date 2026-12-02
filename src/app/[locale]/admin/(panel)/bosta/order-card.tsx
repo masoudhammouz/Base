@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { db, schema } from "@/db";
 import { hasRole, type Role } from "@/lib/auth";
 import { bostaEnabled } from "@/lib/bosta/client";
-import { BOSTA_ERR_LOCATION, BOSTA_SENDABLE_STATUS, bostaCodAmount, bostaLocationForOrder } from "@/lib/bosta/orders";
+import { BOSTA_ERR_LOCATION, BOSTA_ERR_UNSAVED, BOSTA_SENDABLE_STATUS, bostaCodAmount, bostaLocationForOrder } from "@/lib/bosta/orders";
 import { tr } from "@/lib/t";
 import { formatDate, formatPrice } from "@/lib/utils";
 import { Link } from "@/i18n/navigation";
@@ -43,6 +43,24 @@ export async function BostaOrderCard({ order, locale, role, currency }: { order:
           <button className="btn-secondary w-full">{t("تحديث الحالة", "Refresh status")}</button>
         </ActionForm>
       </div>
+    );
+  } else if (order.bostaSentAt && order.bostaError?.startsWith(BOSTA_ERR_UNSAVED)) {
+    // Bosta created it, but its answer wasn't saved here: no resend (it would duplicate).
+    const bostaId = order.bostaError.slice(BOSTA_ERR_UNSAVED.length);
+    body = (
+      <p role="alert" className="rounded-lg bg-amber-50 p-2 text-sm text-amber-800">
+        ⚠{" "}
+        {t(
+          "الطلب انبعت لبوسطة، بس ما انحفظ ردّها عندنا. تحقق من لوحة بوسطة (المرجع = رقم الطلب) وما تبعته مرة تانية.",
+          "Sent to Bosta, but its answer wasn't saved here. Check the Bosta panel (reference = order number) and don't send it again.",
+        )}
+        {bostaId && (
+          <>
+            {" "}
+            {t("رقم بوسطة", "Bosta ID")}: <b dir="ltr">{bostaId}</b>
+          </>
+        )}
+      </p>
     );
   } else if (order.bostaSentAt) {
     body = <p className="text-sm text-amber-700">{t("جارٍ الإرسال لبوسطة… حدّث الصفحة بعد شوي.", "Sending to Bosta… reload in a moment.")}</p>;

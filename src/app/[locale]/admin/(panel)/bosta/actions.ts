@@ -116,6 +116,15 @@ export async function sendToBostaAction(fd: FormData): Promise<ActionState> {
     if (city.trim()) await saveBostaLocation(city, String(fd.get("area") ?? "").slice(0, 120), areaId, subAreaId);
   }
   refresh();
+  if (r.ok && r.unsaved) {
+    return {
+      ok: false,
+      message: t(
+        `انبعت لبوسطة (رقم ${r.message}) بس ما انحفظ الرد عندنا. تحقق من لوحة بوسطة وما تبعته مرة تانية.`,
+        `Sent to Bosta (ID ${r.message}) but the answer wasn't saved here. Check the Bosta panel and don't send it again.`,
+      ),
+    };
+  }
   return r.ok ? { ok: true, message: t(`انبعت لبوسطة ✓ (رقم ${r.message})`, `Sent to Bosta ✓ (ID ${r.message})`) } : { ok: false, message: resultMessage(r, t) };
 }
 

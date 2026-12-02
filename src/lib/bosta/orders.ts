@@ -93,7 +93,7 @@ export async function validBostaPair(areaId: number, subAreaId: number): Promise
 
 /* ───────────────────────── Send / status ───────────────────────── */
 
-export type BostaResult = { ok: true; message?: string } | { ok: false; code: "not_found" | "status" | "sent" | "location" | "no_ref" | "bosta"; message?: string; noAnswer?: boolean };
+export type BostaResult = { ok: true; message?: string; unsaved?: boolean } | { ok: false; code: "not_found" | "status" | "sent" | "location" | "no_ref" | "bosta"; message?: string; noAnswer?: boolean };
 
 /** Merge one entry into orders.bosta_payload (keeps the other keys). */
 const payloadPatch = (key: "send" | "status", value: unknown) =>
@@ -126,22 +126,9 @@ export async function sendOrderToBosta(orderId: number, location: { areaId: numb
     product_note: bostaItemsSummary(order.items),
   };
 
+  let res: Awaited<ReturnType<typeof createOrder>>;
   try {
-    const res = await createOrder(input);
-    await db
-      .update(schema.orders)
-      .set({
-        bostaOrderId: res.id.slice(0, 60),
-        bostaSequence: res.sequence?.slice(0, 60) ?? null,
-        bostaStatus: "created",
-        bostaStatusAt: new Date(),
-        bostaError: null,
-        bostaErrorAt: null,
-        bostaPayload: payloadPatch("send", { at: new Date().toISOString(), request: input, response: res.raw }),
-      })
-      .where(eq(schema.orders.id, orderId));
-    console.info(`[bosta] order #${order.orderNumber} sent: ID=${res.id} sequence=${res.sequence ?? "-"}`);
-    return { ok: true, message: res.id };
+    res = await createOrder(input);
   } catch (e) {
     const err = e instanceof BostaError ? e : new BostaError((e as Error).message);
     // Release the claim so it can be retried (after checking Bosta's panel when there was no answer).
@@ -157,6 +144,49 @@ export async function sendOrderToBosta(orderId: number, location: { areaId: numb
     console.error(`[bosta] order #${order.orderNumber} send failed:`, err.message);
     return { ok: false, code: "bosta", message: err.message, noAnswer: err.noAnswer };
   }
+
+  // Bosta created the order. From here on the claim is never released (no "Retry"),
+  // or a second click would create a duplicate at Bosta. Saving the answer is retried.
+  const saved = await saveBostaAnswer(orderId, input, res);
+  if (saved) {
+    console.info(`[bosta] order #${order.orderNumber} sent: ID=${res.id} sequence=${res.sequence ?? "-"}`);
+    return { ok: true, message: res.id };
+  }
+  console.error(`[bosta] order #${order.orderNumber} sent (ID=${res.id}) but saving the answer failed`);
+  await db
+    .update(schema.orders)
+    .set({ bostaError: `${BOSTA_ERR_UNSAVED}${res.id}`.slice(0, 1000), bostaErrorAt: new Date() })
+    .where(and(eq(schema.orders.id, orderId), isNull(schema.orders.bostaOrderId)))
+    .catch((e) => console.error(`[bosta] order #${order.orderNumber} marking "sent, not saved" failed:`, e));
+  return { ok: true, message: res.id, unsaved: true };
+}
+
+/**
+ * Save Bosta's answer on the order: the full update (with the payload), then the
+ * essentials only, a few times. True when the Bosta ID is stored.
+ */
+async function saveBostaAnswer(orderId: number, input: CreateOrderInput, res: Awaited<ReturnType<typeof createOrder>>): Promise<boolean> {
+  const essentials = {
+    bostaOrderId: res.id.slice(0, 60),
+    bostaSequence: res.sequence?.slice(0, 60) ?? null,
+    bostaStatus: "created",
+    bostaStatusAt: new Date(),
+    bostaError: null,
+    bostaErrorAt: null,
+  };
+  for (const [i, withPayload] of [true, false, false].entries()) {
+    try {
+      await db
+        .update(schema.orders)
+        .set(withPayload ? { ...essentials, bostaPayload: payloadPatch("send", { at: new Date().toISOString(), request: input, response: res.raw }) } : essentials)
+        .where(eq(schema.orders.id, orderId));
+      return true;
+    } catch (e) {
+      console.error(`[bosta] saving the answer for order ${orderId} failed (try ${i + 1}):`, (e as Error).message);
+      await new Promise((r) => setTimeout(r, 500 * (i + 1)));
+    }
+  }
+  return false;
 }
 
 export async function refreshBostaStatus(orderId: number): Promise<BostaResult> {
@@ -224,6 +254,8 @@ export async function refreshAllBostaStatuses(limit = 30): Promise<{ total: numb
 
 /** Error codes saved in orders.bosta_error besides Bosta's own messages. */
 export const BOSTA_ERR_LOCATION = "location";
+/** Bosta created the order (ID after the prefix) but saving its answer here failed: never resend. */
+export const BOSTA_ERR_UNSAVED = "unsaved:";
 
 /** Where to send an order: its checkout ids, else the linking screen (older / manual orders). */
 export async function bostaLocationForOrder(o: Pick<Order, "bostaAreaId" | "bostaSubAreaId" | "city" | "area">) {
