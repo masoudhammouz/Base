@@ -2,7 +2,6 @@
 
 import { redirect } from "next/navigation";
 import { addressFields } from "@/lib/address";
-import { headers } from "next/headers";
 import { and, desc, eq, ilike, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
@@ -15,19 +14,13 @@ import { evaluateCoupon, priceLines, type PricedLine } from "@/lib/pricing";
 import { getSettings } from "@/lib/settings";
 import { bestSale, getRunningSales } from "@/lib/sales";
 import { normalizePhone } from "@/lib/utils";
+import { clientIp, hitLimit } from "@/lib/rate-limit";
 import type { ActionState } from "@/lib/action-types";
 
-/* ───────────── Rate limiting (per server instance) ───────────── */
+/* ───────────── Rate limiting (in the database: shared by all server instances) ───────────── */
 
-const hits = new Map<string, number[]>();
 async function limited(bucket: string, max: number, windowMs: number) {
-  const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
-  const key = `${bucket}:${ip}`;
-  const now = Date.now();
-  const list = (hits.get(key) ?? []).filter((t) => now - t < windowMs);
-  list.push(now);
-  hits.set(key, list);
-  return list.length > max;
+  return hitLimit(`${bucket}:${await clientIp()}`, max, windowMs);
 }
 
 /* ───────────── Search ───────────── */

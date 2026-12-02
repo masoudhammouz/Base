@@ -670,6 +670,17 @@ export const bostaLocationMap = pgTable("bosta_location_map", {
 }, (t) => [uniqueIndex("bosta_location_map_key_idx").on(t.cityKey, t.areaKey)]);
 
 /**
+ * Rate limiting shared by every server instance (src/lib/rate-limit.ts).
+ * key = "<bucket>:<ip>[:<email>]"; one fixed window per key. Expired rows are
+ * reused on the next hit and cleaned up now and then.
+ */
+export const rateLimits = pgTable("rate_limits", {
+  key: varchar("key", { length: 255 }).primaryKey(),
+  count: integer("count").notNull().default(0),
+  resetAt: timestamp("reset_at", { withTimezone: true }).notNull(),
+});
+
+/**
  * Every Bosta status seen → our order status (null = no change).
  * reviewed = false: new / unmapped (never changes an order).
  */

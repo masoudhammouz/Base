@@ -1,11 +1,11 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { headers } from "next/headers";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
 import { createSession, destroySession, hashPassword, verifyPassword } from "@/lib/auth";
+import { clearLimit, clientIp, hitLimit, isLimited } from "@/lib/rate-limit";
 
 export type LoginState = { error?: "invalid" | "tooMany"; email?: string } | undefined;
 
@@ -16,8 +16,8 @@ const LoginSchema = z.object({
   next: z.string().optional(),
 });
 
-// Simple in-memory brute-force guard (per server instance).
-const attempts = new Map<string, { count: number; until: number }>();
+// Brute-force guard: failed attempts per IP + email, counted in the database
+// (src/lib/rate-limit.ts), so it holds across all server instances.
 const MAX_ATTEMPTS = 5;
 const WINDOW_MS = 60_000;
 
@@ -29,23 +29,19 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
   if (!parsed.success) return { error: "invalid", email: String(formData.get("email") ?? "").slice(0, 160) };
   const { email, password, locale, next } = parsed.data;
 
-  const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
-  const key = `${ip}:${email}`;
-  const now = Date.now();
-  const entry = attempts.get(key);
-  if (entry && entry.until > now && entry.count >= MAX_ATTEMPTS) return { error: "tooMany", email };
+  const key = `admin-login:${await clientIp()}:${email}`;
+  if (await isLimited(key, MAX_ATTEMPTS)) return { error: "tooMany", email };
 
   const user = await db.query.users.findFirst({ where: eq(schema.users.email, email) });
   dummyHash ??= await hashPassword("dummy-password");
   const ok = await verifyPassword(password, user?.passwordHash ?? dummyHash);
 
   if (!user || !ok || !user.isActive) {
-    const fresh = !entry || entry.until <= now;
-    attempts.set(key, { count: fresh ? 1 : entry.count + 1, until: fresh ? now + WINDOW_MS : entry.until });
+    await hitLimit(key, MAX_ATTEMPTS, WINDOW_MS);
     return { error: "invalid", email };
   }
 
-  attempts.delete(key);
+  await clearLimit(key);
   await db.update(schema.users).set({ lastLoginAt: new Date() }).where(eq(schema.users.id, user.id));
   await createSession({ id: user.id, role: user.role });
 
