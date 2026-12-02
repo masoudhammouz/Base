@@ -355,7 +355,7 @@ export function CheckoutForm({
               <div className="relative shrink-0">
                 {i.image ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={img(i.image, 120)} alt="" className="h-16 w-12 rounded-md object-cover" />
+                  <img src={img(i.image, 120)} alt="" loading="lazy" className="h-16 w-12 rounded-md object-cover" />
                 ) : (
                   <div className="h-16 w-12 rounded-md bg-neutral-200" />
                 )}

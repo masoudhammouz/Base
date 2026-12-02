@@ -91,7 +91,7 @@ export function CartView({ zones, currency }: { zones: Zone[]; currency: string 
             <Link href={`/products/${i.slug}`} className="shrink-0">
               {i.image ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={img(i.image, 200)} alt="" className="h-28 w-21 rounded-lg object-cover" />
+                <img src={img(i.image, 200)} alt="" loading="lazy" className="h-28 w-21 rounded-lg object-cover" />
               ) : (
                 <div className="h-28 w-21 rounded-lg bg-neutral-100" />
               )}

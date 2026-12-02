@@ -117,7 +117,7 @@ function SearchOverlay({ onClose }: { onClose: () => void }) {
                 <Link href={`/products/${h.slug}`} onClick={onClose} className="flex items-center gap-3 py-2 hover:bg-neutral-50">
                   {h.image ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={img(h.image, 96)} alt="" className="h-14 w-11 rounded object-cover" />
+                    <img src={img(h.image, 96)} alt="" loading="lazy" className="h-14 w-11 rounded object-cover" />
                   ) : (
                     <span className="h-14 w-11 rounded bg-neutral-100" />
                   )}
