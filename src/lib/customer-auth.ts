@@ -4,12 +4,14 @@ import { cookies } from "next/headers";
 import { eq } from "drizzle-orm";
 import { jwtVerify, SignJWT } from "jose";
 import { db, schema } from "@/db";
+import { authSecret } from "./session";
 
 const COOKIE = "customer_session";
 const MAX_AGE = 60 * 60 * 24 * 60; // 60 days
 
 function key() {
-  return new TextEncoder().encode(`${process.env.AUTH_SECRET}:customer`);
+  // Same key as before when AUTH_SECRET is set (sessions stay valid); refuses to sign without it.
+  return new TextEncoder().encode(`${authSecret()}:customer`);
 }
 
 export async function createCustomerSession(customerId: number) {

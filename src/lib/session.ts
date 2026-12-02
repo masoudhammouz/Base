@@ -9,10 +9,15 @@ export const SESSION_MAX_AGE = 60 * 60 * 24 * 7; // 7 days
 
 export type SessionPayload = { uid: string; role: "owner" | "admin" | "staff" };
 
-function key() {
+/** AUTH_SECRET, checked: every signature (admin and customer sessions, order links) needs it. */
+export function authSecret(): string {
   const secret = process.env.AUTH_SECRET;
   if (!secret || secret.length < 32) throw new Error("AUTH_SECRET must be set (32+ chars)");
-  return new TextEncoder().encode(secret);
+  return secret;
+}
+
+function key() {
+  return new TextEncoder().encode(authSecret());
 }
 
 export async function signSession(payload: SessionPayload) {

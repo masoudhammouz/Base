@@ -8,6 +8,7 @@ import { escapeHtml, sendEmail } from "./email";
 import { moveStock, OutOfStockError } from "./inventory";
 import { evaluateCoupon, priceLines, shippingFee, type CartLine } from "./pricing";
 import { getSettings } from "./settings";
+import { authSecret } from "./session";
 import { money, normalizePhone, toNumber } from "./utils";
 
 export type OrderStatus = (typeof schema.orderStatus.enumValues)[number];
@@ -53,7 +54,8 @@ export const TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
 
 /** Short token so a guest can open their order page without logging in. */
 export function orderToken(orderId: number) {
-  return createHmac("sha256", process.env.AUTH_SECRET ?? "dev").update(`order:${orderId}`).digest("base64url").slice(0, 16);
+  // No "dev" fallback: without AUTH_SECRET anyone could compute an order link.
+  return createHmac("sha256", authSecret()).update(`order:${orderId}`).digest("base64url").slice(0, 16);
 }
 
 export class OrderError extends Error {
