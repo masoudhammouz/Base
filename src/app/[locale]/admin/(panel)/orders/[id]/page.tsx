@@ -4,7 +4,7 @@ import { asc, desc, eq, sql } from "drizzle-orm";
 import { setRequestLocale } from "next-intl/server";
 import { db, schema } from "@/db";
 import { hasRole, requirePageUser } from "@/lib/auth";
-import { isEditable, orderToken, SOURCE_LABELS, STATUS_COLORS, STATUS_LABELS, TRANSITIONS } from "@/lib/orders";
+import { isEditable, isSentToBosta, orderToken, SOURCE_LABELS, STATUS_COLORS, STATUS_LABELS, TRANSITIONS } from "@/lib/orders";
 import { getSettings } from "@/lib/settings";
 import { pick } from "@/lib/localized";
 import { tr } from "@/lib/t";
@@ -14,6 +14,7 @@ import { Badge, Card, PageHeader } from "@/components/ui";
 import { setOrderStatus, updateOrderMeta } from "../actions";
 import { ActionForm } from "@/components/form";
 import { ItemsEditor } from "./items-editor";
+import { SENT_TO_BOSTA } from "./messages";
 import { BostaOrderCard } from "../../bosta/order-card";
 
 export default async function OrderAdminPage({ params, searchParams }: PageProps<"/[locale]/admin/orders/[id]">) {
@@ -128,7 +129,12 @@ export default async function OrderAdminPage({ params, searchParams }: PageProps
       <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
         <div className="space-y-6">
           <Card title={t("الأصناف", "Items")}>
-            {isEditable(order.status) ? (
+            {isEditable(order.status) && isSentToBosta(order) && (
+              <p role="note" className="mb-3 rounded-lg bg-amber-50 p-2 text-xs text-amber-800">
+                🔒 {t(...SENT_TO_BOSTA)}
+              </p>
+            )}
+            {isEditable(order.status) && !isSentToBosta(order) ? (
               <ItemsEditor
                 orderId={order.id}
                 items={order.items

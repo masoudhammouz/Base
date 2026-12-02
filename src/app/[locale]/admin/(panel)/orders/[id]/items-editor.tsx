@@ -5,6 +5,7 @@ import { useLocale } from "next-intl";
 import { useT } from "@/lib/use-t";
 import { VariantPicker } from "@/components/admin/variant-picker";
 import { saveOrderItems } from "../actions";
+import { SENT_TO_BOSTA } from "./messages";
 
 type Item = { variantId: number; qty: number; nameAr: string; nameEn: string; labelAr: string; labelEn: string; unitPrice: string; stock: number };
 
@@ -83,7 +84,14 @@ export function ItemsEditor({ orderId, items: initial }: { orderId: number; item
                 return;
               }
               if (!r?.error) setSaved(true);
-              else setError(r.error === "out_of_stock" ? t("الكمية مش متوفرة بالمخزن", "Not enough stock") : t("ما زبط الحفظ", "Save failed"));
+              else
+                setError(
+                  r.error === "out_of_stock"
+                    ? t("الكمية مش متوفرة بالمخزن", "Not enough stock")
+                    : r.error === "bosta"
+                      ? t(SENT_TO_BOSTA[0], SENT_TO_BOSTA[1])
+                      : t("ما زبط الحفظ", "Save failed"),
+                );
             })
           }
         >

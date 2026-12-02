@@ -342,6 +342,20 @@ export function isEditable(status: OrderStatus) {
 }
 
 /**
+ * Sent to Bosta (or being sent): items, quantities and amount are locked. An edit
+ * here wouldn't reach Bosta, so the cash it collects would be wrong.
+ */
+export function isSentToBosta(order: { bostaOrderId: string | null; bostaSentAt: Date | null }) {
+  return !!order.bostaOrderId || !!order.bostaSentAt;
+}
+
+export class OrderSentToBostaError extends Error {
+  constructor() {
+    super("Order was sent to Bosta; items can't be edited");
+  }
+}
+
+/**
  * Replace the items of an order that hasn't shipped yet.
  * Stock is adjusted by the difference only. Existing lines keep their price.
  */
@@ -353,6 +367,7 @@ export async function updateOrderItems(orderId: number, wanted: CartLine[], user
   await db.transaction(async (tx) => {
     const [order] = await tx.select().from(schema.orders).where(eq(schema.orders.id, orderId)).for("update");
     if (!order || !isEditable(order.status)) throw new Error("Order can't be edited");
+    if (isSentToBosta(order)) throw new OrderSentToBostaError();
     const current = await tx.select().from(schema.orderItems).where(eq(schema.orderItems.orderId, orderId));
     const currentQty = new Map<number, number>();
     for (const it of current) if (it.variantId) currentQty.set(it.variantId, (currentQty.get(it.variantId) ?? 0) + it.quantity);

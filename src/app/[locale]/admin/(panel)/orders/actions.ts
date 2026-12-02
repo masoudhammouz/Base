@@ -7,7 +7,7 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
-import { changeOrderStatus, createOrder, OrderError, restockExchangeReturn, updateOrderItems, type OrderStatus } from "@/lib/orders";
+import { changeOrderStatus, createOrder, OrderError, OrderSentToBostaError, restockExchangeReturn, updateOrderItems, type OrderStatus } from "@/lib/orders";
 import { toNumber } from "@/lib/utils";
 import { autoSendToBosta } from "@/lib/bosta/orders";
 
@@ -63,6 +63,7 @@ export async function saveOrderItems(orderId: number, items: { variantId: number
   try {
     await updateOrderItems(orderId, items, user.id);
   } catch (e) {
+    if (e instanceof OrderSentToBostaError) return { error: "bosta" as const };
     if (e instanceof OrderError) return { error: e.code };
     console.error(e);
     return { error: "failed" };
