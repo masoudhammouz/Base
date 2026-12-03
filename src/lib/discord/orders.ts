@@ -160,7 +160,9 @@ export async function discordNotifyNewOrder(orderId: number): Promise<void> {
 }
 
 /** Bosta statuses that mean the delivery didn't go through (matched case-insensitively, in the raw Bosta status). */
-const BOSTA_PROBLEM_WORDS = ["fail", "reject", "refus", "postpon", "return", "cancel", "no answer", "not answer", "فشل", "رفض", "مرفوض", "تأجيل", "مؤجل", "مرتجع", "راجع", "إرجاع", "ارجاع", "لا يرد", "ملغي", "إلغاء"];
+const BOSTA_PROBLEM_WORDS = ["fail", "reject", "refus", "postpon", "return", "cancel", "undeliver", "not deliver", "no answer", "not answer", "فشل", "رفض", "مرفوض", "تأجيل", "مؤجل", "مرتجع", "راجع", "إرجاع", "ارجاع", "لا يرد", "ملغي", "إلغاء", "لم يتم"];
+/** Bosta statuses that mean delivered (also when the status isn't mapped in admin → Bosta). */
+const BOSTA_DELIVERED_WORDS = ["delivered", "تم التسليم", "تم التوصيل"];
 
 /**
  * After a Bosta status refresh: notify when the order reached delivered/returned
@@ -172,10 +174,11 @@ export async function discordNotifyBostaChange(orderId: number, prevRaw: string 
   if (!cfg) return;
   if ((prevRaw ?? "").trim() === newRaw.trim()) return;
   const lower = newRaw.toLowerCase();
-  const important = moved.includes("delivered") || moved.includes("returned") || BOSTA_PROBLEM_WORDS.some((w) => lower.includes(w));
-  if (!important) return;
+  const problem = BOSTA_PROBLEM_WORDS.some((w) => lower.includes(w));
+  const delivered = moved.includes("delivered") || (!problem && BOSTA_DELIVERED_WORDS.some((w) => lower.includes(w)));
+  if (!delivered && !problem && !moved.includes("returned")) return;
   try {
-    const head = moved.includes("delivered")
+    const head = delivered
       ? `🎉 ${b("بوسطة: تم التسليم", "Bosta: delivered")}`
       : moved.includes("returned")
         ? `↩️ ${b("بوسطة: مرتجع", "Bosta: returned")}`
