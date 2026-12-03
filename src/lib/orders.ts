@@ -9,6 +9,7 @@ import { moveStock, OutOfStockError } from "./inventory";
 import { evaluateCoupon, priceLines, shippingFee, type CartLine } from "./pricing";
 import { getSettings } from "./settings";
 import { authSecret } from "./session";
+import { discordNotifyNewOrder } from "./discord/orders";
 import { money, normalizePhone, toNumber } from "./utils";
 
 export type OrderStatus = (typeof schema.orderStatus.enumValues)[number];
@@ -238,11 +239,20 @@ export async function createOrder(input: CreateOrderInput) {
 
   invalidate("catalog");
   inBackground(() => notifyNewOrder(order.id));
+  // Discord (optional): off without its env vars; a failure is only logged.
+  inBackground(() => discordNotifyNewOrder(order.id));
   return { order, token: orderToken(order.id) };
 }
 
+/** A status change made outside the admin panel (e.g. Discord): saved next to the history entry. */
+export type HistoryVia = { source: "discord"; actor?: string | null };
+
 /** Change status; cancelling/returning puts the items back in stock. */
-export async function changeOrderStatus(orderId: number, to: OrderStatus, opts: { userId?: string | null; note?: string | null; force?: boolean } = {}) {
+export async function changeOrderStatus(
+  orderId: number,
+  to: OrderStatus,
+  opts: { userId?: string | null; note?: string | null; force?: boolean; via?: HistoryVia } = {},
+) {
   const result = await db.transaction(async (tx) => {
     const [order] = await tx.select().from(schema.orders).where(eq(schema.orders.id, orderId)).for("update");
     if (!order) throw new Error("Order not found");
@@ -263,7 +273,11 @@ export async function changeOrderStatus(orderId: number, to: OrderStatus, opts: 
     const patch: Partial<typeof schema.orders.$inferInsert> = { status: to };
     if (to === "delivered") patch.deliveredAt = new Date();
     const [updated] = await tx.update(schema.orders).set(patch).where(eq(schema.orders.id, orderId)).returning();
-    await tx.insert(schema.orderStatusHistory).values({ orderId, fromStatus: order.status, toStatus: to, note: opts.note ?? null, userId: opts.userId ?? null });
+    const [h] = await tx
+      .insert(schema.orderStatusHistory)
+      .values({ orderId, fromStatus: order.status, toStatus: to, note: opts.note ?? null, userId: opts.userId ?? null })
+      .returning({ id: schema.orderStatusHistory.id });
+    if (opts.via) await tx.insert(schema.orderHistorySources).values({ historyId: h.id, source: opts.via.source, actor: opts.via.actor?.slice(0, 160) ?? null });
 
     if (order.accountCustomerId) {
       const [ar, en] = STATUS_LABELS[to];

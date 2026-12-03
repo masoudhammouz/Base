@@ -69,6 +69,17 @@ export default async function OrderAdminPage({ params, searchParams }: PageProps
       : Promise.resolve([]),
   ]);
   const userName = new Map(historyUsers.map((u) => [u.id, u.name]));
+  // Changes made from Discord (side table). Missing table (migration not applied yet) → none shown.
+  const historySource = new Map(
+    order.history.length
+      ? await db
+          .select({ id: schema.orderHistorySources.historyId, source: schema.orderHistorySources.source, actor: schema.orderHistorySources.actor })
+          .from(schema.orderHistorySources)
+          .where(inArray(schema.orderHistorySources.historyId, order.history.map((h) => h.id)))
+          .then((rows) => rows.map((r) => [r.id, r] as const))
+          .catch(() => [])
+      : [],
+  );
   const stock = new Map(stockRows.map((r) => [r.id, r.stock]));
   const images = new Map(imageRows.map((r) => [r.id, r.product.images[0]?.url ?? null]));
   const cur = s.currencyCode;
@@ -234,6 +245,11 @@ export default async function OrderAdminPage({ params, searchParams }: PageProps
                   <Badge color={STATUS_COLORS[h.toStatus]}>{t(...STATUS_LABELS[h.toStatus])}</Badge>
                   {h.note && <span>{h.note}</span>}
                   {h.userId && <span className="text-xs text-neutral-400">— {userName.get(h.userId)}</span>}
+                  {historySource.get(h.id)?.source === "discord" && (
+                    <span className="text-xs text-neutral-400">
+                      — Discord{historySource.get(h.id)?.actor ? `: ${historySource.get(h.id)?.actor}` : ""}
+                    </span>
+                  )}
                 </li>
               ))}
             </ol>

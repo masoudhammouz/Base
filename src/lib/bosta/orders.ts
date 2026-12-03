@@ -4,6 +4,7 @@ import { db, schema } from "@/db";
 import { normalizePhone, toNumber } from "@/lib/utils";
 import { BostaError, bostaEnabled, createOrder, getOrderStatus, type CreateOrderInput } from "./client";
 import { applyBostaStatus, recordBostaStatus } from "./statuses";
+import { discordNotifyBostaChange } from "@/lib/discord/orders";
 
 type Order = typeof schema.orders.$inferSelect;
 type Item = typeof schema.orderItems.$inferSelect;
@@ -216,7 +217,7 @@ async function saveBostaAnswer(orderId: number, input: CreateOrderInput, res: Aw
 export async function refreshBostaStatus(orderId: number): Promise<BostaResult> {
   const order = await db.query.orders.findFirst({
     where: eq(schema.orders.id, orderId),
-    columns: { id: true, orderNumber: true, bostaOrderId: true, bostaSequence: true },
+    columns: { id: true, orderNumber: true, bostaOrderId: true, bostaSequence: true, bostaStatus: true },
   });
   if (!order) return { ok: false, code: "not_found" };
   const ref = bostaRef(order);
@@ -233,12 +234,15 @@ export async function refreshBostaStatus(orderId: number): Promise<BostaResult> 
       })
       .where(eq(schema.orders.id, orderId));
     // Auto order status (mapping in admin → Bosta). Never fails the refresh.
+    let moved: Awaited<ReturnType<typeof applyBostaStatus>> = [];
     try {
       await recordBostaStatus(res.status);
-      await applyBostaStatus(orderId, res.status);
+      moved = await applyBostaStatus(orderId, res.status);
     } catch (e) {
       console.error(`[bosta] order #${order.orderNumber} status mapping failed:`, (e as Error).message);
     }
+    // Discord (optional): delivered / returned / failed delivery. Never fails the refresh.
+    await discordNotifyBostaChange(orderId, order.bostaStatus, res.status, moved);
     return { ok: true, message: res.status };
   } catch (e) {
     const msg = (e as Error).message;

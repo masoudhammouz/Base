@@ -693,6 +693,20 @@ export const bostaStatusMap = pgTable("bosta_status_map", {
   lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/* ───────────────────────── Discord (optional, src/lib/discord) ───────────────────────── */
+
+/**
+ * Where a history entry came from when it wasn't the admin panel (e.g. "discord")
+ * and who did it there (Discord name + id). A side table, so order_status_history
+ * itself never changes. One row per history entry at most.
+ */
+export const orderHistorySources = pgTable("order_history_sources", {
+  historyId: integer("history_id").primaryKey().references(() => orderStatusHistory.id, { onDelete: "cascade" }),
+  source: varchar("source", { length: 20 }).notNull(),
+  actor: varchar("actor", { length: 160 }),
+  createdAt: timestamps.createdAt,
+});
+
 /* ───────────────────────── Relations ───────────────────────── */
 
 export const categoriesRelations = relations(categories, ({ one, many }) => ({

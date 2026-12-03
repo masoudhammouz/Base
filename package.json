@@ -14,9 +14,11 @@
     "typecheck": "tsc --noEmit",
     "seed:demo": "tsx scripts/seed-demo.ts",
     "import:order": "tsx scripts/import-order.ts",
+    "discord:register": "tsx scripts/discord-register.ts",
     "test": "tsx --test src/lib/*.test.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.16.0",
     "bcryptjs": "^3.0.3",
     "drizzle-orm": "^0.45.4",
     "jose": "^6.2.18",
@@ -26,6 +28,7 @@
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "server-only": "^0.0.1",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
     "zod": "^4.6.7"
   },
   "devDependencies": {
