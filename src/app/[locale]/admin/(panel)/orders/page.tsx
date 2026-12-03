@@ -2,7 +2,7 @@ import { and, desc, eq, gte, ilike, isNotNull, lte, or, sql, type SQL } from "dr
 import { setRequestLocale } from "next-intl/server";
 import { db, schema } from "@/db";
 import { requirePageUser } from "@/lib/auth";
-import { SOURCE_LABELS, STATUS_COLORS, STATUS_LABELS, type OrderStatus } from "@/lib/orders";
+import { SOURCE_LABELS, STATUS_COLORS, STATUS_LABELS, TRANSITIONS, type OrderStatus } from "@/lib/orders";
 import { getSettings } from "@/lib/settings";
 import { tr } from "@/lib/t";
 import { formatDate, formatPrice } from "@/lib/utils";
@@ -10,8 +10,11 @@ import { Link } from "@/i18n/navigation";
 import { Badge, EmptyState, LinkButton, PageHeader, Pagination, Table, Td } from "@/components/ui";
 import { BostaRefreshAllButton } from "../bosta/order-card";
 import { bostaEnabled } from "@/lib/bosta/client";
+import { BulkOrders, SelectAllOrders, SelectOrder } from "./bulk-select";
 
 const PER_PAGE = 40;
+// Bulk status change (server action on this page) may wait on Bosta for each order.
+export const maxDuration = 60;
 
 export default async function OrdersPage({ params, searchParams }: PageProps<"/[locale]/admin/orders">) {
   const { locale } = await params;
@@ -114,9 +117,19 @@ export default async function OrdersPage({ params, searchParams }: PageProps<"/[
       {rows.length === 0 ? (
         <EmptyState>{t("ما في طلبات", "No orders")}</EmptyState>
       ) : (
-        <Table head={["#", t("التاريخ", "Date"), t("الزبون", "Customer"), t("المنطقة", "Zone"), t("المصدر", "Source"), t("الإجمالي", "Total"), t("الحالة", "Status")]}>
+        <BulkOrders
+          rows={rows.map(({ o: r }) => ({ id: r.id, orderNumber: r.orderNumber, status: r.status }))}
+          statuses={schema.orderStatus.enumValues}
+          labels={STATUS_LABELS}
+          transitions={TRANSITIONS}
+          bosta={bosta}
+        >
+        <Table head={[<SelectAllOrders key="all" />, "#", t("التاريخ", "Date"), t("الزبون", "Customer"), t("المنطقة", "Zone"), t("المصدر", "Source"), t("الإجمالي", "Total"), t("الحالة", "Status")]}>
           {rows.map(({ o: r, zoneAr, zoneEn, blocked }) => (
             <tr key={r.id} className="hover:bg-neutral-50">
+              <Td className="w-10 pe-0">
+                <SelectOrder id={r.id} orderNumber={r.orderNumber} />
+              </Td>
               <Td>
                 <Link href={`/admin/orders/${r.id}`} className="font-semibold text-primary hover:underline">
                   #{r.orderNumber}
@@ -148,6 +161,7 @@ export default async function OrdersPage({ params, searchParams }: PageProps<"/[
             </tr>
           ))}
         </Table>
+        </BulkOrders>
       )}
       <Pagination page={page} pages={Math.ceil(total / PER_PAGE)} makeHref={(p) => href({ page: String(p) })} t={t} />
     </div>
