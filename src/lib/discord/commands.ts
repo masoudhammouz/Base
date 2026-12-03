@@ -40,4 +40,13 @@ export const DISCORD_COMMANDS = [
       },
     ],
   },
+  {
+    name: "import",
+    description: "Import a supplier file (.xlsx/.csv) as products · استيراد ملف مورّد كمنتجات",
+    ...guildOnly,
+    options: [
+      { type: OPTION.ATTACHMENT, name: "file", description: "Supplier file .xlsx or .csv (max 5 MB) · ملف المورّد", required: true },
+      { type: OPTION.STRING, name: "note", description: "Optional note for reading the file · ملاحظة اختيارية", required: false, max_length: 500 },
+    ],
+  },
 ];

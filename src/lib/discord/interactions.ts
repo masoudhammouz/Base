@@ -1,66 +1,16 @@
 import "server-only";
-import { after } from "next/server";
 import { schema } from "@/db";
 import type { OrderStatus } from "@/lib/orders";
-import { editOriginal, type DiscordFile, type MessageBody } from "./api";
 import type { interactionsConfig } from "./config";
+import { importCommand, importComponent } from "./import/handlers";
 import { discordBulkConfirm, discordSetStatus, NEEDS_CONFIRM, orderIdByNumber, orderMessage, pendingOrdersMessage } from "./orders";
-import { actorLabel, b, EPHEMERAL, type DiscordUser } from "./text";
+import { deferThen, json, R, say, type Interaction } from "./respond";
+import { actorLabel, b } from "./text";
 
-/* Discord interaction / response types (only what we use). */
-const T = { PING: 1, COMMAND: 2, COMPONENT: 3, AUTOCOMPLETE: 4, MODAL_SUBMIT: 5 } as const;
-export const R = { PONG: 1, MESSAGE: 4, DEFER_MESSAGE: 5, DEFER_UPDATE: 6, UPDATE: 7, MODAL: 9 } as const;
-
-export type Attachment = { id: string; filename: string; size: number; url: string; content_type?: string };
-
-export type Interaction = {
-  type: number;
-  id: string;
-  token: string;
-  application_id: string;
-  guild_id?: string;
-  channel_id?: string;
-  member?: { user?: DiscordUser };
-  user?: DiscordUser;
-  data?: {
-    name?: string;
-    custom_id?: string;
-    component_type?: number;
-    values?: string[];
-    options?: { name: string; type: number; value?: string | number | boolean }[];
-    resolved?: { attachments?: Record<string, Attachment> };
-    /** Modal submit: rows of text inputs. */
-    components?: { components?: { custom_id: string; value?: string }[] }[];
-  };
-  message?: { id: string };
-};
-
+export type { Interaction };
 type Cfg = NonNullable<ReturnType<typeof interactionsConfig>>;
-
-/** A reply, optionally with files (sent as multipart). */
-export type Reply = { body: MessageBody; files?: DiscordFile[] };
-
-export const json = (v: unknown) => Response.json(v);
-export const say = (content: string, ephemeral = true) => json({ type: R.MESSAGE, data: { content, flags: ephemeral ? EPHEMERAL : 0, allowed_mentions: { parse: [] } } });
-
-/**
- * Answer within Discord's 3 seconds with a "thinking…" / "updating…" state,
- * then do the work after the response (after(): the function keeps running
- * up to maxDuration) and replace the message with the result.
- */
-export function deferThen(i: Interaction, type: typeof R.DEFER_MESSAGE | typeof R.DEFER_UPDATE, work: () => Promise<Reply | MessageBody>, opts: { ephemeral?: boolean } = {}) {
-  after(async () => {
-    try {
-      const out = await work();
-      const reply: Reply = "body" in out && typeof out.body === "object" ? (out as Reply) : { body: out as MessageBody };
-      await editOriginal(i.application_id, i.token, reply.body, reply.files);
-    } catch (e) {
-      console.error(`[discord] interaction ${i.data?.name ?? i.data?.custom_id ?? i.type} failed:`, e);
-      await editOriginal(i.application_id, i.token, { content: `⚠️ ${b("صار خطأ، جرّب كمان مرة", "Something went wrong, try again")}` }).catch(() => {});
-    }
-  });
-  return json({ type, data: type === R.DEFER_MESSAGE && opts.ephemeral ? { flags: EPHEMERAL } : undefined });
-}
+/** Interaction types (only what we use). */
+const T = { PING: 1, COMMAND: 2, COMPONENT: 3, MODAL_SUBMIT: 5 } as const;
 
 const optionValue = (i: Interaction, name: string) => i.data?.options?.find((o) => o.name === name)?.value;
 
@@ -93,6 +43,7 @@ export async function handleInteraction(i: Interaction, cfg: Cfg): Promise<Respo
       );
     }
     if (name === "orders") return deferThen(i, R.DEFER_MESSAGE, () => pendingOrdersMessage(), { ephemeral: true });
+    if (name === "import") return importCommand(i, actor);
     if (name === "confirm") {
       const raw = String(optionValue(i, "numbers") ?? "").slice(0, 300);
       return deferThen(i, R.DEFER_MESSAGE, () => discordBulkConfirm(raw, actor), { ephemeral: true });
@@ -103,6 +54,7 @@ export async function handleInteraction(i: Interaction, cfg: Cfg): Promise<Respo
   if (i.type === T.COMPONENT || i.type === T.MODAL_SUBMIT) {
     const id = i.data?.custom_id ?? "";
     if (id.startsWith("ord:")) return orderComponent(i, id, actor);
+    if (id.startsWith("imp:")) return importComponent(i, actor);
     return say(b("هالزر قديم، جرّب من جديد", "This button is outdated, try again"));
   }
 

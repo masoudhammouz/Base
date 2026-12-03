@@ -28,6 +28,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { DEFAULT_HOME_SECTIONS, type HomeSection } from "../lib/theme";
 import type { Announcement, CountdownContent, HeroContent } from "../lib/home-content";
+import type { ImportDraft, ImportResult } from "../lib/discord/import/types";
 
 export type SizeChart = {
   /** Measurement columns, e.g. chest / length (cm). */
@@ -706,6 +707,40 @@ export const orderHistorySources = pgTable("order_history_sources", {
   actor: varchar("actor", { length: 160 }),
   createdAt: timestamps.createdAt,
 });
+
+export const importBatchStatus = pgEnum("import_batch_status", ["draft", "awaiting_answers", "ready", "applied", "cancelled"]);
+
+/**
+ * A supplier file read from Discord (/import). Nothing touches products until
+ * "Confirm & add" (status ready → applied, once). Undo sets undoneAt.
+ * rev goes up on every change, so a click on an older message is refused.
+ */
+export const importBatches = pgTable("import_batches", {
+  id: serial("id").primaryKey(),
+  status: importBatchStatus("status").notNull().default("draft"),
+  rev: integer("rev").notNull().default(0),
+  /** Who started it (Discord name + id). */
+  createdBy: varchar("created_by", { length: 160 }),
+  fileName: varchar("file_name", { length: 200 }),
+  fileSize: integer("file_size"),
+  note: text("note"),
+  /** The file as text (values only), kept to re-read it after a correction. */
+  sourceText: text("source_text"),
+  data: jsonb("data").$type<ImportDraft>(),
+  result: jsonb("result").$type<ImportResult>(),
+  appliedAt: timestamp("applied_at", { withTimezone: true }),
+  appliedBy: varchar("applied_by", { length: 160 }),
+  undoneAt: timestamp("undone_at", { withTimezone: true }),
+  undoneBy: varchar("undone_by", { length: 160 }),
+  ...timestamps,
+}, (t) => [index("import_batches_status_idx").on(t.status, t.createdAt)]);
+
+/** Import match key (name + version + season) → product, so a re-import restocks instead of duplicating. */
+export const importProductKeys = pgTable("import_product_keys", {
+  key: varchar("key", { length: 400 }).primaryKey(),
+  productId: integer("product_id").notNull().references(() => products.id, { onDelete: "cascade" }),
+  createdAt: timestamps.createdAt,
+}, (t) => [index("import_product_keys_product_idx").on(t.productId)]);
 
 /* ───────────────────────── Relations ───────────────────────── */
 
