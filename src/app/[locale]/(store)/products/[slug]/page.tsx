@@ -4,10 +4,12 @@ import { notFound } from "next/navigation";
 import { NOT_FOUND_METADATA } from "@/lib/not-found";
 import { setRequestLocale } from "next-intl/server";
 import { getProduct, getShippingZones, listProducts } from "@/lib/catalog";
-import { getSettings } from "@/lib/settings";
+import { getSettings, getShareSettings } from "@/lib/settings";
 import { pick } from "@/lib/localized";
 import { img } from "@/lib/images";
-import { defaultOgImages } from "@/lib/site-url";
+import { shareImage, shareMeta, shortText, storeShare } from "@/lib/share-meta";
+import { displayPrice } from "@/lib/display-price";
+import { formatPrice } from "@/lib/utils";
 import { tr } from "@/lib/t";
 import { Link } from "@/i18n/navigation";
 import { ProductGrid } from "@/components/store/product-card";
@@ -17,16 +19,23 @@ import { ProductView } from "./product-view";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/products/[slug]">): Promise<Metadata> {
   const { locale, slug } = await params;
-  const [p, s] = await Promise.all([getProduct(decodeURIComponent(slug)), getSettings()]);
+  const [p, s, share] = await Promise.all([getProduct(decodeURIComponent(slug)), getSettings(), getShareSettings()]);
   if (!p) return NOT_FOUND_METADATA;
   const name = pick(p, "name", locale);
   const desc = (pick(p, "description", locale) || name).slice(0, 160);
-  const image = p.images[0]?.url;
+  // Link preview: "Name | Store", short description + the price checkout charges, main photo at 1200×630 JPG.
+  const store = storeShare(s, share, locale);
+  const price = formatPrice(displayPrice(p, locale, s.currencyCode).price, s.currencyCode, locale);
+  const shareDesc = `${shortText(pick(p, "description", locale) || name)} · ${price}`;
   return {
     title: name,
     description: desc,
-    // This openGraph replaces the layout's, so fall back to the default share image here.
-    openGraph: { title: name, description: desc, images: image ? [{ url: img(image, 1200), width: 1200 }] : defaultOgImages(s.ogImageUrl), type: "website" },
+    ...shareMeta(store, locale, {
+      title: `${name} | ${store.siteName}`,
+      description: shareDesc,
+      image: shareImage(p.images[0]?.url, { alt: name, bg: "auto" }),
+      path: `/products/${p.slug}`,
+    }),
     alternates: localeAlternates(locale, `/products/${p.slug}`),
   };
 }

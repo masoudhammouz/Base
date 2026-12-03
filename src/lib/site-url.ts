@@ -3,7 +3,6 @@
  * Admin fields like the favicon and the default share image accept a full URL
  * or a path on this site ("/custom/favicon.svg").
  */
-import { img } from "./images";
 
 /** NEXT_PUBLIC_SITE_URL without a trailing slash ("" when unset). */
 export function siteUrl(): string {
@@ -25,10 +24,4 @@ export function absoluteUrl(v: string | null | undefined): string | null {
   if (/^https?:\/\//i.test(u)) return u;
   if (/^\/(?!\/)/.test(u)) return `${siteUrl()}${u}`;
   return null;
-}
-
-/** The admin's default share image as og:image entries (Cloudinary resized to 1200 px), or undefined. */
-export function defaultOgImages(ogImageUrl: string | null | undefined): { url: string }[] | undefined {
-  const url = absoluteUrl(img(ogImageUrl, 1200));
-  return url ? [{ url }] : undefined;
 }

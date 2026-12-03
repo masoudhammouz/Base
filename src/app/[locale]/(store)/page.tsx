@@ -4,7 +4,8 @@ import { setRequestLocale } from "next-intl/server";
 import { normalizeHomeSections } from "@/lib/theme";
 import { resolveCountdown, resolveHero } from "@/lib/home-content";
 import { getActiveBanners, getCategoryTree, getShippingZones, listProducts, type CategoryNode } from "@/lib/catalog";
-import { getSettings, toPublicSettings } from "@/lib/settings";
+import { getSettings, getShareSettings, toPublicSettings } from "@/lib/settings";
+import { shareMeta, storeShare } from "@/lib/share-meta";
 import { pick } from "@/lib/localized";
 import { toCardData, toZoneInfo } from "@/core/slot-data";
 import type { HomeCategory } from "@/core/custom-types";
@@ -13,7 +14,9 @@ import { HomePage as HomePageSlot } from "@/custom/HomePage";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]">): Promise<Metadata> {
   const { locale } = await params;
-  return { alternates: localeAlternates(locale, "") };
+  const [s, share] = await Promise.all([getSettings(), getShareSettings()]);
+  // Same preview as the layout's, plus og:url.
+  return { ...shareMeta(storeShare(s, share, locale), locale, { path: "" }), alternates: localeAlternates(locale, "") };
 }
 
 export default async function HomePage({ params }: PageProps<"/[locale]">) {

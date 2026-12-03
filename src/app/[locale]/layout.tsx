@@ -4,9 +4,10 @@ import { notFound } from "next/navigation";
 import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { setRequestLocale } from "next-intl/server";
 import { localeDir, routing } from "@/i18n/routing";
-import { getSettings } from "@/lib/settings";
+import { getSettings, getShareSettings } from "@/lib/settings";
 import { pick } from "@/lib/localized";
-import { absoluteUrl, defaultOgImages, siteUrl } from "@/lib/site-url";
+import { siteUrl } from "@/lib/site-url";
+import { shareMeta, storeIcons, storeShare } from "@/lib/share-meta";
 import { AREA_HEADER, FONT_CSS, fontOrDefault, radiusOrDefault, RADIUS_VARS, SYSTEM_THEME_SCRIPT, THEME_COOKIE, themeModeOrDefault, type ThemeMode } from "@/lib/theme";
 import { fontVariables } from "@/core/fonts";
 import { ThemeSync } from "@/core/theme-sync";
@@ -17,20 +18,21 @@ const HEX = /^#[0-9a-fA-F]{6}$/;
 
 export async function generateMetadata({ params }: LayoutProps<"/[locale]">): Promise<Metadata> {
   const { locale } = await params;
-  const s = await getSettings();
+  const [s, share] = await Promise.all([getSettings(), getShareSettings()]);
   const name = pick(s, "storeName", locale);
-  // Favicon / default share image: full URL or a site path, resolved against NEXT_PUBLIC_SITE_URL.
-  const icon = absoluteUrl(s.faviconUrl);
-  const ogImages = defaultOgImages(s.ogImageUrl);
+  // Link previews: admin share fields → store name / tagline / logo → env → defaults (src/lib/share-meta.ts).
+  const store = storeShare(s, share, locale);
   const base = siteUrl();
   return {
     // Resolves relative canonical / hreflang / og URLs (src/lib/seo.ts).
     metadataBase: base ? new URL(base) : undefined,
     title: { default: name, template: `%s | ${name}` },
-    description: pick(s, "tagline", locale) || undefined,
-    icons: icon ? { icon } : undefined,
-    // Pages that set their own openGraph replace this one; pages without one inherit it.
-    openGraph: ogImages ? { images: ogImages } : undefined,
+    description: pick(s, "tagline", locale) || pick(share, "description", locale) || undefined,
+    // favicon.ico + 32×32 PNG + apple-touch-icon, generated from the store logo.
+    icons: storeIcons(s, store.version),
+    // Pages that set their own openGraph replace this one; pages without one inherit it (no og:url:
+    // the layout doesn't know the page's path, and crawlers then use the shared URL itself).
+    ...shareMeta(store, locale),
   };
 }
 

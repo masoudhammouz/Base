@@ -148,6 +148,20 @@ export const settings = pgTable("settings", {
   updatedAt: timestamps.updatedAt,
 }, (t) => [check("settings_single_row", sql`${t.id} = 1`)]);
 
+/**
+ * Link-preview text (WhatsApp, Facebook, Instagram…), single row. A side table, not
+ * settings columns, so the store keeps working if code is deployed before the migration
+ * (src/lib/settings.ts getShareSettings falls back to empty). Empty → store name / tagline.
+ */
+export const shareSettings = pgTable("share_settings", {
+  id: integer("id").primaryKey().default(1),
+  titleAr: varchar("title_ar", { length: 120 }),
+  titleEn: varchar("title_en", { length: 120 }),
+  descriptionAr: varchar("description_ar", { length: 300 }),
+  descriptionEn: varchar("description_en", { length: 300 }),
+  updatedAt: timestamps.updatedAt,
+}, (t) => [check("share_settings_single_row", sql`${t.id} = 1`)]);
+
 /* ───────────────────────── Admin users ───────────────────────── */
 
 export const users = pgTable("users", {

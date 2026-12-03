@@ -37,6 +37,14 @@ const phone = z
   .refine((v) => v === "" || /^\+?[0-9\s-]{6,20}$/.test(v), "phone")
   .transform((v) => (v === "" ? null : v));
 
+/** Link-preview text: saved to share_settings, a side table (src/db/schema.ts). */
+const ShareSchema = z.object({
+  shareTitleAr: optionalText(120).optional(),
+  shareTitleEn: optionalText(120).optional(),
+  shareDescriptionAr: optionalText(300).optional(),
+  shareDescriptionEn: optionalText(300).optional(),
+});
+
 const SettingsSchema = z.object({
   storeNameAr: z.string().trim().min(1).max(120),
   storeNameEn: z.string().trim().min(1).max(120),
@@ -117,9 +125,12 @@ export async function saveSettings(_prev: SettingsState, formData: FormData): Pr
     throw e;
   }
 
-  const parsed = SettingsSchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) {
-    return { ok: false, error: "invalid", fields: parsed.error.issues.map((i) => String(i.path[0])) };
+  const input = Object.fromEntries(formData);
+  const parsed = SettingsSchema.safeParse(input);
+  const parsedShare = ShareSchema.safeParse(input);
+  if (!parsed.success || !parsedShare.success) {
+    const issues = [...(parsed.error?.issues ?? []), ...(parsedShare.error?.issues ?? [])];
+    return { ok: false, error: "invalid", fields: issues.map((i) => String(i.path[0])) };
   }
 
   try {
@@ -130,6 +141,19 @@ export async function saveSettings(_prev: SettingsState, formData: FormData): Pr
   } catch (e) {
     console.error("saveSettings failed", e);
     return { ok: false, error: "generic" };
+  }
+
+  const sh = parsedShare.data;
+  const share = { titleAr: sh.shareTitleAr ?? null, titleEn: sh.shareTitleEn ?? null, descriptionAr: sh.shareDescriptionAr ?? null, descriptionEn: sh.shareDescriptionEn ?? null };
+  try {
+    await db.insert(schema.shareSettings).values({ id: 1, ...share }).onConflictDoUpdate({ target: schema.shareSettings.id, set: share });
+  } catch (e) {
+    // Table not migrated yet: the rest is saved; only report it when share text was actually entered.
+    console.error("saveSettings: share settings failed", e);
+    if (Object.values(share).some(Boolean)) {
+      invalidate("settings");
+      return { ok: false, error: "generic" };
+    }
   }
 
   // Store name, colors and contact info appear on every page.

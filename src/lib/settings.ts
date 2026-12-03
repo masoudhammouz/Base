@@ -26,3 +26,26 @@ export function toPublicSettings(s: Settings): PublicSettings {
   const { shippingProviderConfig, updatedAt, ...rest } = s;
   return rest;
 }
+
+/** Link-preview text set in admin → Settings (all null when unset). */
+export type ShareSettings = { titleAr: string | null; titleEn: string | null; descriptionAr: string | null; descriptionEn: string | null; updatedAt: number };
+const NO_SHARE: ShareSettings = { titleAr: null, titleEn: null, descriptionAr: null, descriptionEn: null, updatedAt: 0 };
+
+async function loadShareSettings(): Promise<ShareSettings> {
+  const row = await db.query.shareSettings.findFirst({ where: eq(schema.shareSettings.id, 1) });
+  if (!row) return NO_SHARE;
+  return { titleAr: row.titleAr, titleEn: row.titleEn, descriptionAr: row.descriptionAr, descriptionEn: row.descriptionEn, updatedAt: new Date(row.updatedAt).getTime() };
+}
+
+const cachedShareSettings = unstable_cache(loadShareSettings, ["share-settings", CACHE_VERSION], { tags: [TAGS.settings], revalidate: 3600 });
+
+/** Link-preview settings (cached with the settings tag). Never throws: a failure is not cached. */
+export const getShareSettings = cache(async (): Promise<ShareSettings> => {
+  try {
+    return await cachedShareSettings();
+  } catch (e) {
+    // Table not migrated yet (code deployed first): link previews use the store name / tagline.
+    console.error("share settings unavailable", e);
+    return NO_SHARE;
+  }
+});

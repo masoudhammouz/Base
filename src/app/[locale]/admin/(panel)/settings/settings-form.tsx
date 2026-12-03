@@ -4,7 +4,7 @@ import { useActionState, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { useT } from "@/lib/use-t";
-import type { PublicSettings } from "@/lib/settings";
+import type { PublicSettings, ShareSettings } from "@/lib/settings";
 import { normalizeHomeSections } from "@/lib/theme";
 import { normalizeCustomOptions } from "@/lib/custom-options";
 import { saveSettings } from "./actions";
@@ -13,7 +13,7 @@ import { ImageInput } from "@/components/admin/image-input";
 
 type Field = keyof PublicSettings;
 
-export function SettingsForm({ settings, canUpload }: { settings: PublicSettings; canUpload: boolean }) {
+export function SettingsForm({ settings, share, canUpload }: { settings: PublicSettings; share: ShareSettings; canUpload: boolean }) {
   const t = useTranslations("admin.settings");
   const tc = useTranslations("common");
   const tt = useT();
@@ -62,6 +62,17 @@ export function SettingsForm({ settings, canUpload }: { settings: PublicSettings
             )}
           </p>
         </div>
+        {/* Link previews (WhatsApp, Instagram, Facebook): empty → store name / tagline. */}
+        <ShareField name="shareTitleAr" label={tt("عنوان المشاركة (عربي)", "Share title (Arabic)")} value={share.titleAr} max={120} dir="rtl" bad={bad.has("shareTitleAr")} />
+        <ShareField name="shareTitleEn" label={tt("عنوان المشاركة (إنجليزي)", "Share title (English)")} value={share.titleEn} max={120} dir="ltr" bad={bad.has("shareTitleEn")} />
+        <ShareField name="shareDescriptionAr" label={tt("وصف المشاركة (عربي)", "Share description (Arabic)")} value={share.descriptionAr} max={300} dir="rtl" bad={bad.has("shareDescriptionAr")} textarea />
+        <ShareField name="shareDescriptionEn" label={tt("وصف المشاركة (إنجليزي)", "Share description (English)")} value={share.descriptionEn} max={300} dir="ltr" bad={bad.has("shareDescriptionEn")} textarea />
+        <p className="text-xs text-neutral-500 md:col-span-2">
+          {tt(
+            "عنوان ووصف الرابط لما ينشارك على واتساب وإنستغرام وفيسبوك. إذا تركتهم فاضيين بنستعمل اسم المتجر والشعار النصي. صفحات المنتجات بتظهر اسم المنتج وسعره وصورته.",
+            "Title and description shown when a link is shared on WhatsApp, Instagram and Facebook. Leave empty to use the store name and tagline. Product pages show the product's name, price and photo.",
+          )}
+        </p>
         <p className="text-xs text-neutral-500 md:col-span-2">{t("uploadHint")}</p>
       </Section>
 
@@ -140,6 +151,20 @@ function Section({ title, children }: { title: string; children: React.ReactNode
       <legend className="px-2 text-base font-semibold">{title}</legend>
       <div className="grid gap-4 md:grid-cols-2">{children}</div>
     </fieldset>
+  );
+}
+
+function ShareField(props: { name: string; label: string; value: string | null; max: number; dir: "rtl" | "ltr"; bad: boolean; textarea?: boolean }) {
+  const cls = `input ${props.bad ? "border-red-500 ring-2 ring-red-100" : ""}`;
+  return (
+    <label className="block space-y-1">
+      <span className="text-sm font-medium">{props.label}</span>
+      {props.textarea ? (
+        <textarea name={props.name} defaultValue={props.value ?? ""} dir={props.dir} maxLength={props.max} rows={2} className={cls} />
+      ) : (
+        <input name={props.name} defaultValue={props.value ?? ""} dir={props.dir} maxLength={props.max} className={cls} />
+      )}
+    </label>
   );
 }
 
