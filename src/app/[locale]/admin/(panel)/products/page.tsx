@@ -5,7 +5,7 @@ import { q as qcol } from "@/db/qualify";
 import { requirePageUser } from "@/lib/auth";
 import { tr } from "@/lib/t";
 import { pick } from "@/lib/localized";
-import { img } from "@/lib/images";
+import { productImg } from "@/lib/images";
 import { formatPrice } from "@/lib/utils";
 import { getSettings } from "@/lib/settings";
 import { Link } from "@/i18n/navigation";
@@ -165,7 +165,7 @@ export default async function ProductsPage({ params, searchParams }: PageProps<"
               <Td className="w-16">
                 {r.image ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={img(r.image, 120)} alt="" className="h-14 w-12 rounded-lg object-cover" />
+                  <img src={productImg(r.image, 120)} alt="" className="h-16 w-12 rounded-lg bg-neutral-100 object-cover" />
                 ) : (
                   <div className="h-14 w-12 rounded-lg bg-neutral-100" />
                 )}

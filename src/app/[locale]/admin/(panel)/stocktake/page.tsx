@@ -4,7 +4,7 @@ import { db, schema } from "@/db";
 import { requirePageUser } from "@/lib/auth";
 import { tr } from "@/lib/t";
 import { pick } from "@/lib/localized";
-import { img } from "@/lib/images";
+import { productImg } from "@/lib/images";
 import { formatDate } from "@/lib/utils";
 import { filtersQuery, getOpenSession, listProducts, listSessions, parseFilters, sessionProgress, todayLocal } from "@/lib/stocktake";
 import { Link } from "@/i18n/navigation";
@@ -125,9 +125,9 @@ export default async function StocktakePage({ params, searchParams }: PageProps<
               <Link href={`/admin/stocktake/${r.id}${q}`} className="flex min-h-16 items-center gap-3 px-3 py-2 hover:bg-neutral-50 active:bg-neutral-100">
                 {r.image ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={img(r.image, 96)} alt="" loading="lazy" className="h-12 w-12 shrink-0 rounded-lg bg-neutral-100 object-cover" />
+                  <img src={productImg(r.image, 96)} alt="" loading="lazy" className="h-12 w-9 shrink-0 rounded-lg bg-neutral-100 object-cover" />
                 ) : (
-                  <span className="h-12 w-12 shrink-0 rounded-lg bg-neutral-100" />
+                  <span className="h-12 w-9 shrink-0 rounded-lg bg-neutral-100" />
                 )}
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium">{pick(r, "name", locale)}</p>

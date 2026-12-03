@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useLocale } from "next-intl";
 import type { ProductDetail, Zone } from "@/lib/catalog";
 import { useT } from "@/lib/use-t";
-import { img, srcSet } from "@/lib/images";
+import { img, productImg, productSrcSet } from "@/lib/images";
 import { formatPrice, waLink } from "@/lib/utils";
 import { displayPrice } from "@/lib/display-price";
 import { useLowStock } from "@/lib/use-low-stock";
@@ -216,8 +216,8 @@ export function ProductView({ product, settings, zones }: { product: ProductDeta
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 key={im.id}
-                src={img(im.url, 900)}
-                srcSet={srcSet(im.url, [480, 640, 828, 1080])}
+                src={productImg(im.url, 900)}
+                srcSet={productSrcSet(im.url, [480, 640, 828, 1000])}
                 sizes="100vw"
                 alt={name}
                 loading={i === 0 ? "eager" : "lazy"}
@@ -232,19 +232,19 @@ export function ProductView({ product, settings, zones }: { product: ProductDeta
             {images.length === 0 && <div className="aspect-[3/4] w-full" />}
           </div>
           {mainImage && (
-            <button type="button" onClick={() => setLightbox(true)} className="hidden w-full overflow-hidden rounded-card bg-neutral-100 lg:block" aria-label={t("تكبير", "Zoom")}>
+            <button type="button" onClick={() => setLightbox(true)} className="mx-auto hidden w-full max-w-[52.5vh] overflow-hidden rounded-card bg-neutral-100 lg:block" aria-label={t("تكبير", "Zoom")}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={img(mainImage.url, 1200)} srcSet={srcSet(mainImage.url, [640, 900, 1200, 1600])} sizes="50vw" alt={name} fetchPriority="high" className="aspect-[3/4] w-full cursor-zoom-in object-cover" />
+              <img src={productImg(mainImage.url, 900)} srcSet={productSrcSet(mainImage.url, [600, 800, 1000])} sizes="min(52.5vh, 50vw)" alt={name} fetchPriority="high" className="aspect-[3/4] w-full cursor-zoom-in object-cover" />
             </button>
           )}
           {images.length > 1 && <span className="absolute bottom-3 start-3 rounded-full bg-white/90 px-2 py-0.5 text-xs lg:hidden">{images.length} 📷</span>}
         </div>
         {images.length > 1 && (
-          <div className="hidden gap-2 overflow-x-auto lg:flex">
+          <div className="mx-auto hidden max-w-[52.5vh] justify-center-safe gap-2 overflow-x-auto lg:flex">
             {images.map((im, i) => (
               <button key={im.id} type="button" onClick={() => setImageIdx(i)} className={`shrink-0 overflow-hidden rounded-lg border-2 ${i === imageIdx ? "border-primary" : "border-transparent"}`}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={img(im.url, 160)} alt="" loading="lazy" className="h-24 w-18 object-cover" />
+                <img src={productImg(im.url, 160)} alt="" loading="lazy" className="h-24 w-18 bg-neutral-100 object-cover" />
               </button>
             ))}
           </div>

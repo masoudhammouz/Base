@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { Link } from "@/i18n/navigation";
 import type { Zone } from "@/lib/catalog";
 import { useT } from "@/lib/use-t";
-import { img } from "@/lib/images";
+import { productImg } from "@/lib/images";
 import { formatPrice, normalizePhone, phoneError } from "@/lib/utils";
 import { cartSavings, useFreshCart, wasPrice } from "../cart/cart-view";
 import { checkCoupon, placeOrder } from "../actions";
@@ -355,7 +355,7 @@ export function CheckoutForm({
               <div className="relative shrink-0">
                 {i.image ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={img(i.image, 120)} alt="" loading="lazy" className="h-16 w-12 rounded-md object-cover" />
+                  <img src={productImg(i.image, 120)} alt="" loading="lazy" className="h-16 w-12 rounded-md bg-neutral-100 object-cover" />
                 ) : (
                   <div className="h-16 w-12 rounded-md bg-neutral-200" />
                 )}

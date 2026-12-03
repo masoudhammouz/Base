@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useLocale } from "next-intl";
 import { useT } from "@/lib/use-t";
-import { img } from "@/lib/images";
+import { productImg } from "@/lib/images";
 import { searchVariants, type VariantHit } from "@/app/[locale]/admin/(panel)/variant-search";
 
 /** Type-ahead search over product variants. */
@@ -54,9 +54,9 @@ export function VariantPicker({ onPick, showStock = true }: { onPick: (v: Varian
               >
                 {h.image ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={img(h.image, 80)} alt="" className="h-10 w-8 rounded object-cover" />
+                  <img src={productImg(h.image, 80)} alt="" className="h-12 w-9 rounded bg-neutral-100 object-cover" />
                 ) : (
-                  <span className="h-10 w-8 rounded bg-neutral-100" />
+                  <span className="h-12 w-9 rounded bg-neutral-100" />
                 )}
                 <span className="flex-1">
                   <span className="block font-medium">{locale === "ar" ? h.nameAr : h.nameEn}</span>

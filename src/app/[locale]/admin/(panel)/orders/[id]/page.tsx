@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { addressLine, cityArea } from "@/lib/address";
-import { asc, desc, eq, sql } from "drizzle-orm";
+import { asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { setRequestLocale } from "next-intl/server";
 import { db, schema } from "@/db";
 import { hasRole, requirePageUser } from "@/lib/auth";
@@ -9,6 +9,7 @@ import { getSettings } from "@/lib/settings";
 import { pick } from "@/lib/localized";
 import { tr } from "@/lib/t";
 import { formatDate, formatPrice, waLink } from "@/lib/utils";
+import { productImg } from "@/lib/images";
 import { Link } from "@/i18n/navigation";
 import { Badge, Card, PageHeader } from "@/components/ui";
 import { setOrderStatus, updateOrderMeta } from "../actions";
@@ -41,7 +42,7 @@ export default async function OrderAdminPage({ params, searchParams }: PageProps
   });
   if (!order) notFound();
 
-  const [historyUsers, customerStats, exchanges, original, stockRows] = await Promise.all([
+  const [historyUsers, customerStats, exchanges, original, stockRows, imageRows] = await Promise.all([
     db.select({ id: schema.users.id, name: schema.users.name }).from(schema.users),
     order.customerId
       ? db
@@ -58,9 +59,18 @@ export default async function OrderAdminPage({ params, searchParams }: PageProps
           .from(schema.productVariants)
           .where(sql`${schema.productVariants.id} in (${sql.join(order.items.filter((i) => i.variantId).map((i) => sql`${i.variantId}`), sql`, `)})`)
       : Promise.resolve([]),
+    // Thumbnail per order line: the product's first image (same as the admin variant picker). Read-only.
+    order.items.some((i) => i.variantId)
+      ? db.query.productVariants.findMany({
+          where: inArray(schema.productVariants.id, order.items.filter((i) => i.variantId).map((i) => i.variantId!)),
+          columns: { id: true },
+          with: { product: { columns: { id: true }, with: { images: { limit: 1, orderBy: (im, { asc }) => [asc(im.sortOrder), asc(im.id)], columns: { url: true } } } } },
+        })
+      : Promise.resolve([]),
   ]);
   const userName = new Map(historyUsers.map((u) => [u.id, u.name]));
   const stock = new Map(stockRows.map((r) => [r.id, r.stock]));
+  const images = new Map(imageRows.map((r) => [r.id, r.product.images[0]?.url ?? null]));
   const cur = s.currencyCode;
   const site = process.env.NEXT_PUBLIC_SITE_URL ?? "";
   const trackUrl = `${site}/${order.locale}/orders/${order.orderNumber}?t=${orderToken(order.id)}`;
@@ -148,13 +158,20 @@ export default async function OrderAdminPage({ params, searchParams }: PageProps
                     labelEn: i.variantLabelEn ?? "",
                     unitPrice: i.unitPrice,
                     stock: stock.get(i.variantId!) ?? 0,
+                    image: images.get(i.variantId!) ?? null,
                   }))}
               />
             ) : (
               <ul className="divide-y text-sm">
                 {order.items.map((i) => (
                   <li key={i.id} className="flex justify-between gap-3 py-2">
-                    <span>
+                    {i.variantId && images.get(i.variantId) ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={productImg(images.get(i.variantId), 96)} alt="" loading="lazy" className="h-12 w-9 shrink-0 rounded bg-neutral-100 object-cover" />
+                    ) : (
+                      <span className="h-12 w-9 shrink-0 rounded bg-neutral-100" />
+                    )}
+                    <span className="flex-1">
                       {locale === "ar" ? i.productNameAr : i.productNameEn}
                       <span className="block text-xs text-neutral-500">
                         {locale === "ar" ? i.variantLabelAr : i.variantLabelEn} · <span dir="ltr">{i.sku}</span>

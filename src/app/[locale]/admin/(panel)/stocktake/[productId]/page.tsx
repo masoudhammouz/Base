@@ -3,7 +3,7 @@ import { setRequestLocale } from "next-intl/server";
 import { requirePageUser } from "@/lib/auth";
 import { tr } from "@/lib/t";
 import { pick } from "@/lib/localized";
-import { img } from "@/lib/images";
+import { productImg } from "@/lib/images";
 import { filtersQuery, getOpenSession, nextUnchecked, parseFilters, productForCount } from "@/lib/stocktake";
 import { Link } from "@/i18n/navigation";
 import { Badge, EmptyState } from "@/components/ui";
@@ -34,7 +34,7 @@ export default async function StocktakeProductPage({ params, searchParams }: Pag
       </Link>
       {data.image && (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={img(data.image, 96)} alt="" className="h-11 w-11 shrink-0 rounded-lg object-cover" />
+        <img src={productImg(data.image, 96)} alt="" className="h-12 w-9 shrink-0 rounded-lg bg-neutral-100 object-cover" />
       )}
       <div className="min-w-0 flex-1">
         <p className="truncate font-bold">{pick(data.product, "name", locale)}</p>

@@ -13,7 +13,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocale } from "next-intl";
 import { useT } from "@/lib/use-t";
-import { img } from "@/lib/images";
+import { productImg } from "@/lib/images";
 import { CONFIRM_WINDOW_MS, DOUBLE_TAP_GUARD_MS, TimeoutError, withTimeout } from "@/lib/with-timeout";
 import { moveProductImage, removeProductImage, setProductImageColor, type ImageActionResult } from "./actions";
 
@@ -110,7 +110,7 @@ export function ImagesManager({ productId, images, colors }: { productId: number
             <li key={im.id} className={`relative space-y-2 rounded-xl border bg-white p-2 transition ${busy ? "opacity-60" : ""}`} aria-busy={busy}>
               <div className="relative">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={img(im.url, 320)} alt="" width={240} height={320} className="aspect-[3/4] w-full rounded-lg bg-neutral-100 object-cover" />
+                <img src={productImg(im.url, 320)} alt="" width={240} height={320} className="aspect-[3/4] w-full rounded-lg bg-neutral-100 object-cover" />
                 <span className="absolute start-1.5 top-1.5 rounded-full bg-black/70 px-2 py-0.5 text-xs font-bold text-white">{i + 1}</span>
                 {i === 0 && <span className="absolute end-1.5 top-1.5 rounded-full bg-primary px-2 py-0.5 text-xs font-bold text-white">{t("الرئيسية", "Main")}</span>}
                 {busy && <span className="absolute inset-0 flex items-center justify-center rounded-lg bg-white/50 text-sm font-bold">{t("جارٍ الحفظ…", "Saving…")}</span>}

@@ -1,6 +1,6 @@
 import { Link } from "@/i18n/navigation";
 import type { ProductCardProps } from "@/core/custom-types";
-import { img, srcSet } from "@/lib/images";
+import { productImg, productSrcSet } from "@/lib/images";
 import { formatPrice } from "@/lib/utils";
 import { tr } from "@/lib/t";
 
@@ -16,8 +16,8 @@ export function DefaultProductCard({ product: p, locale, priority = false }: Pro
         {p.image1 && (
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={img(p.image1, 600)}
-            srcSet={srcSet(p.image1, [240, 360, 480, 600, 800])}
+            src={productImg(p.image1, 600)}
+            srcSet={productSrcSet(p.image1, [300, 400, 500, 600])}
             sizes="(min-width:1024px) 25vw, (min-width:640px) 33vw, 50vw"
             alt={p.name}
             loading={priority ? "eager" : "lazy"}
@@ -28,8 +28,8 @@ export function DefaultProductCard({ product: p, locale, priority = false }: Pro
         {p.image2 && (
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={img(p.image2, 600)}
-            srcSet={srcSet(p.image2, [240, 360, 480, 600, 800])}
+            src={productImg(p.image2, 600)}
+            srcSet={productSrcSet(p.image2, [300, 400, 500, 600])}
             sizes="(min-width:1024px) 25vw, (min-width:640px) 33vw, 50vw"
             alt=""
             loading="lazy"

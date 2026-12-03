@@ -5,7 +5,7 @@ import { useLocale } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import type { Zone } from "@/lib/catalog";
 import { useT } from "@/lib/use-t";
-import { img } from "@/lib/images";
+import { productImg } from "@/lib/images";
 import { formatPrice } from "@/lib/utils";
 import { useCart, type CartItem } from "@/components/store/cart";
 import { refreshCart } from "../actions";
@@ -91,7 +91,7 @@ export function CartView({ zones, currency }: { zones: Zone[]; currency: string 
             <Link href={`/products/${i.slug}`} className="shrink-0">
               {i.image ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={img(i.image, 200)} alt="" loading="lazy" className="h-28 w-21 rounded-lg object-cover" />
+                <img src={productImg(i.image, 200)} alt="" loading="lazy" className="h-28 w-21 rounded-lg bg-neutral-100 object-cover" />
               ) : (
                 <div className="h-28 w-21 rounded-lg bg-neutral-100" />
               )}

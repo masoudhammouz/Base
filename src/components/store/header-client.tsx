@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useLocale } from "next-intl";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { useT } from "@/lib/use-t";
-import { img } from "@/lib/images";
+import { productImg } from "@/lib/images";
 import type { CategoryNode } from "@/lib/catalog";
 import { searchSuggest } from "@/app/[locale]/(store)/actions";
 import { CartCount } from "./cart";
@@ -117,9 +117,9 @@ function SearchOverlay({ onClose }: { onClose: () => void }) {
                 <Link href={`/products/${h.slug}`} onClick={onClose} className="flex items-center gap-3 py-2 hover:bg-neutral-50">
                   {h.image ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={img(h.image, 96)} alt="" loading="lazy" className="h-14 w-11 rounded object-cover" />
+                    <img src={productImg(h.image, 96)} alt="" loading="lazy" className="h-14 w-10.5 shrink-0 rounded bg-neutral-100 object-cover" />
                   ) : (
-                    <span className="h-14 w-11 rounded bg-neutral-100" />
+                    <span className="h-14 w-10.5 shrink-0 rounded bg-neutral-100" />
                   )}
                   <span className="text-sm">{locale === "ar" ? h.nameAr : h.nameEn}</span>
                 </Link>

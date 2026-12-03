@@ -4,10 +4,11 @@ import { useState, useTransition } from "react";
 import { useLocale } from "next-intl";
 import { useT } from "@/lib/use-t";
 import { VariantPicker } from "@/components/admin/variant-picker";
+import { productImg } from "@/lib/images";
 import { saveOrderItems } from "../actions";
 import { SENT_TO_BOSTA } from "./messages";
 
-type Item = { variantId: number; qty: number; nameAr: string; nameEn: string; labelAr: string; labelEn: string; unitPrice: string; stock: number };
+type Item = { variantId: number; qty: number; nameAr: string; nameEn: string; labelAr: string; labelEn: string; unitPrice: string; stock: number; image?: string | null };
 
 export function ItemsEditor({ orderId, items: initial }: { orderId: number; items: Item[] }) {
   const t = useT();
@@ -27,6 +28,12 @@ export function ItemsEditor({ orderId, items: initial }: { orderId: number; item
           const max = i.stock + (original.get(i.variantId) ?? 0);
           return (
             <li key={i.variantId} className="flex items-center justify-between gap-3 py-2">
+              {i.image ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={productImg(i.image, 96)} alt="" loading="lazy" className="h-12 w-9 shrink-0 rounded bg-neutral-100 object-cover" />
+              ) : (
+                <span className="h-12 w-9 shrink-0 rounded bg-neutral-100" />
+              )}
               <span className="flex-1">
                 {locale === "ar" ? i.nameAr : i.nameEn}
                 <span className="block text-xs text-neutral-500">
@@ -53,7 +60,7 @@ export function ItemsEditor({ orderId, items: initial }: { orderId: number; item
           setItems((s) =>
             s.some((x) => x.variantId === v.id)
               ? s
-              : [...s, { variantId: v.id, qty: 1, nameAr: v.nameAr, nameEn: v.nameEn, labelAr: v.labelAr, labelEn: v.labelEn, unitPrice: v.price, stock: v.stock }],
+              : [...s, { variantId: v.id, qty: 1, nameAr: v.nameAr, nameEn: v.nameEn, labelAr: v.labelAr, labelEn: v.labelEn, unitPrice: v.price, stock: v.stock, image: v.image }],
           )
         }
       />
