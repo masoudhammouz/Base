@@ -6,6 +6,7 @@ import type { ProductDetail, Zone } from "@/lib/catalog";
 import { useT } from "@/lib/use-t";
 import { img, productImg, productSrcSet } from "@/lib/images";
 import { formatPrice, waLink } from "@/lib/utils";
+import { MAX_QTY_PER_LINE } from "@/lib/order-limits";
 import { displayPrice } from "@/lib/display-price";
 import { useLowStock } from "@/lib/use-low-stock";
 import { toCollectionInfo, toVariantInfo } from "@/core/slot-data";
@@ -190,7 +191,7 @@ export function ProductView({ product, settings, zones }: { product: ProductDeta
         price: variant.salePrice ?? variant.price,
         regularPrice: variant.price,
         image: mainImage?.url ?? product.images[0]?.url ?? null,
-        max: variant.stock,
+        max: Math.min(variant.stock, MAX_QTY_PER_LINE),
         // Analytics: the assistant's answer when it was used for this product.
         sizeRecommended: advice?.status === "ok" ? advice.size : undefined,
       },
@@ -310,7 +311,7 @@ export function ProductView({ product, settings, zones }: { product: ProductDeta
                   −
                 </button>
                 <span className="w-8 text-center">{qty}</span>
-                <button type="button" className="px-3 py-3 text-lg" onClick={() => setQty((q) => Math.min(variant?.stock ?? 10, q + 1))} aria-label="+">
+                <button type="button" className="px-3 py-3 text-lg" onClick={() => setQty((q) => Math.min(variant?.stock ?? MAX_QTY_PER_LINE, MAX_QTY_PER_LINE, q + 1))} aria-label="+">
                   +
                 </button>
               </div>

@@ -7,6 +7,7 @@ import type { Zone } from "@/lib/catalog";
 import { useT } from "@/lib/use-t";
 import { productImg } from "@/lib/images";
 import { formatPrice } from "@/lib/utils";
+import { MAX_QTY_PER_LINE } from "@/lib/order-limits";
 import { useCart, type CartItem } from "@/components/store/cart";
 import { refreshCart } from "../actions";
 import { EmptyCart } from "@/custom/EmptyCart";
@@ -41,7 +42,7 @@ export function useFreshCart() {
         }
         const qty = Math.min(it.qty, f.available);
         if (qty < it.qty) msgs.push(t(`«${nm}»: المتوفر ${f.available} بس`, `"${nm}": only ${f.available} available`));
-        next.push({ ...it, qty, price: f.unitPrice, regularPrice: f.regularPrice, max: f.available, image: it.image ?? f.image });
+        next.push({ ...it, qty, price: f.unitPrice, regularPrice: f.regularPrice, max: Math.min(f.available, MAX_QTY_PER_LINE), image: it.image ?? f.image });
       }
       cart.replace(next);
       setNotices(msgs);

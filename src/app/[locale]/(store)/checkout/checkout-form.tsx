@@ -8,6 +8,7 @@ import type { Zone } from "@/lib/catalog";
 import { useT } from "@/lib/use-t";
 import { productImg } from "@/lib/images";
 import { formatPrice, normalizePhone, phoneError } from "@/lib/utils";
+import { MAX_PIECES_PER_ORDER, MAX_QTY_PER_LINE } from "@/lib/order-limits";
 import { cartSavings, useFreshCart, wasPrice } from "../cart/cart-view";
 import { checkCoupon, placeOrder } from "../actions";
 import { Loader } from "@/custom/Loader";
@@ -190,6 +191,12 @@ export function CheckoutForm({
         coupon: t("الكوبون ما عاد صالح", "The coupon is no longer valid"),
         out_of_stock: t("في قطع ما عادت متوفرة بالكمية المطلوبة. راجع السلة.", "Some items are no longer available in that quantity. Please review your cart."),
         rate: t("محاولات كثيرة، جرّب بعد شوي", "Too many attempts, try again shortly"),
+        limit: t(
+          `الحد الأقصى ${MAX_QTY_PER_LINE} قطع من نفس الصنف و${MAX_PIECES_PER_ORDER} قطعة بالطلب. للكميات الأكبر تواصل معنا.`,
+          `Max ${MAX_QTY_PER_LINE} pieces of one item and ${MAX_PIECES_PER_ORDER} pieces per order. For larger quantities, contact us.`,
+        ),
+        pending: t("عندك طلبات لسا قيد المراجعة. تواصل معنا لتكمّل طلب جديد.", "You have orders still under review. Contact us to place a new one."),
+        blocked: t("ما قدرنا نكمّل الطلب. تواصل معنا.", "We couldn't complete the order. Please contact us."),
         invalid: t("راجع الحقول المطلوبة", "Please check the required fields"),
       };
       setError(msgs[r.error] ?? msgs.invalid);
