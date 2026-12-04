@@ -4,6 +4,7 @@ import { setRequestLocale } from "next-intl/server";
 import { z } from "zod";
 import { db, schema } from "@/db";
 import { requirePageUser, requireUser } from "@/lib/auth";
+import { audit } from "@/lib/audit";
 import { invalidate } from "@/lib/cache";
 import { tr } from "@/lib/t";
 import { formDataObject } from "@/lib/utils";
@@ -26,7 +27,7 @@ const ZoneSchema = z.object({
 
 async function saveZone(fd: FormData) {
   "use server";
-  await requireUser("admin");
+  const me = await requireUser("admin");
   const d = ZoneSchema.safeParse(formDataObject(fd));
   // ActionForm shows this as "⚠ …" instead of a false "✓ Saved".
   if (!d.success) return { ok: false, message: "في حقول غير صحيحة، راجعها / Some fields are invalid" };
@@ -44,6 +45,7 @@ async function saveZone(fd: FormData) {
   };
   if (id) await db.update(schema.shippingZones).set(values).where(eq(schema.shippingZones.id, Number(id)));
   else await db.insert(schema.shippingZones).values(values);
+  audit(id ? "admin.zone.updated" : "admin.zone.created", { by: me.email, zoneId: id ?? null, name: values.nameEn, price: values.price, freeFrom: values.freeShippingThreshold, active: values.isActive });
   invalidate("zones");
   revalidatePath("/[locale]/admin/(panel)/shipping", "page");
 }

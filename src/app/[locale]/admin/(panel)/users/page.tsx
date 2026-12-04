@@ -6,6 +6,7 @@ import { z } from "zod";
 import { db, schema } from "@/db";
 import { hashPassword, requirePageUser, requireUser } from "@/lib/auth";
 import { revokeUserSessions } from "@/lib/admin-session";
+import { audit } from "@/lib/audit";
 import { tr } from "@/lib/t";
 import { formatDate, formDataObject } from "@/lib/utils";
 import { ActionForm } from "@/components/form";
@@ -21,13 +22,14 @@ const NewUser = z.object({
 
 async function addUser(fd: FormData) {
   "use server";
-  await requireUser("owner");
+  const me = await requireUser("owner");
   const locale = fd.get("locale") === "en" ? "en" : "ar";
   const d = NewUser.safeParse(formDataObject(fd));
   if (!d.success) redirect(`/${locale}/admin/users?error=invalid`);
   const exists = await db.query.users.findFirst({ where: eq(schema.users.email, d.data.email) });
   if (exists) redirect(`/${locale}/admin/users?error=exists`);
   await db.insert(schema.users).values({ name: d.data.name, email: d.data.email, role: d.data.role, passwordHash: await hashPassword(d.data.password) });
+  audit("admin.user.created", { by: me.email, email: d.data.email, role: d.data.role });
   revalidatePath("/[locale]/admin/(panel)/users", "page");
   redirect(`/${locale}/admin/users?saved=1`);
 }
@@ -50,6 +52,7 @@ async function updateUser(fd: FormData) {
   await db.update(schema.users).set(patch).where(eq(schema.users.id, id));
   // New password: the old one's sessions end on every device.
   if (patch.passwordHash) await revokeUserSessions(id);
+  audit("admin.user.updated", { by: me.email, userId: id, role: patch.role, active: patch.isActive, passwordChanged: !!patch.passwordHash });
   revalidatePath("/[locale]/admin/(panel)/users", "page");
   redirect(`/${locale}/admin/users?saved=1`);
 }

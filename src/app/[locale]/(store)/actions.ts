@@ -28,8 +28,10 @@ async function limited(bucket: string, max: number, windowMs: number) {
 /* ───────────── Search ───────────── */
 
 export async function searchSuggest(q: string) {
-  const term = q.trim().slice(0, 60);
+  const term = String(q ?? "").trim().slice(0, 60);
   if (term.length < 2) return [];
+  // Public DB query on every keystroke: generous per-IP limit (many phones share one IP).
+  if (await limited("search", 120, 60_000)) return [];
   const p = schema.products;
   const [rows, rules] = await Promise.all([
     db
@@ -67,7 +69,9 @@ const LinesSchema = z
   )
   .max(100);
 
-export async function refreshCart(lines: { variantId: number; qty: number }[]): Promise<PricedLine[]> {
+/** null = too many requests: the browser keeps the cart as it is (checkout re-prices on the server anyway). */
+export async function refreshCart(lines: { variantId: number; qty: number }[]): Promise<PricedLine[] | null> {
+  if (await limited("cart", 120, 60_000)) return null;
   const parsed = LinesSchema.safeParse(lines);
   if (!parsed.success) return [];
   return (await priceLines(parsed.data)).lines;
@@ -157,14 +161,20 @@ export async function placeOrder(input: z.infer<typeof CheckoutSchema>): Promise
 
 /* ───────────── Back in stock ───────────── */
 
+const BackInStockSchema = z.object({ variantId: z.number().int().positive(), contact: z.string().trim().min(1).max(160) });
+
 export async function requestBackInStock(variantId: number, contact: string): Promise<{ ok: boolean }> {
   if (await limited("bis", 10, 60_000)) return { ok: false };
-  const c = contact.trim().slice(0, 160);
+  const parsed = BackInStockSchema.safeParse({ variantId, contact });
+  if (!parsed.success) return { ok: false };
+  const c = parsed.data.contact;
   const phone = normalizePhone(c);
   const email = !phone && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c) ? c : null;
   if (!phone && !email) return { ok: false };
   const customer = await getCurrentCustomer();
-  await db.insert(schema.backInStockRequests).values({ variantId, phone, email, customerId: customer?.id ?? null });
+  const variant = await db.query.productVariants.findFirst({ where: eq(schema.productVariants.id, parsed.data.variantId), columns: { id: true } });
+  if (!variant) return { ok: false };
+  await db.insert(schema.backInStockRequests).values({ variantId: variant.id, phone, email, customerId: customer?.id ?? null });
   return { ok: true };
 }
 
@@ -227,7 +237,7 @@ export async function loginCustomer(_prev: ActionState, fd: FormData): Promise<A
   const password = String(fd.get("password") ?? "");
   const locale = fd.get("locale") === "en" ? "en" : "ar";
   // Per-account limit (10 / 15 min, any IP) + same timing with or without an account: src/lib/login-guard.ts.
-  const r = await checkCustomerLogin(normalizePhone(login), login, password);
+  const r = await checkCustomerLogin(normalizePhone(login), login, password, await clientIp());
   if (!r.ok) return { ok: false, message: r.error };
   await db.update(schema.customers).set({ lastLoginAt: new Date() }).where(eq(schema.customers.id, r.customerId));
   await createCustomerSession(r.customerId);

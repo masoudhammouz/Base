@@ -58,10 +58,19 @@ export async function updateOrderMeta(fd: FormData) {
   back(fd, id, "?saved=1");
 }
 
+const OrderItemsSchema = z.object({
+  orderId: z.number().int().positive(),
+  // qty above 99 is clamped to 99 by updateOrderItems (as before); zod only refuses junk.
+  items: z.array(z.object({ variantId: z.number().int().positive(), qty: z.number().int().min(1).max(9999) })).min(1).max(100),
+  locale: z.string().max(5),
+});
+
 export async function saveOrderItems(orderId: number, items: { variantId: number; qty: number }[], locale: string) {
   const user = await requireUser("staff");
+  const parsed = OrderItemsSchema.safeParse({ orderId, items, locale });
+  if (!parsed.success) return { error: "failed" as const };
   try {
-    await updateOrderItems(orderId, items, user.id);
+    await updateOrderItems(parsed.data.orderId, parsed.data.items, user.id);
   } catch (e) {
     if (e instanceof OrderSentToBostaError) return { error: "bosta" as const };
     if (e instanceof OrderError) return { error: e.code };

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db, schema } from "@/db";
 import { AuthError, requireUser } from "@/lib/auth";
+import { audit } from "@/lib/audit";
 import { invalidate } from "@/lib/cache";
 import { FONTS, normalizeHomeSections, RADII, THEME_MODES } from "@/lib/theme";
 import { normalizeCustomOptions } from "@/lib/custom-options";
@@ -118,8 +119,9 @@ const SettingsSchema = z.object({
 });
 
 export async function saveSettings(_prev: SettingsState, formData: FormData): Promise<SettingsState> {
+  let me: Awaited<ReturnType<typeof requireUser>>;
   try {
-    await requireUser("admin");
+    me = await requireUser("admin");
   } catch (e) {
     if (e instanceof AuthError) return { ok: false, error: "forbidden" };
     throw e;
@@ -159,6 +161,8 @@ export async function saveSettings(_prev: SettingsState, formData: FormData): Pr
   // Store name, colors and contact info appear on every page.
   invalidate("settings");
   revalidatePath("/", "layout");
+  // Which settings changed is not listed (values may include contact details); who and when is.
+  audit("admin.settings.saved", { by: me.email });
   return { ok: true, at: Date.now() };
 }
 

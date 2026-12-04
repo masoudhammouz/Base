@@ -5,6 +5,7 @@ import { setRequestLocale } from "next-intl/server";
 import { z } from "zod";
 import { db, schema } from "@/db";
 import { requirePageUser, requireUser } from "@/lib/auth";
+import { audit } from "@/lib/audit";
 import { tr } from "@/lib/t";
 import { formatDate, formDataObject } from "@/lib/utils";
 import { ActionForm } from "@/components/form";
@@ -32,7 +33,7 @@ const CouponSchema = z.object({
 
 async function saveCoupon(fd: FormData) {
   "use server";
-  await requireUser("admin");
+  const me = await requireUser("admin");
   const d = CouponSchema.safeParse(formDataObject(fd));
   const locale = fd.get("locale") === "en" ? "en" : "ar";
   if (!d.success) redirect(`/${locale}/admin/coupons?error=invalid`);
@@ -54,6 +55,7 @@ async function saveCoupon(fd: FormData) {
   if (clash && String(clash.id) !== v.id) redirect(`/${locale}/admin/coupons?error=exists`);
   if (v.id) await db.update(schema.coupons).set(values).where(eq(schema.coupons.id, Number(v.id)));
   else await db.insert(schema.coupons).values(values);
+  audit(v.id ? "admin.coupon.updated" : "admin.coupon.created", { by: me.email, code: values.code, type: values.type, value: values.value, maxUses: values.maxUses, maxUsesPerPhone: values.maxUsesPerPhone, active: values.isActive });
   revalidatePath("/[locale]/admin/(panel)/coupons", "page");
   redirect(`/${locale}/admin/coupons`);
 }

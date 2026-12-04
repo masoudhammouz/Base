@@ -81,6 +81,27 @@ async function main() {
       const ratio = avg(unknown) / avg(known);
       assert.ok(ratio > 0.5 && ratio < 2, `unknown/known time ratio ${ratio.toFixed(2)}`);
       pass(`customer: unknown email → same "invalid" answer, time ratio unknown/known = ${ratio.toFixed(2)} (bcrypt runs for both)`);
+
+      // 7) Logs (fix 7): failed logins are logged with who/where, never the password; customer contacts masked.
+      const SECRET = "Typed-Secret-Pass-777";
+      const lines: string[] = [];
+      const [warn, info] = [console.warn, console.info];
+      console.warn = console.info = (l: string) => lines.push(String(l));
+      try {
+        await checkAdminLogin(`${run}-nobody@example.test`, SECRET, ip(77));
+        await checkAdminLogin(emailB, GOOD, ip(78));
+        await checkCustomerLogin(null, custEmail, SECRET, ip(79));
+      } finally {
+        console.warn = warn;
+        console.info = info;
+      }
+      const all = lines.join("\n");
+      assert.match(all, /"event":"admin\.login\.failed".*"reason":"unknown_email"/);
+      assert.match(all, /"event":"admin\.login\.ok"/);
+      assert.match(all, /"event":"customer\.login\.failed".*"account":"s\*\*\*@example\.test"/);
+      assert.ok(!all.includes(SECRET) && !all.includes(GOOD), "a password reached the logs");
+      assert.ok(!all.includes(custEmail), "customer email not masked");
+      pass("logs: failed/ok logins are logged (event, email/masked account, IP); no password, customer email masked");
     },
     async () => {
       await db.delete(schema.users).where(inArray(schema.users.email, [emailA, emailB]));

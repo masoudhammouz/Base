@@ -30,6 +30,11 @@ export function useFreshCart() {
     }
     (async () => {
       const fresh = await refreshCart(cart.items.map((i) => ({ variantId: i.variantId, qty: i.qty })));
+      if (!fresh) {
+        // Too many requests: keep the cart as it is (prices are checked again when ordering).
+        setChecked(true);
+        return;
+      }
       const byId = new Map(fresh.map((f) => [f.variantId, f]));
       const msgs: string[] = [];
       const next: CartItem[] = [];
