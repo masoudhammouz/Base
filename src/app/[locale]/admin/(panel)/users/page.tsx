@@ -5,6 +5,7 @@ import { setRequestLocale } from "next-intl/server";
 import { z } from "zod";
 import { db, schema } from "@/db";
 import { hashPassword, requirePageUser, requireUser } from "@/lib/auth";
+import { revokeUserSessions } from "@/lib/admin-session";
 import { tr } from "@/lib/t";
 import { formatDate, formDataObject } from "@/lib/utils";
 import { ActionForm } from "@/components/form";
@@ -47,6 +48,8 @@ async function updateUser(fd: FormData) {
     patch.passwordHash = await hashPassword(pw);
   }
   await db.update(schema.users).set(patch).where(eq(schema.users.id, id));
+  // New password: the old one's sessions end on every device.
+  if (patch.passwordHash) await revokeUserSessions(id);
   revalidatePath("/[locale]/admin/(panel)/users", "page");
   redirect(`/${locale}/admin/users?saved=1`);
 }

@@ -30,7 +30,7 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
   const user = r.user;
 
   await db.update(schema.users).set({ lastLoginAt: new Date() }).where(eq(schema.users.id, user.id));
-  await createSession({ id: user.id, role: user.role });
+  await createSession({ id: user.id, role: user.role, sessionVersion: user.sessionVersion });
 
   // Only allow redirects back into this store's admin area.
   const safeNext = next && /^\/(ar|en)\/admin(\/[\w\-/]*)?$/.test(next) ? next : `/${locale}/admin`;

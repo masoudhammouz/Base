@@ -172,6 +172,8 @@ export const users = pgTable("users", {
   role: userRole("role").notNull().default("staff"),
   isActive: boolean("is_active").notNull().default(true),
   lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
+  /** Bumped on logout / password change: session cookies signed with an older value stop working. */
+  sessionVersion: integer("session_version").notNull().default(0),
   ...timestamps,
 });
 
@@ -450,6 +452,8 @@ export const customers = pgTable("customers", {
   blockReason: text("block_reason"),
   notes: text("notes"),
   lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
+  /** Bumped on logout / password change: session cookies signed with an older value stop working. */
+  sessionVersion: integer("session_version").notNull().default(0),
   ...timestamps,
 });
 

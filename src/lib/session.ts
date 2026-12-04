@@ -7,7 +7,8 @@ import { jwtVerify, SignJWT } from "jose";
 export const SESSION_COOKIE = "admin_session";
 export const SESSION_MAX_AGE = 60 * 60 * 24 * 7; // 7 days
 
-export type SessionPayload = { uid: string; role: "owner" | "admin" | "staff" };
+/** sv = the user's session_version when signed (cookies from before it existed count as 0). */
+export type SessionPayload = { uid: string; role: "owner" | "admin" | "staff"; sv: number };
 
 /** AUTH_SECRET, checked: every signature (admin and customer sessions, order links) needs it. */
 export function authSecret(): string {
@@ -32,7 +33,8 @@ export async function verifySession(token: string | undefined): Promise<SessionP
   if (!token) return null;
   try {
     const { payload } = await jwtVerify(token, key(), { algorithms: ["HS256"] });
-    return { uid: String(payload.uid), role: payload.role as SessionPayload["role"] };
+    const sv = Number(payload.sv ?? 0);
+    return { uid: String(payload.uid), role: payload.role as SessionPayload["role"], sv: Number.isInteger(sv) ? sv : -1 };
   } catch {
     return null;
   }

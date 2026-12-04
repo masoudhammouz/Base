@@ -2,10 +2,9 @@ import "server-only";
 import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { eq } from "drizzle-orm";
 import bcrypt from "bcryptjs";
-import { db, schema } from "@/db";
 import { SESSION_COOKIE, SESSION_MAX_AGE, signSession, verifySession } from "./session";
+import { revokeUserSessions, sessionUser } from "./admin-session";
 
 export type Role = "owner" | "admin" | "staff";
 
@@ -17,8 +16,8 @@ export async function verifyPassword(password: string, hash: string) {
   return bcrypt.compare(password, hash);
 }
 
-export async function createSession(user: { id: string; role: Role }) {
-  const token = await signSession({ uid: user.id, role: user.role });
+export async function createSession(user: { id: string; role: Role; sessionVersion: number }) {
+  const token = await signSession({ uid: user.id, role: user.role, sv: user.sessionVersion });
   (await cookies()).set(SESSION_COOKIE, token, {
     httpOnly: true,
     // Secure cookies only work over https; local `npm start` runs on http.
@@ -29,22 +28,16 @@ export async function createSession(user: { id: string; role: Role }) {
   });
 }
 
+/** Logout: ends this user's sessions on every device (session_version + 1), then drops the cookie. */
 export async function destroySession() {
-  (await cookies()).delete(SESSION_COOKIE);
+  const jar = await cookies();
+  const user = await sessionUser(await verifySession(jar.get(SESSION_COOKIE)?.value));
+  if (user) await revokeUserSessions(user.id);
+  jar.delete(SESSION_COOKIE);
 }
 
-/** The logged-in admin user, re-checked against the DB (disabled users are kicked out). */
-export const getCurrentUser = cache(async () => {
-  const session = await verifySession((await cookies()).get(SESSION_COOKIE)?.value);
-  if (!session || !UUID.test(session.uid)) return null;
-  const user = await db.query.users.findFirst({
-    where: eq(schema.users.id, session.uid),
-    columns: { id: true, name: true, email: true, role: true, isActive: true },
-  });
-  return user?.isActive ? user : null;
-});
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** The logged-in admin user, re-checked against the DB (disabled users and revoked sessions are kicked out). */
+export const getCurrentUser = cache(async () => sessionUser(await verifySession((await cookies()).get(SESSION_COOKIE)?.value)));
 
 const rank: Record<Role, number> = { staff: 1, admin: 2, owner: 3 };
 
