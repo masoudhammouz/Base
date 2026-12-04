@@ -122,23 +122,28 @@ async function main() {
     ]);
   }
 
-  console.log("→ Owner account…");
-  const email = env("SETUP_ADMIN_EMAIL").toLowerCase().trim();
-  const found = await db.query.users.findFirst({ where: eq(schema.users.email, email) });
-  if (found) {
-    console.log(`  ${email} already exists — skipped.`);
+  if (!process.env.SETUP_ADMIN_EMAIL?.trim() || !process.env.SETUP_ADMIN_PASSWORD) {
+    // Not needed once the owner exists (and the password should be removed from .env after the first run).
+    console.log("→ Owner account: skipped, SETUP_ADMIN_* not set");
   } else {
-    const password = env("SETUP_ADMIN_PASSWORD");
-    if (password.length < 8 || password === "change-me-now") {
-      throw new Error("Set a real SETUP_ADMIN_PASSWORD (8+ chars) in .env");
+    console.log("→ Owner account…");
+    const email = env("SETUP_ADMIN_EMAIL").toLowerCase().trim();
+    const found = await db.query.users.findFirst({ where: eq(schema.users.email, email) });
+    if (found) {
+      console.log(`  ${email} already exists — skipped.`);
+    } else {
+      const password = env("SETUP_ADMIN_PASSWORD");
+      if (password.length < 8 || password === "change-me-now") {
+        throw new Error("Set a real SETUP_ADMIN_PASSWORD (8+ chars) in .env");
+      }
+      await db.insert(schema.users).values({
+        name: env("SETUP_ADMIN_NAME", "Owner"),
+        email,
+        passwordHash: await bcrypt.hash(password, 12),
+        role: "owner",
+      });
+      console.log(`  Created owner ${email}. Remove SETUP_ADMIN_PASSWORD from .env now.`);
     }
-    await db.insert(schema.users).values({
-      name: env("SETUP_ADMIN_NAME", "Owner"),
-      email,
-      passwordHash: await bcrypt.hash(password, 12),
-      role: "owner",
-    });
-    console.log(`  Created owner ${email}. Remove SETUP_ADMIN_PASSWORD from .env now.`);
   }
 
   await pool.end();
