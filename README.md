@@ -11,7 +11,7 @@ Next.js 16 (App Router, Server Actions) · TypeScript · PostgreSQL (Neon) + Dri
 npm install
 cp .env.example .env        # DATABASE_URL, AUTH_SECRET, حساب الأدمن، (اختياري) Cloudinary
 npm run setup               # جداول + إعدادات + مقاسات وألوان + مناطق التوصيل + صفحات + حساب المالك
-npm run seed:demo           # (اختياري) منتجات تجريبية للتجربة + كوبون WELCOME10
+ALLOW_SEED=1 npm run seed:demo   # (اختياري، قاعدة تجريبية بس) منتجات تجريبية + كوبون WELCOME10 — PowerShell: $env:ALLOW_SEED=1; npm run seed:demo
 npm run dev                 # المتجر: http://localhost:3000/ar  — الأدمن: /ar/admin
 ```
 بعد التحديثات: `npm run setup` مرة ثانية بيطبّق أي migrations جديدة (آمن تعيده).
@@ -32,7 +32,7 @@ npm run dev                 # المتجر: http://localhost:3000/ar  — الأ
 |---|---|
 | `npm run dev` / `build` / `start` | Next.js |
 | `npm run setup` | Migrate + seed defaults + owner (safe to re-run) |
-| `npm run seed:demo` | Demo catalog for testing |
+| `ALLOW_SEED=1 npm run seed:demo` | Demo catalog for testing (dev/test DB only; refuses without `ALLOW_SEED=1` on the command line, `.env` doesn't count) |
 | `npm run db:generate` | New migration after editing `src/db/schema.ts` |
 | `npm run db:studio` | Browse the database |
 | `npm run typecheck` / `lint` | Checks |

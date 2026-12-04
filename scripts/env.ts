@@ -5,6 +5,9 @@
  */
 import { config } from "dotenv";
 
+/** The environment as given on the command line, before .env files are loaded (for safety switches like ALLOW_SEED). */
+export const shellEnv: Readonly<Record<string, string | undefined>> = { ...process.env };
+
 config({ path: [".env.local", ".env"], quiet: true });
 
 /**

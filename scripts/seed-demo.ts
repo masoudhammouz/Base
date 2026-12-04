@@ -4,12 +4,24 @@
  * Adds 2 categories (with size charts), 4 products with sizes/colors/stock
  * and placeholder images, a banner and a coupon (WELCOME10).
  * Delete them later from the admin panel.
+ *
+ * Writes test data, so it refuses to run unless ALLOW_SEED=1 is set on the
+ * command line (never against a live store's database). ALLOW_SEED in .env
+ * files is ignored on purpose:
+ *   ALLOW_SEED=1 npm run seed:demo                 (bash)
+ *   $env:ALLOW_SEED=1; npm run seed:demo           (PowerShell)
  */
-import "./env";
+import { databaseHost, shellEnv } from "./env";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { eq } from "drizzle-orm";
 import { Pool } from "pg";
 import * as schema from "../src/db/schema";
+
+// Checked before the pool is created: no connection is opened when refused.
+if (shellEnv.ALLOW_SEED !== "1") {
+  console.error(`Refused: seed:demo writes demo data to ${databaseHost()}. Set ALLOW_SEED=1 on the command line (not in .env) only for a dev/test database.`);
+  process.exit(1);
+}
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 const db = drizzle(pool, { schema });
