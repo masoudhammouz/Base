@@ -163,7 +163,8 @@ export function CartView({ zones, currency }: { zones: Zone[]; currency: string 
           )}
         </dl>
         <Link href={zoneId ? `/checkout?zone=${zoneId}` : "/checkout"} className="btn-primary w-full py-3 text-base">
-          {t("إتمام الطلب", "Checkout")}
+          {t("متابعة لبيانات التوصيل", "Continue to delivery details")}
+          <span aria-hidden="true">{t("←", "→")}</span>
         </Link>
         <p className="text-center text-xs text-neutral-500">💵 {t("الدفع عند الاستلام", "Cash on delivery")}</p>
       </aside>
