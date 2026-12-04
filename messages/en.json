@@ -31,7 +31,7 @@
       "password": "Password",
       "submit": "Log in",
       "invalid": "Wrong email or password",
-      "tooMany": "Too many attempts, wait a minute and try again"
+      "tooMany": "Too many attempts, try again later"
     },
     "dashboard": {
       "title": "Dashboard",

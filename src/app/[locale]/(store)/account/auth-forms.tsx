@@ -27,7 +27,7 @@ export function LoginForm() {
       </label>
       {state && !state.ok && (
         <p role="alert" className="text-sm text-red-600">
-          {state.message === "rate" ? t("محاولات كثيرة، استنى دقيقة", "Too many attempts, wait a minute") : t("المعلومات غير صحيحة", "Wrong login details")}
+          {state.message === "rate" ? t("محاولات كثيرة، جرّب بعد شوي", "Too many attempts, try again later") : t("المعلومات غير صحيحة", "Wrong login details")}
         </p>
       )}
       <SubmitButton className="w-full">{t("دخول", "Log in")}</SubmitButton>
@@ -47,7 +47,7 @@ export function RegisterForm() {
     if (!e) return null;
     return (
       <span className="text-xs text-red-600">
-        {e === "taken" ? t("مسجّل من قبل — سجّل دخول", "Already registered — log in") : k === "phone" ? phoneError(t) : t("قيمة غير صحيحة", "Invalid value")}
+        {k === "phone" ? phoneError(t) : t("قيمة غير صحيحة", "Invalid value")}
       </span>
     );
   };
@@ -83,6 +83,13 @@ export function RegisterForm() {
         <input name="password" type="password" required minLength={6} autoComplete="new-password" className="input" />
         {err("password")}
       </label>
+      {state && !state.ok && state.message && (
+        <p role="alert" className="text-sm text-red-600">
+          {state.message === "exists"
+            ? t("ما قدرنا ننشئ الحساب بهالمعلومات. إذا عندك حساب، سجّل دخول.", "We couldn't create an account with these details. If you already have an account, log in.")
+            : t("محاولات كثيرة، جرّب بعد شوي", "Too many attempts, try again later")}
+        </p>
+      )}
       <SubmitButton className="w-full">{t("إنشاء الحساب", "Create account")}</SubmitButton>
     </form>
   );

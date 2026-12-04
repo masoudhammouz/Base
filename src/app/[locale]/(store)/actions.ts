@@ -7,7 +7,8 @@ import { z } from "zod";
 import { db, schema } from "@/db";
 import { q as qcol } from "@/db/qualify";
 import { createCustomerSession, destroyCustomerSession, getCurrentCustomer } from "@/lib/customer-auth";
-import { hashPassword, verifyPassword } from "@/lib/auth";
+import { hashPassword } from "@/lib/auth";
+import { checkCustomerLogin } from "@/lib/login-guard";
 import { createOrder, isBlockedBuyer, OrderError, orderToken } from "@/lib/orders";
 import { getBostaCheckoutLocations, resolveBostaCheckoutLocation } from "@/lib/bosta/checkout";
 import { evaluateCoupon, priceLines, type PricedLine } from "@/lib/pricing";
@@ -196,11 +197,12 @@ export async function registerCustomer(_prev: ActionState, fd: FormData): Promis
   const email = d.email ? d.email.toLowerCase() : null;
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, errors: { email: "invalid" } };
 
+  // Phone or email already used: one generic answer that doesn't say which (or whether) one exists.
   const existing = await db.query.customers.findFirst({ where: eq(schema.customers.phone, phone) });
-  if (existing?.passwordHash) return { ok: false, errors: { phone: "taken" } };
+  if (existing?.passwordHash) return { ok: false, message: "exists" };
   if (email) {
     const byEmail = await db.query.customers.findFirst({ where: eq(schema.customers.email, email) });
-    if (byEmail && byEmail.id !== existing?.id) return { ok: false, errors: { email: "taken" } };
+    if (byEmail && byEmail.id !== existing?.id) return { ok: false, message: "exists" };
   }
   const passwordHash = await hashPassword(d.password);
   let id: number;
@@ -224,14 +226,11 @@ export async function loginCustomer(_prev: ActionState, fd: FormData): Promise<A
   const login = String(fd.get("login") ?? "").trim();
   const password = String(fd.get("password") ?? "");
   const locale = fd.get("locale") === "en" ? "en" : "ar";
-  const phone = normalizePhone(login);
-  const c = await db.query.customers.findFirst({
-    where: phone ? eq(schema.customers.phone, phone) : eq(schema.customers.email, login.toLowerCase()),
-  });
-  const ok = c?.passwordHash ? await verifyPassword(password, c.passwordHash) : false;
-  if (!c || !ok) return { ok: false, message: "invalid" };
-  await db.update(schema.customers).set({ lastLoginAt: new Date() }).where(eq(schema.customers.id, c.id));
-  await createCustomerSession(c.id);
+  // Per-account limit (10 / 15 min, any IP) + same timing with or without an account: src/lib/login-guard.ts.
+  const r = await checkCustomerLogin(normalizePhone(login), login, password);
+  if (!r.ok) return { ok: false, message: r.error };
+  await db.update(schema.customers).set({ lastLoginAt: new Date() }).where(eq(schema.customers.id, r.customerId));
+  await createCustomerSession(r.customerId);
   redirect(safeNext(String(fd.get("next") ?? ""), locale));
 }
 
