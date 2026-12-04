@@ -1,7 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { cookies } from "next/headers";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, gte, sql } from "drizzle-orm";
 import { jwtVerify, SignJWT } from "jose";
 import { db, schema } from "@/db";
 import { authSecret } from "./session";
@@ -49,9 +49,11 @@ export async function customerForToken(token: string | undefined) {
     if (!Number.isInteger(id) || !Number.isInteger(sv)) return null;
     const c = await db.query.customers.findFirst({
       where: eq(schema.customers.id, id),
-      columns: { id: true, name: true, phone: true, email: true, passwordHash: true, sessionVersion: true },
+      columns: { id: true, name: true, accountName: true, accountLinkedAt: true, phone: true, email: true, passwordHash: true, sessionVersion: true },
     });
-    return c?.passwordHash && c.sessionVersion === sv ? { id: c.id, name: c.name, phone: c.phone, email: c.email } : null;
+    if (!c?.passwordHash || c.sessionVersion !== sv) return null;
+    // The name they registered with (a linked guest record keeps its order name for the admin).
+    return { id: c.id, name: c.accountName ?? c.name, phone: c.phone, email: c.email, linkedAt: c.accountLinkedAt };
   } catch {
     return null;
   }
@@ -74,3 +76,12 @@ export async function destroyCustomerSession() {
 }
 
 export const getCurrentCustomer = cache(async () => customerForToken((await cookies()).get(COOKIE)?.value));
+
+/**
+ * Notifications this account may see: none from before it was linked to the record
+ * (guest-time notifications belong to whoever ordered with that phone, not to whoever registered it).
+ */
+export function visibleNotifications(customer: { id: number; linkedAt?: Date | null }) {
+  const N = schema.customerNotifications;
+  return customer.linkedAt ? and(eq(N.customerId, customer.id), gte(N.createdAt, customer.linkedAt)) : eq(N.customerId, customer.id);
+}

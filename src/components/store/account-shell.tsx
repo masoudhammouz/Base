@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, isNull, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
-import { getCurrentCustomer } from "@/lib/customer-auth";
+import { getCurrentCustomer, visibleNotifications } from "@/lib/customer-auth";
 import { tr } from "@/lib/t";
 import { Link } from "@/i18n/navigation";
 import { logoutCustomer } from "@/app/[locale]/(store)/actions";
@@ -20,14 +20,14 @@ export async function AccountShell({
 }: {
   locale: string;
   active: "orders" | "addresses" | "notifications";
-  customer: { id: number; name: string };
+  customer: { id: number; name: string; linkedAt?: Date | null };
   children: React.ReactNode;
 }) {
   const t = tr(locale);
   const [{ unread }] = await db
     .select({ unread: sql<number>`count(*)::int` })
     .from(schema.customerNotifications)
-    .where(and(eq(schema.customerNotifications.customerId, customer.id), isNull(schema.customerNotifications.readAt)));
+    .where(and(visibleNotifications(customer), isNull(schema.customerNotifications.readAt)));
   const links = [
     { key: "orders", href: "/account", label: t("طلباتي", "My orders") },
     { key: "notifications", href: "/account/notifications", label: t("الإشعارات", "Notifications"), badge: unread },

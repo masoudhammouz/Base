@@ -7,6 +7,7 @@ import { tr } from "@/lib/t";
 import { pick } from "@/lib/localized";
 import { Link } from "@/i18n/navigation";
 import { AccountShell, requireCustomerPage } from "@/components/store/account-shell";
+import { visibleNotifications } from "@/lib/customer-auth";
 import { markNotificationsRead } from "../../actions";
 
 /** <title> (same words as the page / account menu); account pages aren't indexed. */
@@ -21,7 +22,7 @@ export default async function NotificationsPage({ params }: PageProps<"/[locale]
   const t = tr(locale);
   const customer = await requireCustomerPage(locale, "/account/notifications");
   const list = await db.query.customerNotifications.findMany({
-    where: eq(schema.customerNotifications.customerId, customer.id),
+    where: visibleNotifications(customer),
     orderBy: [desc(schema.customerNotifications.createdAt)],
     limit: 100,
   });

@@ -454,6 +454,13 @@ export const customers = pgTable("customers", {
   lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
   /** Bumped on logout / password change: session cookies signed with an older value stop working. */
   sessionVersion: integer("session_version").notNull().default(0),
+  /**
+   * Name typed at registration, shown to the account holder. `name` stays what the admin
+   * knows (a guest record keeps its order name: registering a phone doesn't reveal or change it).
+   */
+  accountName: varchar("account_name", { length: 160 }),
+  /** When this record got a password. Notifications from before it (guest times) are not shown in the account. Null = older accounts: all shown. */
+  accountLinkedAt: timestamp("account_linked_at", { withTimezone: true }),
   ...timestamps,
 });
 

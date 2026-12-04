@@ -6,8 +6,8 @@ import { and, desc, eq, ilike, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
 import { q as qcol } from "@/db/qualify";
-import { createCustomerSession, destroyCustomerSession, getCurrentCustomer } from "@/lib/customer-auth";
-import { hashPassword } from "@/lib/auth";
+import { createCustomerSession, destroyCustomerSession, getCurrentCustomer, visibleNotifications } from "@/lib/customer-auth";
+import { registerAccount } from "@/lib/customer-register";
 import { checkCustomerLogin } from "@/lib/login-guard";
 import { createOrder, isBlockedBuyer, OrderError, orderToken } from "@/lib/orders";
 import { getBostaCheckoutLocations, resolveBostaCheckoutLocation } from "@/lib/bosta/checkout";
@@ -208,25 +208,10 @@ export async function registerCustomer(_prev: ActionState, fd: FormData): Promis
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, errors: { email: "invalid" } };
 
   // Phone or email already used: one generic answer that doesn't say which (or whether) one exists.
-  const existing = await db.query.customers.findFirst({ where: eq(schema.customers.phone, phone) });
-  if (existing?.passwordHash) return { ok: false, message: "exists" };
-  if (email) {
-    const byEmail = await db.query.customers.findFirst({ where: eq(schema.customers.email, email) });
-    if (byEmail && byEmail.id !== existing?.id) return { ok: false, message: "exists" };
-  }
-  const passwordHash = await hashPassword(d.password);
-  let id: number;
-  if (existing) {
-    // A guest who ordered before: the phone is the same customer record (admin history),
-    // but the new account sees none of the guest orders: nobody proves they own the phone.
-    // Older guest orders left notifications on this record; drop them so they don't show.
-    await db.update(schema.customers).set({ name: d.name, email, passwordHash }).where(eq(schema.customers.id, existing.id));
-    await db.delete(schema.customerNotifications).where(eq(schema.customerNotifications.customerId, existing.id));
-    id = existing.id;
-  } else {
-    const [c] = await db.insert(schema.customers).values({ name: d.name, phone, email, passwordHash }).returning({ id: schema.customers.id });
-    id = c.id;
-  }
+  // A guest record of this phone is linked without changing or revealing it: src/lib/customer-register.ts.
+  const r = await registerAccount({ name: d.name, phone, email, password: d.password });
+  if (!r.ok) return { ok: false, message: r.message };
+  const id = r.id;
   await createCustomerSession(id);
   redirect(safeNext(d.next, d.locale));
 }
@@ -295,7 +280,7 @@ export async function markNotificationsRead(fd: FormData) {
   await db
     .update(schema.customerNotifications)
     .set({ readAt: new Date() })
-    .where(and(eq(schema.customerNotifications.customerId, c.id), sql`${schema.customerNotifications.readAt} is null`));
+    .where(and(visibleNotifications(c), sql`${schema.customerNotifications.readAt} is null`));
   redirect(`/${locale}/account/notifications`);
 }
 
