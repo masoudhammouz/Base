@@ -491,6 +491,8 @@ export const coupons = pgTable("coupons", {
   value: money("value").notNull().default("0"),
   minOrderTotal: money("min_order_total"),
   maxUses: integer("max_uses"),
+  /** Orders per phone number that may use this coupon (cancelled ones don't count). Null = unlimited. */
+  maxUsesPerPhone: integer("max_uses_per_phone"),
   usedCount: integer("used_count").notNull().default(0),
   startsAt: timestamp("starts_at", { withTimezone: true }),
   expiresAt: timestamp("expires_at", { withTimezone: true }),

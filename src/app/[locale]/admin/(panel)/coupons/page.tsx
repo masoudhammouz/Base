@@ -22,6 +22,7 @@ const CouponSchema = z.object({
   value: z.string().regex(/^\d+(\.\d{1,2})?$/).default("0"),
   minOrderTotal: z.string().refine((v) => v === "" || /^\d+(\.\d{1,2})?$/.test(v)),
   maxUses: z.string().refine((v) => v === "" || /^\d+$/.test(v)),
+  maxUsesPerPhone: z.string().refine((v) => v === "" || /^[1-9]\d{0,5}$/.test(v)),
   startsAt: z.string(),
   expiresAt: z.string(),
   isActive: z.string().optional(),
@@ -43,6 +44,7 @@ async function saveCoupon(fd: FormData) {
     value: v.type === "free_shipping" ? "0" : v.value,
     minOrderTotal: v.minOrderTotal || null,
     maxUses: v.maxUses ? Number(v.maxUses) : null,
+    maxUsesPerPhone: v.maxUsesPerPhone ? Number(v.maxUsesPerPhone) : null,
     startsAt: v.startsAt ? new Date(v.startsAt) : null,
     expiresAt: v.expiresAt ? new Date(`${v.expiresAt}T23:59:59`) : null,
     isActive: v.isActive === "on",
@@ -101,6 +103,10 @@ export default async function CouponsPage({ params, searchParams }: PageProps<"/
           <label className="space-y-1 text-sm">
             <span>{t("أقصى عدد استخدام", "Max uses")}</span>
             <input name="maxUses" defaultValue={editing?.maxUses ?? ""} inputMode="numeric" className="input" />
+          </label>
+          <label className="space-y-1 text-sm">
+            <span>{t("أقصى استخدام لكل رقم هاتف", "Max uses per phone")}</span>
+            <input name="maxUsesPerPhone" defaultValue={editing?.maxUsesPerPhone ?? ""} inputMode="numeric" placeholder={t("بلا حد", "Unlimited")} className="input" />
           </label>
           <label className="space-y-1 text-sm">
             <span>{t("يبدأ", "Starts")}</span>

@@ -148,6 +148,13 @@
       "when": 1796387575323,
       "tag": "0020_session_version",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796388050701,
+      "tag": "0021_coupon_max_uses_per_phone",
+      "breakpoints": true
     }
   ]
 }

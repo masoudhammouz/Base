@@ -1,7 +1,7 @@
 import "server-only";
 import { createHmac } from "node:crypto";
 import { after } from "next/server";
-import { and, eq, or, sql } from "drizzle-orm";
+import { and, eq, ne, or, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { invalidate } from "./cache";
 import { escapeHtml, sendEmail } from "./email";
@@ -127,6 +127,7 @@ export async function createOrder(input: CreateOrderInput) {
   let discount = Math.max(0, Math.min(subtotal, input.extraDiscount ?? 0));
   let couponId: number | null = null;
   let couponCode: string | null = null;
+  let couponPerPhone: number | null = null;
   let couponDiscount = 0;
   let freeShipping = false;
   if (input.couponCode?.trim()) {
@@ -136,6 +137,7 @@ export async function createOrder(input: CreateOrderInput) {
     discount = Math.min(subtotal, discount + c.discount);
     couponId = c.coupon.id;
     couponCode = c.coupon.code;
+    couponPerPhone = c.coupon.maxUsesPerPhone;
     freeShipping = c.freeShipping;
   }
   const fee = shippingFee(zone, subtotal - discount, freeShipping);
@@ -174,6 +176,16 @@ export async function createOrder(input: CreateOrderInput) {
           .returning({ id: schema.customers.id });
         customerId = c.id;
       }
+    }
+
+    if (couponId && couponPerPhone) {
+      // Per-phone limit, under the same per-phone lock as above (taken again here for manual orders).
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`order-phone:${phone}`}))`);
+      const [{ n }] = await tx
+        .select({ n: sql<number>`count(*)::int` })
+        .from(schema.orders)
+        .where(and(eq(schema.orders.couponId, couponId), eq(schema.orders.phone, phone), ne(schema.orders.status, "cancelled")));
+      if (n >= couponPerPhone) throw new OrderError("coupon", "used_up");
     }
 
     if (couponId) {
