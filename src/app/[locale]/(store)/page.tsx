@@ -5,6 +5,7 @@ import { normalizeHomeSections } from "@/lib/theme";
 import { resolveCountdown, resolveHero } from "@/lib/home-content";
 import { getActiveBanners, getCategoryTree, getShippingZones, listProducts, type CategoryNode } from "@/lib/catalog";
 import { getSettings, getShareSettings, toPublicSettings } from "@/lib/settings";
+import { getHomeSaleCampaign } from "@/lib/sale-campaign";
 import { shareMeta, storeShare } from "@/lib/share-meta";
 import { pick } from "@/lib/localized";
 import { toCardData, toZoneInfo } from "@/core/slot-data";
@@ -24,7 +25,7 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
   setRequestLocale(locale);
   const s = await getSettings();
   const pickedIds = s.featuredProductIds ?? [];
-  const [banners, tree, featuredFlag, picked, latest, best, zones] = await Promise.all([
+  const [banners, tree, featuredFlag, picked, latest, best, zones, saleCampaign] = await Promise.all([
     getActiveBanners(),
     getCategoryTree(),
     pickedIds.length ? Promise.resolve(null) : listProducts({ featured: true, perPage: 8 }),
@@ -33,6 +34,7 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
     listProducts({ sort: "new", perPage: 8 }),
     listProducts({ sort: "best", perPage: 8, inStock: true }),
     getShippingZones(),
+    getHomeSaleCampaign(locale),
   ]);
   const card = (items: Parameters<typeof toCardData>[0][]) => items.map((p) => toCardData(p, locale, s.currencyCode, s.lowStockThreshold));
   const featuredItems = picked?.items.length ? picked.items : (featuredFlag ?? (await listProducts({ featured: true, perPage: 8 }))).items;
@@ -77,6 +79,7 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
       minDeliveryFee={zones.length ? Math.min(...zones.map((z) => Number(z.price))) : null}
       zones={toZoneInfo(zones, locale)}
       exchangeDays={s.exchangeDays}
+      saleCampaign={saleCampaign}
       extra={<HomeExtra locale={locale} />}
     />
   );

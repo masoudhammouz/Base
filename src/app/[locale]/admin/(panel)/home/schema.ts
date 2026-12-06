@@ -52,9 +52,32 @@ export const HomeSchema = z.object({
   countdownEndsAt: z.string().trim().max(40).default(""),
   countdownLink: link,
   countdownImage: link,
+  saleEnabled: z
+    .string()
+    .optional()
+    .transform((v) => v === "on" || v === "true" || v === "1"),
+  saleNameAr: text(60),
+  saleNameEn: text(60),
+  saleNameHe: text(60),
+  saleSubtitleAr: text(120),
+  saleSubtitleEn: text(120),
+  saleSubtitleHe: text(120),
 });
 
 export class HomeInputError extends Error {}
+
+/** Parsed form → sale_campaign columns (empty text → null = default name / no subtitle). */
+export function toSaleCampaignValues(d: z.infer<typeof HomeSchema>) {
+  return {
+    enabled: d.saleEnabled,
+    nameAr: d.saleNameAr || null,
+    nameEn: d.saleNameEn || null,
+    nameHe: d.saleNameHe || null,
+    subtitleAr: d.saleSubtitleAr || null,
+    subtitleEn: d.saleSubtitleEn || null,
+    subtitleHe: d.saleSubtitleHe || null,
+  };
+}
 
 /** Parsed form → settings columns. Throws HomeInputError on a bad date. */
 export function toHomeValues(d: z.infer<typeof HomeSchema>) {

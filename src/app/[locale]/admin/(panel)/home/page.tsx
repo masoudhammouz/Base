@@ -3,6 +3,7 @@ import { setRequestLocale } from "next-intl/server";
 import { db, schema } from "@/db";
 import { requirePageUser } from "@/lib/auth";
 import { getSettings } from "@/lib/settings";
+import { getSaleCampaignSettings } from "@/lib/sale-campaign";
 import { cloudinaryConfigured } from "@/lib/cloudinary";
 import { toLocalInput } from "@/lib/tz";
 import { tr } from "@/lib/t";
@@ -20,8 +21,9 @@ export default async function HomeContentPage({ params }: PageProps<"/[locale]/a
   await requirePageUser(locale, "admin");
   const t = tr(locale);
 
-  const [s, products, categories] = await Promise.all([
+  const [s, sale, products, categories] = await Promise.all([
     getSettings(),
+    getSaleCampaignSettings(),
     db
       .select({ id: schema.products.id, nameAr: schema.products.nameAr, nameEn: schema.products.nameEn, status: schema.products.status })
       .from(schema.products)
@@ -65,6 +67,7 @@ export default async function HomeContentPage({ params }: PageProps<"/[locale]/a
           featuredCategoryIds: s.featuredCategoryIds ?? [],
           countdown: { ...(s.countdown ?? {}), endsAt: toLocalInput(s.countdown?.endsAt || null) },
         }}
+        sale={sale}
         products={products}
         categories={categories}
       />

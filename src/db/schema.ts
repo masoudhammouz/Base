@@ -162,6 +162,24 @@ export const shareSettings = pgTable("share_settings", {
   updatedAt: timestamps.updatedAt,
 }, (t) => [check("share_settings_single_row", sql`${t.id} = 1`)]);
 
+/**
+ * Home sale campaign (admin → Home page), single row: sale badge/price on the home
+ * category cards + the campaign banner. A side table like share_settings, so the store
+ * keeps working before the migration (src/lib/sale-campaign.ts falls back to the defaults).
+ * Empty name → the default ("عروض" / "Sale" / "מבצע"); empty subtitle → hidden.
+ */
+export const saleCampaign = pgTable("sale_campaign", {
+  id: integer("id").primaryKey().default(1),
+  enabled: boolean("enabled").notNull().default(true),
+  nameAr: varchar("name_ar", { length: 60 }),
+  nameEn: varchar("name_en", { length: 60 }),
+  nameHe: varchar("name_he", { length: 60 }),
+  subtitleAr: varchar("subtitle_ar", { length: 120 }),
+  subtitleEn: varchar("subtitle_en", { length: 120 }),
+  subtitleHe: varchar("subtitle_he", { length: 120 }),
+  updatedAt: timestamps.updatedAt,
+}, (t) => [check("sale_campaign_single_row", sql`${t.id} = 1`)]);
+
 /* ───────────────────────── Admin users ───────────────────────── */
 
 export const users = pgTable("users", {

@@ -4,6 +4,7 @@ import { useActionState, useMemo, useState, type ReactNode } from "react";
 import { useLocale } from "next-intl";
 import { useT } from "@/lib/use-t";
 import type { Announcement, CountdownContent, HeroContent } from "@/lib/home-content";
+import type { SaleCampaignSettings } from "@/lib/sale-campaign";
 import { MAX_ANNOUNCEMENTS, MAX_FEATURED_CATEGORIES, MAX_FEATURED_PRODUCTS } from "@/lib/home-content";
 import { Field } from "@/components/ui";
 import { FieldError, FormMessage, SubmitButton } from "@/components/form";
@@ -15,6 +16,7 @@ type CategoryOpt = { id: number; nameAr: string; nameEn: string; parentId: numbe
 
 export function HomeForm({
   initial,
+  sale,
   products,
   categories,
   canUpload,
@@ -27,6 +29,7 @@ export function HomeForm({
     featuredCategoryIds: number[];
     countdown: Partial<CountdownContent>;
   };
+  sale: SaleCampaignSettings;
   products: ProductOpt[];
   categories: CategoryOpt[];
   canUpload: boolean;
@@ -163,6 +166,39 @@ export function HomeForm({
         <Field label={t("الصورة", "Image")} className="md:col-span-2">
           <ImageInput name="countdownImage" defaultValue={c.image} folder="home" canUpload={canUpload} />
           <FieldError state={state} name="countdownImage" />
+        </Field>
+      </Card>
+
+      {/* ───── Sale campaign ───── */}
+      <Card
+        title={t("العروض على بطاقات الأقسام", "Sale on category cards")}
+        hint={t(
+          "لما يكون في منتجات عليها عرض، بطاقات الأقسام (النسخ) بالرئيسية بتطلع شارة الخصم وأقل سعر، وفوقها شريط بيودّي لصفحة العروض. بيختفي لحاله لما ما يكون في عروض.",
+          "When products are on sale, the home category (version) cards show the discount badge and the lowest price, with a banner above them linking to the sale page. Hidden by itself when nothing is on sale.",
+        )}
+      >
+        <label className="flex items-center gap-2 text-sm md:col-span-2">
+          <input type="checkbox" name="saleEnabled" defaultChecked={sale.enabled} className="size-4" />
+          {t("إظهار العروض على بطاقات النسخ", "Show sale on version cards")}
+        </label>
+        <Field label={t("اسم الحملة (عربي)", "Campaign name (Arabic)")} hint={t("فاضي = «عروض»", "Empty = “عروض”")}>
+          <input name="saleNameAr" defaultValue={sale.nameAr ?? ""} dir="rtl" maxLength={60} className="input" />
+        </Field>
+        <Field label={t("اسم الحملة (إنجليزي)", "Campaign name (English)")} hint={t("فاضي = «Sale»", "Empty = “Sale”")}>
+          <input name="saleNameEn" defaultValue={sale.nameEn ?? ""} dir="ltr" maxLength={60} className="input" />
+        </Field>
+        <Field label={t("اسم الحملة (عبري)", "Campaign name (Hebrew)")} hint={t("فاضي = «מבצע»", "Empty = “מבצע”")}>
+          <input name="saleNameHe" defaultValue={sale.nameHe ?? ""} dir="rtl" maxLength={60} className="input" />
+        </Field>
+        <div className="hidden md:block" />
+        <Field label={t("نص قصير (عربي، اختياري)", "Subtitle (Arabic, optional)")}>
+          <input name="saleSubtitleAr" defaultValue={sale.subtitleAr ?? ""} dir="rtl" maxLength={120} className="input" />
+        </Field>
+        <Field label={t("نص قصير (إنجليزي، اختياري)", "Subtitle (English, optional)")}>
+          <input name="saleSubtitleEn" defaultValue={sale.subtitleEn ?? ""} dir="ltr" maxLength={120} className="input" />
+        </Field>
+        <Field label={t("نص قصير (عبري، اختياري)", "Subtitle (Hebrew, optional)")}>
+          <input name="saleSubtitleHe" defaultValue={sale.subtitleHe ?? ""} dir="rtl" maxLength={120} className="input" />
         </Field>
       </Card>
 

@@ -208,6 +208,34 @@ export type HomeCategory = {
   productCount: number;
 };
 
+/** Sale on one home category card (its products + those of its active sub-categories, like productCount). */
+export type CategorySale = {
+  /** Lowest price after the running sale (what "from" shows). */
+  salePrice: number;
+  /** Regular price of that same product (struck through). */
+  regularPrice: number;
+  /** Biggest discount in the category, whole percent rounded down. */
+  maxDiscount: number;
+  /** True when the products on sale have different discounts ("Up to -X%"). */
+  mixed: boolean;
+  /** Ready badge text: "-37%" or "Up to -58%" (localized). */
+  badge: string;
+  /** Products on sale in the category. */
+  count: number;
+};
+
+/** Admin → Home page → Sale campaign, resolved. null = switched off or nothing on sale. */
+export type HomeSaleCampaign = {
+  /** Campaign name (the admin's, else "عروض" / "Sale" / "מבצע"). */
+  name: string;
+  /** Short subtitle, "" = hide it. */
+  subtitle: string;
+  /** The sale page (use with the locale-aware Link). */
+  href: "/sale";
+  /** Keyed by category id; categories without a product on sale are absent. */
+  categories: Record<number, CategorySale>;
+};
+
 export type HomePageProps = {
   locale: Locale;
   settings: StoreSettings;
@@ -240,6 +268,8 @@ export type HomePageProps = {
   zones: ShippingZoneInfo[];
   /** Days after delivery during which an exchange can be requested (settings). */
   exchangeDays: number;
+  /** Sale badge/price for category cards + campaign banner. null = off, or no product on sale. */
+  saleCampaign: HomeSaleCampaign | null;
   /** `src/custom/home-extra.tsx`, already rendered. Place it wherever you like. */
   extra: ReactNode;
 };
