@@ -9,7 +9,7 @@ import { pick } from "@/lib/localized";
 import { siteUrl } from "@/lib/site-url";
 import { shareMeta, storeIcons, storeShare } from "@/lib/share-meta";
 import { AREA_HEADER, FONT_CSS, fontOrDefault, radiusOrDefault, RADIUS_VARS, SYSTEM_THEME_SCRIPT, THEME_COOKIE, themeModeOrDefault, type ThemeMode } from "@/lib/theme";
-import { fontVariables } from "@/core/fonts";
+import { fontVariables, hebrewFamily } from "@/core/fonts";
 import { ThemeSync } from "@/core/theme-sync";
 import { fonts } from "@/custom/fonts";
 import { HebrewDictionary } from "@/core/hebrew";
@@ -55,8 +55,11 @@ export default async function LocaleLayout({ children, params }: LayoutProps<"/[
   const font = fontOrDefault(s.fontFamily);
   const radius = RADIUS_VARS[radiusOrDefault(s.radius)];
   // src/custom/fonts.ts may replace the body font (store code, not admin input).
-  // Hebrew: Hebrew letters come from Heebo (src/core/fonts.ts); everything else stays in the store font.
-  const family = `${fonts.bodyFamily || FONT_CSS[font]}${locale === "he" ? ", var(--font-heebo)" : ""}`;
+  // Hebrew: Heebo comes FIRST on /he. It only covers Hebrew letters (unicode-range), so everything
+  // else falls through to the store font. After it, the store font's metric fallback (local Arial)
+  // would draw the Hebrew letters first. ar/en: unchanged.
+  const storeFamily = fonts.bodyFamily || FONT_CSS[font];
+  const family = locale === "he" ? `${hebrewFamily}, ${storeFamily}` : storeFamily;
   const vars = `--store-primary:${primary};--store-accent:${accent};--store-font:${family};--store-radius-ui:${radius.ui};--store-radius-card:${radius.card}`;
 
   // Storefront light/dark (src/lib/theme.ts). The admin never gets a theme. The cookie is read only

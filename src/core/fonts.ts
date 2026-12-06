@@ -37,8 +37,8 @@ const tajawal = Tajawal({
 });
 
 /**
- * Hebrew letters for /he pages: Hebrew subset only, not preloaded. The locale layout adds it
- * after the store font on /he only, and the browser downloads it only for Hebrew text.
+ * Hebrew letters for /he pages: Hebrew subset only, not preloaded. The locale layout puts it
+ * BEFORE the store font on /he only, and the browser downloads it only for Hebrew text.
  */
 const heebo = Heebo({
   subsets: ["hebrew"],
@@ -47,6 +47,14 @@ const heebo = Heebo({
   preload: false,
   variable: "--font-heebo",
 });
+
+/**
+ * Heebo's family name alone, without its "Heebo Fallback" (a local Arial with no unicode-range,
+ * which would draw every letter). On /he: `${hebrewFamily}, <store font>`, so Hebrew letters
+ * come from Heebo and all others fall through to the store font.
+ * (adjustFontFallback: false is ignored by the Turbopack build, so the name is used instead.)
+ */
+export const hebrewFamily = heebo.style.fontFamily.split(",")[0].trim();
 
 /** Class names for <html>: define the CSS variables (no font downloads by themselves). */
 export const fontVariables = [plex.variable, cairo.variable, tajawal.variable, heebo.variable].join(" ");
