@@ -8,6 +8,7 @@ import { invalidate } from "@/lib/cache";
 import { cloudinaryConfigured } from "@/lib/cloudinary";
 import { tr } from "@/lib/t";
 import { formDataObject } from "@/lib/utils";
+import { fromLocalInput, toLocalInput } from "@/lib/tz";
 import { Field, PageHeader } from "@/components/ui";
 import { ConfirmForm, ActionForm } from "@/components/form";
 import { ImageInput } from "@/components/admin/image-input";
@@ -48,8 +49,8 @@ async function saveBanner(fd: FormData) {
     imageMobile: v.imageMobile || null,
     linkUrl: v.linkUrl || null,
     sortOrder: v.sortOrder,
-    startsAt: v.startsAt ? new Date(v.startsAt) : null,
-    endsAt: v.endsAt ? new Date(v.endsAt) : null,
+    startsAt: v.startsAt ? fromLocalInput(v.startsAt) : null,
+    endsAt: v.endsAt ? fromLocalInput(v.endsAt) : null,
     isActive: v.isActive === "on",
   };
   if (v.id) await db.update(schema.banners).set(values).where(eq(schema.banners.id, Number(v.id)));
@@ -75,7 +76,6 @@ export default async function BannerPage({ params, searchParams }: PageProps<"/[
   const b = id === "new" ? null : await db.query.banners.findFirst({ where: eq(schema.banners.id, Number(id)) });
   if (id !== "new" && !b) notFound();
   const canUpload = cloudinaryConfigured();
-  const dt = (x: Date | null | undefined) => (x ? new Date(x).toISOString().slice(0, 16) : "");
 
   return (
     <div className="max-w-3xl">
@@ -121,10 +121,10 @@ export default async function BannerPage({ params, searchParams }: PageProps<"/[
             <input name="sortOrder" type="number" defaultValue={b?.sortOrder ?? 0} className="input" />
           </Field>
           <Field label={t("يبدأ (اختياري)", "Starts (optional)")}>
-            <input name="startsAt" type="datetime-local" defaultValue={dt(b?.startsAt)} className="input" />
+            <input name="startsAt" type="datetime-local" defaultValue={toLocalInput(b?.startsAt)} className="input" />
           </Field>
           <Field label={t("ينتهي (اختياري)", "Ends (optional)")}>
-            <input name="endsAt" type="datetime-local" defaultValue={dt(b?.endsAt)} className="input" />
+            <input name="endsAt" type="datetime-local" defaultValue={toLocalInput(b?.endsAt)} className="input" />
           </Field>
         </div>
         <label className="flex items-center gap-2 text-sm">
