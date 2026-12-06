@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useLocale } from "next-intl";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { useT } from "@/lib/use-t";
@@ -149,8 +150,10 @@ export function MobileMenu({ tree, storeName, showSale = false }: { tree: Catego
       <button type="button" onClick={() => setOpen(true)} className="rounded-full p-2 hover:bg-neutral-100" aria-label={t("القائمة", "Menu")}>
         <Svg name="menu" />
       </button>
-      {open && (
-        <div className="fixed inset-0 z-50 flex">
+      {/* Portal: the header's backdrop-blur makes it the box for "fixed" children, which clipped the drawer to the header's height. */}
+      {open &&
+        createPortal(
+        <div className="fixed inset-0 z-50 flex lg:hidden">
           <div className="absolute inset-0 bg-black/40" onClick={() => setOpen(false)} />
           <nav className="relative flex h-full w-[82%] max-w-sm flex-col overflow-y-auto bg-white">
             <div className="flex items-center justify-between border-b p-4">
@@ -194,8 +197,9 @@ export function MobileMenu({ tree, storeName, showSale = false }: { tree: Catego
               </div>
             </div>
           </nav>
-        </div>
-      )}
+        </div>,
+          document.body,
+        )}
     </div>
   );
 }
