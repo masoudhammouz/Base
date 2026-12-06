@@ -3,8 +3,15 @@
 import { useId, useMemo, useRef, useState } from "react";
 import { useT } from "@/lib/use-t";
 
-/** Same shape as BostaLocation in src/lib/bosta/checkout.ts. */
-export type PickerLocation = { id: number; areaId: number; name: string; areaName: string; zoneId: number };
+/**
+ * Same shape as BostaLocation in src/lib/bosta/checkout.ts, plus English display
+ * names on /en and /he (src/lib/bosta/names-en.ts; null → the Arabic name).
+ * Display only: the order still gets the id, and the server sets the Arabic names.
+ */
+export type PickerLocation = { id: number; areaId: number; name: string; areaName: string; zoneId: number; nameEn?: string | null; areaNameEn?: string | null };
+
+/** The names to show: English when the page passed them, else Arabic. */
+const shown = (l: PickerLocation) => ({ sub: l.nameEn || l.name, area: l.areaNameEn || l.areaName });
 
 const MAX_RESULTS = 50;
 
@@ -17,6 +24,7 @@ function norm(s: string) {
     .replace(/[ىئ]/g, "ي")
     .replace(/ؤ/g, "و")
     .toLowerCase()
+    .replace(/['’ʼ`]/g, "")
     .replace(/[\s\-–_,.]+/g, " ")
     .trim();
 }
@@ -48,7 +56,15 @@ export function BostaLocationPicker({
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
 
-  const indexed = useMemo(() => locations.map((l) => ({ l, sub: norm(l.name), all: `${norm(l.name)} ${norm(l.areaName)}` })), [locations]);
+  // Search matches the shown (English) names and the Arabic ones.
+  const indexed = useMemo(
+    () =>
+      locations.map((l) => {
+        const s = shown(l);
+        return { l, sub: norm(s.sub), subAr: norm(l.name), all: `${norm(s.sub)} ${norm(s.area)} ${norm(l.name)} ${norm(l.areaName)}` };
+      }),
+    [locations],
+  );
   const selected = value ? locations.find((l) => l.id === value) ?? null : null;
 
   const results = useMemo(() => {
@@ -59,10 +75,10 @@ export function BostaLocationPicker({
     for (const x of indexed) {
       if (!words.every((w) => x.all.includes(w))) continue;
       // Best first: sub-area starts with the query, a word of it does, it contains it, then area matches.
-      const rank = x.sub.startsWith(q) ? 0 : x.sub.includes(` ${q}`) ? 1 : x.sub.includes(q) ? 2 : 3;
+      const rank = x.sub.startsWith(q) || x.subAr.startsWith(q) ? 0 : x.sub.includes(` ${q}`) || x.subAr.includes(` ${q}`) ? 1 : x.sub.includes(q) || x.subAr.includes(q) ? 2 : 3;
       hits.push({ l: x.l, rank });
     }
-    hits.sort((a, b) => a.rank - b.rank || a.l.name.length - b.l.name.length);
+    hits.sort((a, b) => a.rank - b.rank || shown(a.l).sub.length - shown(b.l).sub.length);
     return hits.slice(0, MAX_RESULTS).map((h) => h.l);
   }, [indexed, query]);
 
@@ -82,8 +98,8 @@ export function BostaLocationPicker({
     return (
       <div className={`flex items-center justify-between gap-3 rounded-ui border px-3 py-2 ${invalid ? "border-red-500" : "border-primary bg-primary/5"}`}>
         <span className="min-w-0 text-sm">
-          <b className="break-words">{selected.name}</b>
-          <span className="text-neutral-500"> – {selected.areaName}</span>
+          <b className="break-words">{shown(selected).sub}</b>
+          <span className="text-neutral-500"> – {shown(selected).area}</span>
         </span>
         <button
           type="button"
@@ -165,8 +181,8 @@ export function BostaLocationPicker({
                 className={`flex min-h-11 cursor-pointer items-center px-3 py-2 text-sm ${i === active ? "bg-primary/10" : ""}`}
               >
                 <span>
-                  <b className="font-medium">{l.name}</b>
-                  <span className="text-neutral-500"> – {l.areaName}</span>
+                  <b className="font-medium">{shown(l).sub}</b>
+                  <span className="text-neutral-500"> – {shown(l).area}</span>
                 </span>
               </li>
             ))

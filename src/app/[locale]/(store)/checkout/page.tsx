@@ -6,6 +6,7 @@ import { getShippingZones } from "@/lib/catalog";
 import { getCurrentCustomer } from "@/lib/customer-auth";
 import { getCitySuggestions } from "@/lib/address-suggestions";
 import { getBostaCheckoutLocations } from "@/lib/bosta/checkout";
+import { BOSTA_AREA_EN, BOSTA_SUB_AREA_EN } from "@/lib/bosta/names-en";
 import { getSettings } from "@/lib/settings";
 import { tr } from "@/lib/t";
 import { CheckoutForm } from "./checkout-form";
@@ -20,6 +21,13 @@ export default async function CheckoutPage({ params, searchParams }: PageProps<"
   const sp = await searchParams;
   setRequestLocale(locale);
   const [s, zones, customer, cities, bostaLocations] = await Promise.all([getSettings(), getShippingZones(), getCurrentCustomer(), getCitySuggestions(), getBostaCheckoutLocations()]);
+  // English area names on /en and /he (display only; Arabic for ids not in the list). Sorted like the Arabic list.
+  const locations =
+    bostaLocations && locale !== "ar"
+      ? bostaLocations
+          .map((l) => ({ ...l, nameEn: BOSTA_SUB_AREA_EN[l.id] ?? null, areaNameEn: BOSTA_AREA_EN[l.areaId] ?? null }))
+          .sort((a, b) => (a.areaNameEn || a.areaName).localeCompare(b.areaNameEn || b.areaName) || (a.nameEn || a.name).localeCompare(b.nameEn || b.name))
+      : bostaLocations;
   const addresses = customer
     ? await db
         .select({ id: schema.customerAddresses.id, label: schema.customerAddresses.label, zoneId: schema.customerAddresses.shippingZoneId, city: schema.customerAddresses.city, area: schema.customerAddresses.area, address: schema.customerAddresses.address })
@@ -38,7 +46,7 @@ export default async function CheckoutPage({ params, searchParams }: PageProps<"
         addresses={addresses}
         initialZone={Number(sp.zone) || null}
         citySuggestions={cities}
-        bostaLocations={bostaLocations}
+        bostaLocations={locations}
       />
     </div>
   );
