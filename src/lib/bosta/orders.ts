@@ -7,7 +7,6 @@ import { applyBostaStatus, recordBostaStatus } from "./statuses";
 import { discordNotifyBostaChange } from "@/lib/discord/orders";
 
 type Order = typeof schema.orders.$inferSelect;
-type Item = typeof schema.orderItems.$inferSelect;
 
 /* ───────────────────────── Easy-to-change rules ───────────────────────── */
 
@@ -34,12 +33,14 @@ export function bostaSendStuck(o: Pick<Order, "bostaOrderId" | "bostaSentAt" | "
 /** Our statuses that need no more status refreshes. */
 const FINAL_STATUSES = ["delivered", "cancelled", "returned"] as const;
 
-/** "name – size ×qty" per line, e.g. «تيشيرت أسود – M ×2». */
-export function bostaItemsSummary(items: Pick<Item, "productNameAr" | "variantLabelAr" | "quantity">[]): string {
-  return items
-    .map((i) => `${i.productNameAr}${i.variantLabelAr ? ` – ${i.variantLabelAr}` : ""} ×${i.quantity}`)
-    .join("\n")
-    .slice(0, 2000);
+/**
+ * Bosta's only note field (product_note): the order's notes, never the items list.
+ * «الزبون: … | الإدارة: …»; only the one that exists; "" when there is none.
+ */
+export function bostaNotes(o: Pick<Order, "customerNote" | "internalNote">): string {
+  const customer = o.customerNote?.trim();
+  const admin = o.internalNote?.trim();
+  return [customer && `الزبون: ${customer}`, admin && `الإدارة: ${admin}`].filter(Boolean).join(" | ").slice(0, 2000);
 }
 
 /** Local format 05XXXXXXXX: no spaces/dashes, +970/+972 → 0. */
@@ -148,7 +149,7 @@ export async function sendOrderToBosta(orderId: number, location: { areaId: numb
     reference_id: String(order.orderNumber),
     cost: bostaCodAmount(order),
     no_of_items: order.items.reduce((n, i) => n + i.quantity, 0),
-    product_note: bostaItemsSummary(order.items),
+    product_note: bostaNotes(order),
   };
 
   let res: Awaited<ReturnType<typeof createOrder>>;
