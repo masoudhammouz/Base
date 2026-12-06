@@ -99,6 +99,34 @@ export function LanguageMenu() {
   );
 }
 
+/**
+ * Footer: the three languages as small text links, same look as the old footer
+ * switch (text-sm font-medium, underline on hover). The current one is plain text.
+ */
+export function FooterLanguages({ className = "" }: { className?: string }) {
+  const t = useT();
+  const locale = useLocale() as Locale;
+  const switchTo = useSwitchLocale();
+  return (
+    <div role="group" aria-label={t("اللغة", "Language")} className={`flex flex-wrap items-center gap-x-2 text-sm font-medium ${className}`}>
+      {routing.locales.map((l, i) => (
+        <span key={l} className="flex items-center gap-x-2">
+          {i > 0 && <span aria-hidden className="text-neutral-400">·</span>}
+          {l === locale ? (
+            <span lang={l} aria-current="true">
+              {LANGS[l].name}
+            </span>
+          ) : (
+            <button type="button" lang={l} onClick={() => switchTo(l)} className="font-medium hover:underline">
+              {LANGS[l].name}
+            </button>
+          )}
+        </span>
+      ))}
+    </div>
+  );
+}
+
 /** The three languages as a row of buttons, for the mobile menu. */
 export function LanguageList() {
   const t = useT();

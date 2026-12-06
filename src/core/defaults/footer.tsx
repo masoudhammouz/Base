@@ -4,7 +4,7 @@ import type { FooterProps } from "@/core/custom-types";
 import { pick } from "@/lib/localized";
 import { tr } from "@/lib/t";
 import { waLink } from "@/lib/utils";
-import { LanguageSwitcher } from "@/components/language-switcher";
+import { FooterLanguages } from "@/components/store/language-menu";
 
 /** Base footer (default of src/custom/Footer.tsx). */
 export function DefaultFooter({ locale, storeName: name, tagline, categories: tree, pages, settings: s }: FooterProps) {
@@ -86,7 +86,7 @@ export function DefaultFooter({ locale, storeName: name, tagline, categories: tr
             )}
           </div>
           <Suspense>
-            <LanguageSwitcher className="mt-2" />
+            <FooterLanguages className="mt-2" />
           </Suspense>
         </div>
       </div>
