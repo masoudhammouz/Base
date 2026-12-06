@@ -7,6 +7,7 @@ import type { Zone } from "@/lib/catalog";
 import { useT } from "@/lib/use-t";
 import { productImg } from "@/lib/images";
 import { formatPrice } from "@/lib/utils";
+import { byLocale } from "@/lib/localized";
 import { MAX_QTY_PER_LINE } from "@/lib/order-limits";
 import { useCart, type CartItem } from "@/components/store/cart";
 import { refreshCart } from "../actions";
@@ -40,13 +41,13 @@ export function useFreshCart() {
       const next: CartItem[] = [];
       for (const it of cart.items) {
         const f = byId.get(it.variantId);
-        const nm = locale === "ar" ? it.nameAr : it.nameEn;
+        const nm = byLocale(locale, it.nameAr, it.nameEn, it.nameHe);
         if (!f || f.available === 0) {
-          msgs.push(t(`«${nm}» ما عاد متوفر وانشال من السلة`, `"${nm}" is no longer available and was removed`));
+          msgs.push(t(`«${nm}» ما عاد متوفر وانشال من السلة`, `"${nm}" is no longer available and was removed`, `«${nm}» כבר לא זמין והוסר מהסל`));
           continue;
         }
         const qty = Math.min(it.qty, f.available);
-        if (qty < it.qty) msgs.push(t(`«${nm}»: المتوفر ${f.available} بس`, `"${nm}": only ${f.available} available`));
+        if (qty < it.qty) msgs.push(t(`«${nm}»: المتوفر ${f.available} بس`, `"${nm}": only ${f.available} available`, `«${nm}»: נשארו רק ${f.available} במלאי`));
         next.push({ ...it, qty, price: f.unitPrice, regularPrice: f.regularPrice, max: Math.min(f.available, MAX_QTY_PER_LINE), image: it.image ?? f.image });
       }
       cart.replace(next);
@@ -105,9 +106,9 @@ export function CartView({ zones, currency }: { zones: Zone[]; currency: string 
             <div className="flex flex-1 flex-col justify-between">
               <div>
                 <Link href={`/products/${i.slug}`} className="font-medium hover:underline">
-                  {locale === "ar" ? i.nameAr : i.nameEn}
+                  {byLocale(locale, i.nameAr, i.nameEn, i.nameHe)}
                 </Link>
-                <p className="text-sm text-neutral-500">{locale === "ar" ? i.labelAr : i.labelEn}</p>
+                <p className="text-sm text-neutral-500">{byLocale(locale, i.labelAr, i.labelEn)}</p>
               </div>
               <div className="flex items-center justify-between">
                 <div className="flex items-center rounded-lg border">
@@ -139,7 +140,7 @@ export function CartView({ zones, currency }: { zones: Zone[]; currency: string 
             <option value="">{t("اختار المنطقة", "Select your area")}</option>
             {zones.map((z) => (
               <option key={z.id} value={z.id}>
-                {locale === "ar" ? z.nameAr : z.nameEn} — {formatPrice(z.price, currency, locale)}
+                {byLocale(locale, z.nameAr, z.nameEn)} — {formatPrice(z.price, currency, locale)}
               </option>
             ))}
           </select>
@@ -155,7 +156,7 @@ export function CartView({ zones, currency }: { zones: Zone[]; currency: string 
           </div>
           {nextFree !== null && nextFree > 0 && (
             <p className="rounded-lg bg-white p-2 text-xs text-primary">
-              {t(`ضيف ${formatPrice(nextFree, currency, locale)} وخذ التوصيل مجاني`, `Add ${formatPrice(nextFree, currency, locale)} for free delivery`)}
+              {t(`ضيف ${formatPrice(nextFree, currency, locale)} وخذ التوصيل مجاني`, `Add ${formatPrice(nextFree, currency, locale)} for free delivery`, `הוסיפו עוד ${formatPrice(nextFree, currency, locale)} וקבלו משלוח חינם`)}
             </p>
           )}
           <div className="flex justify-between border-t pt-2 text-base font-bold">
@@ -164,7 +165,7 @@ export function CartView({ zones, currency }: { zones: Zone[]; currency: string 
           </div>
           {saved > 0 && (
             <p className="rounded-lg bg-green-50 p-2 text-center text-sm font-medium text-green-700">
-              🎉 {t(`وفّرت ${formatPrice(saved, currency, locale)}`, `You saved ${formatPrice(saved, currency, locale)}`)}
+              🎉 {t(`وفّرت ${formatPrice(saved, currency, locale)}`, `You saved ${formatPrice(saved, currency, locale)}`, `חסכתם ${formatPrice(saved, currency, locale)}`)}
             </p>
           )}
         </dl>

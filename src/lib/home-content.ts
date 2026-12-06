@@ -36,7 +36,8 @@ export const MAX_FEATURED_PRODUCTS = 11;
 export const MAX_FEATURED_CATEGORIES = 20;
 
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
-const loc = (ar: unknown, en: unknown, locale: string) => (locale === "ar" ? str(ar) || str(en) : str(en) || str(ar));
+// Hebrew shows the Arabic text (the admin fills Arabic/English only).
+const loc = (ar: unknown, en: unknown, locale: string) => (locale !== "en" ? str(ar) || str(en) : str(en) || str(ar));
 
 /**
  * The announcement messages to show, in the locale (other language as fallback).

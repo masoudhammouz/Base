@@ -10,7 +10,7 @@
  * - next/font also adds a size-adjusted local fallback, so text doesn't jump when
  *   the web font arrives.
  */
-import { Cairo, IBM_Plex_Sans_Arabic, Tajawal } from "next/font/google";
+import { Cairo, Heebo, IBM_Plex_Sans_Arabic, Tajawal } from "next/font/google";
 
 const plex = IBM_Plex_Sans_Arabic({
   subsets: ["arabic", "latin"],
@@ -36,5 +36,17 @@ const tajawal = Tajawal({
   variable: "--font-tajawal",
 });
 
-/** Class names for <html>: define the three CSS variables (no font downloads by themselves). */
-export const fontVariables = [plex.variable, cairo.variable, tajawal.variable].join(" ");
+/**
+ * Hebrew letters for /he pages: Hebrew subset only, not preloaded. The locale layout adds it
+ * after the store font on /he only, and the browser downloads it only for Hebrew text.
+ */
+const heebo = Heebo({
+  subsets: ["hebrew"],
+  weight: ["400", "500", "700"],
+  display: "swap",
+  preload: false,
+  variable: "--font-heebo",
+});
+
+/** Class names for <html>: define the CSS variables (no font downloads by themselves). */
+export const fontVariables = [plex.variable, cairo.variable, tajawal.variable, heebo.variable].join(" ");

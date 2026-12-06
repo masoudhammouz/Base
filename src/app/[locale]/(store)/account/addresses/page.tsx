@@ -7,6 +7,7 @@ import { tr } from "@/lib/t";
 import { ADDRESS_MIN, addressError, addressLabels, cityArea, type AddressField } from "@/lib/address";
 import { AccountShell, requireCustomerPage } from "@/components/store/account-shell";
 import { deleteAddress, saveAddress } from "../../actions";
+import { byLocale } from "@/lib/localized";
 
 /** <title> (same words as the page / account menu); account pages aren't indexed. */
 export async function generateMetadata({ params }: PageProps<"/[locale]/account/addresses">): Promise<Metadata> {
@@ -40,7 +41,7 @@ export default async function AddressesPage({ params, searchParams }: PageProps<
               <div>
                 {a.label && <p className="font-semibold">{a.label}</p>}
                 <p>
-                  {[a.zone ? (locale === "ar" ? a.zone.nameAr : a.zone.nameEn) : "", cityArea(a)].filter(Boolean).join(" — ")}
+                  {[a.zone ? byLocale(locale, a.zone.nameAr, a.zone.nameEn) : "", cityArea(a)].filter(Boolean).join(" — ")}
                 </p>
                 <p className="text-neutral-600">{a.address}</p>
               </div>
@@ -61,7 +62,7 @@ export default async function AddressesPage({ params, searchParams }: PageProps<
             <select name="zoneId" className="input" required>
               {zones.map((z) => (
                 <option key={z.id} value={z.id}>
-                  {locale === "ar" ? z.nameAr : z.nameEn}
+                  {byLocale(locale, z.nameAr, z.nameEn)}
                 </option>
               ))}
             </select>

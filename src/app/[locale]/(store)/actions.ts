@@ -18,6 +18,7 @@ import { normalizePhone } from "@/lib/utils";
 import { clientIp, hitLimit } from "@/lib/rate-limit";
 import { checkCartLimits, MAX_PENDING_PER_PHONE } from "@/lib/order-limits";
 import type { ActionState } from "@/lib/action-types";
+import { storeLocale } from "@/i18n/routing";
 
 /* ───────────── Rate limiting (in the database: shared by all server instances) ───────────── */
 
@@ -41,11 +42,12 @@ export async function searchSuggest(q: string) {
       slug: p.slug,
       nameAr: p.nameAr,
       nameEn: p.nameEn,
+      nameHe: p.nameHe,
       price: p.price,
       image: sql<string | null>`(select url from ${schema.productImages} i where i.product_id = ${qcol(p)} order by i.sort_order, i.id limit 1)`,
     })
     .from(p)
-    .where(and(eq(p.status, "active"), or(ilike(p.nameAr, `%${term}%`), ilike(p.nameEn, `%${term}%`))))
+    .where(and(eq(p.status, "active"), or(ilike(p.nameAr, `%${term}%`), ilike(p.nameEn, `%${term}%`), ilike(p.nameHe, `%${term}%`))))
     .orderBy(desc(p.salesCount))
     .limit(6),
     getRunningSales(),
@@ -102,7 +104,7 @@ const CheckoutSchema = z.object({
   note: z.string().trim().max(1000).optional(),
   couponCode: z.string().trim().max(40).optional(),
   saveAddress: z.boolean().optional(),
-  locale: z.enum(["ar", "en"]),
+  locale: z.enum(["ar", "en", "he"]),
   /** Bosta checkout: the chosen sub-area (zone, city and neighbourhood are then set on the server). */
   bostaSubAreaId: z.number().int().positive().optional(),
 });
@@ -185,12 +187,12 @@ const RegisterSchema = z.object({
   phone: z.string().trim(),
   email: z.string().trim().max(160),
   password: z.string().min(6).max(200),
-  locale: z.enum(["ar", "en"]),
+  locale: z.enum(["ar", "en", "he"]),
   next: z.string().optional(),
 });
 
 function safeNext(next: string | undefined, locale: string) {
-  return next && /^\/(ar|en)\/[\w\-/]*$/.test(next) ? next : `/${locale}/account`;
+  return next && /^\/(ar|en|he)\/[\w\-/]*$/.test(next) ? next : `/${locale}/account`;
 }
 
 export async function registerCustomer(_prev: ActionState, fd: FormData): Promise<ActionState> {
@@ -220,7 +222,7 @@ export async function loginCustomer(_prev: ActionState, fd: FormData): Promise<A
   if (await limited("login", 10, 60_000)) return { ok: false, message: "rate" };
   const login = String(fd.get("login") ?? "").trim();
   const password = String(fd.get("password") ?? "");
-  const locale = fd.get("locale") === "en" ? "en" : "ar";
+  const locale = storeLocale(fd.get("locale"));
   // Per-account limit (10 / 15 min, any IP) + same timing with or without an account: src/lib/login-guard.ts.
   const r = await checkCustomerLogin(normalizePhone(login), login, password, await clientIp());
   if (!r.ok) return { ok: false, message: r.error };
@@ -231,7 +233,7 @@ export async function loginCustomer(_prev: ActionState, fd: FormData): Promise<A
 
 export async function logoutCustomer(fd: FormData) {
   await destroyCustomerSession();
-  redirect(`/${fd.get("locale") === "en" ? "en" : "ar"}`);
+  redirect(`/${storeLocale(fd.get("locale"))}`);
 }
 
 async function requireCustomer(locale: string) {
@@ -247,7 +249,7 @@ const SavedAddressSchema = z.object({
 });
 
 export async function saveAddress(fd: FormData) {
-  const locale = fd.get("locale") === "en" ? "en" : "ar";
+  const locale = storeLocale(fd.get("locale"));
   const c = await requireCustomer(locale);
   const d = SavedAddressSchema.safeParse(Object.fromEntries(fd));
   if (!d.success) {
@@ -266,7 +268,7 @@ export async function saveAddress(fd: FormData) {
 }
 
 export async function deleteAddress(fd: FormData) {
-  const locale = fd.get("locale") === "en" ? "en" : "ar";
+  const locale = storeLocale(fd.get("locale"));
   const c = await requireCustomer(locale);
   await db
     .delete(schema.customerAddresses)
@@ -275,7 +277,7 @@ export async function deleteAddress(fd: FormData) {
 }
 
 export async function markNotificationsRead(fd: FormData) {
-  const locale = fd.get("locale") === "en" ? "en" : "ar";
+  const locale = storeLocale(fd.get("locale"));
   const c = await requireCustomer(locale);
   await db
     .update(schema.customerNotifications)
@@ -286,7 +288,7 @@ export async function markNotificationsRead(fd: FormData) {
 
 /** Customer asks to exchange a delivered order (within the allowed days). */
 export async function requestExchange(fd: FormData) {
-  const locale = fd.get("locale") === "en" ? "en" : "ar";
+  const locale = storeLocale(fd.get("locale"));
   const number = Number(fd.get("orderNumber"));
   const note = String(fd.get("note") ?? "").trim().slice(0, 1000);
   const token = String(fd.get("t") ?? "");

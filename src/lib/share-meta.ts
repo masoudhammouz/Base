@@ -41,13 +41,14 @@ export function shareImage(src: string | null | undefined, opts: { alt?: string;
 /** Store-wide share defaults: admin share fields → store name / tagline → env → defaults. */
 export function storeShare(s: Settings, share: ShareSettings, locale: string): StoreShare {
   const ar = locale === "ar";
-  const siteName = pick(s, "storeName", locale) || process.env.SHARE_TITLE?.trim() || (ar ? "المتجر" : "Store");
+  const he = locale === "he";
+  const siteName = pick(s, "storeName", locale) || process.env.SHARE_TITLE?.trim() || (ar ? "المتجر" : he ? "החנות" : "Store");
   const title = pick(share, "title", locale) || siteName;
   const description =
     pick(share, "description", locale) ||
     pick(s, "tagline", locale) ||
     process.env.SHARE_DESCRIPTION?.trim() ||
-    (ar ? `تسوّق أونلاين من ${siteName}` : `Shop online at ${siteName}`);
+    (ar ? `تسوّق أونلاين من ${siteName}` : he ? `קנו אונליין ב־${siteName}` : `Shop online at ${siteName}`);
   // Any settings save changes this, so a new share image gets a new URL (WhatsApp/Facebook re-fetch it).
   const version = Math.max(new Date(s.updatedAt).getTime() || 0, share.updatedAt || 0);
   const image =
@@ -56,6 +57,9 @@ export function storeShare(s: Settings, share: ShareSettings, locale: string): S
     shareImage(s.logoUrl, { alt: title, version });
   return { siteName, title, description, image, version };
 }
+
+/** og:locale per store locale. */
+const OG_LOCALE: Record<string, string> = { ar: "ar_AR", en: "en_US", he: "he_IL" };
 
 /**
  * openGraph + twitter for a page. A page's openGraph replaces the layout's
@@ -70,7 +74,6 @@ export function shareMeta(
   const title = page.title ?? base.title;
   const description = page.description ?? base.description;
   const image = page.image ?? base.image;
-  const ar = locale === "ar";
   return {
     openGraph: {
       type: "website",
@@ -78,8 +81,8 @@ export function shareMeta(
       title,
       description,
       url: page.path === undefined ? undefined : `${siteUrl()}/${locale}${page.path}`,
-      locale: ar ? "ar_AR" : "en_US",
-      alternateLocale: [ar ? "en_US" : "ar_AR"],
+      locale: OG_LOCALE[locale] ?? "en_US",
+      alternateLocale: Object.entries(OG_LOCALE).filter(([l]) => l !== locale).map(([, v]) => v),
       images: image ? [image] : undefined,
     },
     twitter: {

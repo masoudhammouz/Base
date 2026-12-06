@@ -144,7 +144,7 @@ export function DefaultHomePage(props: HomePageProps) {
       <div className="border-b bg-white">
         <div className="mx-auto grid max-w-7xl grid-cols-3 gap-2 px-3 py-3 text-center text-[11px] text-neutral-700 sm:text-sm">
           <p>💵 {t("الدفع عند الاستلام", "Cash on delivery")}</p>
-          <p>🚚 {minFee !== null ? t(`توصيل من ${formatPrice(minFee, s.currencyCode, locale)}`, `Delivery from ${formatPrice(minFee, s.currencyCode, locale)}`) : t("توصيل لكل المناطق", "Delivery everywhere")}</p>
+          <p>🚚 {minFee !== null ? t(`توصيل من ${formatPrice(minFee, s.currencyCode, locale)}`, `Delivery from ${formatPrice(minFee, s.currencyCode, locale)}`, `משלוח החל מ־${formatPrice(minFee, s.currencyCode, locale)}`) : t("توصيل لكل المناطق", "Delivery everywhere")}</p>
           <p>🔁 {t("تبديل المقاس", "Size exchange")}</p>
         </div>
       </div>

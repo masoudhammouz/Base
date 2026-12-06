@@ -26,6 +26,9 @@ const ProductSchema = z.object({
   categoryId: zf.optionalInt,
   descriptionAr: zf.optional(5000),
   descriptionEn: zf.optional(5000),
+  // Optional Hebrew (storefront /he); absent from the form → left as is.
+  nameHe: zf.optional(200).optional(),
+  descriptionHe: zf.optional(5000).optional(),
   price: zf.money,
   compareAtPrice: zf.optionalMoney,
   costPrice: zf.optionalMoney,

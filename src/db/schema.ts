@@ -187,6 +187,9 @@ export const categories = pgTable("categories", {
   nameEn: varchar("name_en", { length: 160 }).notNull(),
   descriptionAr: text("description_ar"),
   descriptionEn: text("description_en"),
+  /** Optional Hebrew (storefront /he; empty → Arabic). */
+  nameHe: varchar("name_he", { length: 160 }),
+  descriptionHe: text("description_he"),
   imageUrl: text("image_url"),
   /** Optional accent color (#rrggbb) that store designs may use for this category. */
   accentColor: varchar("accent_color", { length: 9 }),
@@ -224,6 +227,9 @@ export const products = pgTable("products", {
   nameEn: varchar("name_en", { length: 200 }).notNull(),
   descriptionAr: text("description_ar"),
   descriptionEn: text("description_en"),
+  /** Optional Hebrew (storefront /he; empty → Arabic). */
+  nameHe: varchar("name_he", { length: 200 }),
+  descriptionHe: text("description_he"),
   categoryId: integer("category_id").references(() => categories.id, { onDelete: "set null" }),
   /** Default selling price; a variant can override it. */
   price: money("price").notNull(),

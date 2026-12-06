@@ -68,7 +68,7 @@ export function DefaultVariantPicker({ locale, attributes, onSelect }: VariantPi
             </div>
             {a.sizeHelp?.advice?.status === "ok" && a.sizeHelp.assistant && (
               <p data-size-advice="" className="mt-2 text-sm text-neutral-600">
-                📏 {t(`مقاسك حسب قياساتك: ${a.sizeHelp.advice.size}`, `Your size from your measurements: ${a.sizeHelp.advice.size}`)} ·{" "}
+                📏 {t(`مقاسك حسب قياساتك: ${a.sizeHelp.advice.size}`, `Your size from your measurements: ${a.sizeHelp.advice.size}`, `המידה שלכם לפי המידות שהזנתם: ${a.sizeHelp.advice.size}`)} ·{" "}
                 <button type="button" onClick={a.sizeHelp.assistant} className="font-medium text-primary underline underline-offset-2">
                   {t("غيّر", "Change")}
                 </button>

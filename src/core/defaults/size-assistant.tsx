@@ -9,6 +9,7 @@ import { useState } from "react";
 import type { SizeAssistantProps } from "@/core/custom-types";
 import { tr } from "@/lib/t";
 import { adviceText, chartHasHeights, chartHasWeights, type Fit } from "@/lib/size-assistant";
+import { byLocale } from "@/lib/localized";
 
 export function DefaultSizeAssistant(p: SizeAssistantProps) {
   const t = tr(p.locale);
@@ -99,12 +100,12 @@ export function DefaultSizeAssistant(p: SizeAssistantProps) {
                   <div className="mt-3 flex flex-wrap justify-center gap-2">
                     {a.inStock ? (
                       <button type="button" onClick={() => p.onPick(a.size)} className="btn-primary">
-                        {t(`اختار ${a.size}`, `Select ${a.size}`)}
+                        {t(`اختار ${a.size}`, `Select ${a.size}`, `בחירת ${a.size}`)}
                       </button>
                     ) : null}
                     {a.alternative?.inStock && (
                       <button type="button" onClick={() => p.onPick(a.alternative!.size)} className="btn-secondary">
-                        {t(`اختار ${a.alternative.size}`, `Select ${a.alternative.size}`)}
+                        {t(`اختار ${a.alternative.size}`, `Select ${a.alternative.size}`, `בחירת ${a.alternative.size}`)}
                       </button>
                     )}
                   </div>
@@ -147,7 +148,7 @@ export function ChartTable({ chart, locale, note }: Pick<SizeAssistantProps, "ch
             <th className="p-2">{t("المقاس", "Size")}</th>
             {chart.columns.map((c) => (
               <th key={c.key} className="p-2">
-                {locale === "ar" ? c.labelAr : c.labelEn}
+                {byLocale(locale, c.labelAr, c.labelEn)}
               </th>
             ))}
             {hasAges && <th className="p-2">{t("العمر (سنة)", "Age (yrs)")}</th>}

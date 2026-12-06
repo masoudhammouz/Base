@@ -4,6 +4,7 @@
  */
 import type { CollectionTag, ProductCard, ProductDetail, Zone } from "@/lib/catalog";
 import { displayPrice } from "@/lib/display-price";
+import { byLocale } from "@/lib/localized";
 import type { CardAttribute, CollectionInfo, ProductCardData, ProductVariantInfo, ShippingZoneInfo } from "./custom-types";
 
 /** Collections → slot props (localized name + link). */
@@ -11,7 +12,7 @@ export function toCollectionInfo(list: CollectionTag[] | undefined, locale: stri
   return (list ?? []).map((c) => ({
     id: c.id,
     slug: c.slug,
-    name: locale === "ar" ? c.nameAr : c.nameEn,
+    name: byLocale(locale, c.nameAr, c.nameEn),
     nameAr: c.nameAr,
     nameEn: c.nameEn,
     href: `/collections/${c.slug}`,
@@ -23,7 +24,7 @@ export function toCollectionInfo(list: CollectionTag[] | undefined, locale: stri
 export function toZoneInfo(zones: Zone[], locale: string): ShippingZoneInfo[] {
   return zones.map((z) => ({
     id: z.id,
-    name: locale === "ar" ? z.nameAr : z.nameEn,
+    name: byLocale(locale, z.nameAr, z.nameEn),
     nameAr: z.nameAr,
     nameEn: z.nameEn,
     price: Number(z.price),
@@ -34,7 +35,7 @@ export function toZoneInfo(zones: Zone[], locale: string): ShippingZoneInfo[] {
 }
 
 export function toCardData(p: ProductCard, locale: string, currency: string, lowStockThreshold: number): ProductCardData {
-  const ar = locale === "ar";
+  const ar = locale !== "en"; // Hebrew: Arabic attribute values
   const attrs = new Map<string, CardAttribute>();
   for (const v of p.inStockValues ?? []) {
     const a = attrs.get(v.attributeCode) ?? { code: v.attributeCode, name: ar ? v.attributeAr : v.attributeEn, values: [] };
@@ -45,7 +46,7 @@ export function toCardData(p: ProductCard, locale: string, currency: string, low
   return {
     id: p.id,
     slug: p.slug,
-    name: ar ? p.nameAr : p.nameEn,
+    name: byLocale(locale, p.nameAr, p.nameEn, p.nameHe),
     nameAr: p.nameAr,
     nameEn: p.nameEn,
     href: `/products/${p.slug}`,

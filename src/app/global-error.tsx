@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { useParams } from "next/navigation";
 import { tr } from "@/lib/t";
+import { localeDir, storeLocale } from "@/i18n/routing";
 import "./globals.css";
 
 /**
@@ -12,13 +13,13 @@ import "./globals.css";
  */
 export default function GlobalError({ error }: { error: unknown }) {
   const params = useParams<{ locale?: string }>();
-  const locale = params?.locale === "en" ? "en" : "ar";
+  const locale = storeLocale(params?.locale);
   const t = tr(locale);
   useEffect(() => {
     console.error(error);
   }, [error]);
   return (
-    <html lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
+    <html lang={locale} dir={localeDir(locale)}>
       <body>
         <title>{t("صار خطأ", "Something went wrong")}</title>
         <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 px-6 text-center">

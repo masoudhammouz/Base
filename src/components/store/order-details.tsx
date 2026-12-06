@@ -3,6 +3,7 @@ import { cityArea } from "@/lib/address";
 import { db, schema } from "@/db";
 import { STATUS_LABELS } from "@/lib/orders";
 import { formatDate, formatPrice } from "@/lib/utils";
+import { byLocale } from "@/lib/localized";
 import { tr } from "@/lib/t";
 
 function withinExchangeWindow(deliveredAt: Date | null, days: number) {
@@ -77,9 +78,9 @@ export async function OrderDetails({
           {order.items.map((it) => (
             <li key={it.id} className="flex justify-between gap-3 py-3 text-sm">
               <span>
-                {locale === "ar" ? it.productNameAr : it.productNameEn}
+                {byLocale(locale, it.productNameAr, it.productNameEn)}
                 <span className="block text-xs text-neutral-500">
-                  {locale === "ar" ? it.variantLabelAr : it.variantLabelEn} × {it.quantity}
+                  {byLocale(locale, it.variantLabelAr, it.variantLabelEn)} × {it.quantity}
                 </span>
               </span>
               <span className="text-end">
@@ -120,7 +121,7 @@ export async function OrderDetails({
           {order.phone}
         </p>
         <p>
-          {[order.zone ? (locale === "ar" ? order.zone.nameAr : order.zone.nameEn) : "", cityArea(order)].filter(Boolean).join(" — ")}
+          {[order.zone ? byLocale(locale, order.zone.nameAr, order.zone.nameEn) : "", cityArea(order)].filter(Boolean).join(" — ")}
         </p>
         <p>{order.address}</p>
       </div>

@@ -11,6 +11,7 @@ import { getSettings } from "./settings";
 import { authSecret } from "./session";
 import { discordNotifyNewOrder } from "./discord/orders";
 import { money, normalizePhone, toNumber } from "./utils";
+import { storeLocale } from "@/i18n/routing";
 
 export type OrderStatus = (typeof schema.orderStatus.enumValues)[number];
 export type OrderSource = (typeof schema.orderSource.enumValues)[number];
@@ -216,7 +217,7 @@ export async function createOrder(input: CreateOrderInput) {
         discount: money(discount),
         couponDiscount: money(couponDiscount),
         total: money(total),
-        locale: input.locale === "en" ? "en" : "ar",
+        locale: storeLocale(input.locale),
         source: input.source ?? "website",
         couponId,
         couponCode,

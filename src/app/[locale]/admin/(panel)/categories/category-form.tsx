@@ -63,6 +63,12 @@ export function CategoryForm({
         <Field label={t("الوصف (إنجليزي)", "Description (English)")}>
           <textarea name="descriptionEn" defaultValue={category?.descriptionEn ?? ""} dir="ltr" rows={2} className="input" />
         </Field>
+        <Field label={t("الاسم (عبري، اختياري)", "Name (Hebrew, optional)")} hint={t("إذا فاضي بيبيّن الاسم العربي", "Empty → the Arabic name is shown")}>
+          <input name="nameHe" defaultValue={category?.nameHe ?? ""} dir="rtl" lang="he" className="input" />
+        </Field>
+        <Field label={t("الوصف (عبري، اختياري)", "Description (Hebrew, optional)")}>
+          <textarea name="descriptionHe" defaultValue={category?.descriptionHe ?? ""} dir="rtl" lang="he" rows={2} className="input" />
+        </Field>
         <Field label={t("الصورة", "Image")} className="md:col-span-2">
           <ImageInput name="imageUrl" defaultValue={category?.imageUrl} folder="categories" canUpload={canUpload} />
           <FieldError state={state} name="imageUrl" />

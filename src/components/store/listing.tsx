@@ -7,6 +7,7 @@ import { toCardData } from "@/core/slot-data";
 import { ProductCard } from "@/custom/ProductCard";
 import { AutoSubmit } from "./auto-submit";
 import { Pagination } from "@/components/ui";
+import { byLocale } from "@/lib/localized";
 
 type SP = Record<string, string | string[] | undefined>;
 
@@ -101,7 +102,7 @@ export async function Listing({
   };
   const collectionHref = (slug: string | null) => chipHref("collection", slug);
   const activeSleeve = sleeveFilter ? query.sleeve : undefined;
-  const collectionLabel = (locale === "ar" ? s.collectionsLabelAr : s.collectionsLabelEn) || t("المجموعة", "Collection");
+  const collectionLabel = byLocale(locale, s.collectionsLabelAr, s.collectionsLabelEn) || t("المجموعة", "Collection");
   const chip = "inline-flex min-h-9 shrink-0 items-center rounded-full border px-3.5 text-sm transition-colors";
 
   const filterForm = (
@@ -112,7 +113,7 @@ export async function Listing({
       <input type="hidden" name="sort" value={query.sort} />
       {filters.map((g) => (
         <fieldset key={g.id}>
-          <legend className="mb-2 text-sm font-semibold">{locale === "ar" ? g.nameAr : g.nameEn}</legend>
+          <legend className="mb-2 text-sm font-semibold">{byLocale(locale, g.nameAr, g.nameEn)}</legend>
           <div className="flex flex-wrap gap-2">
             {g.values.map((val) => (
               <label
@@ -122,7 +123,7 @@ export async function Listing({
               >
                 <input type="checkbox" name="v" value={val.id} defaultChecked={selected.has(val.id)} className="sr-only" />
                 {val.colorHex && <span className="size-3.5 rounded-full border border-neutral-300" style={{ background: val.colorHex }} />}
-                {locale === "ar" ? val.valueAr : val.valueEn}
+                {byLocale(locale, val.valueAr, val.valueEn)}
               </label>
             ))}
           </div>
@@ -170,7 +171,7 @@ export async function Listing({
             const on = activeCollection?.id === c.id;
             return (
               <a key={c.id} href={collectionHref(on ? null : c.slug)} aria-current={on ? "true" : undefined} data-collection={c.slug} className={`${chip} ${on ? "border-primary bg-primary text-white" : "hover:border-primary"}`}>
-                {locale === "ar" ? c.nameAr : c.nameEn}
+                {byLocale(locale, c.nameAr, c.nameEn)}
               </a>
             );
           })}
@@ -179,8 +180,8 @@ export async function Listing({
 
       {/* «الكم»: only when a product in this listing has long sleeves. Short also matches products without the attribute. */}
       {sleeveFilter && (
-        <nav data-sleeve-chips="" aria-label={locale === "ar" ? sleeveFilter.nameAr : sleeveFilter.nameEn} className="-mx-3 mb-4 flex items-center gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
-          <span className="shrink-0 text-sm font-semibold">{locale === "ar" ? sleeveFilter.nameAr : sleeveFilter.nameEn}:</span>
+        <nav data-sleeve-chips="" aria-label={byLocale(locale, sleeveFilter.nameAr, sleeveFilter.nameEn)} className="-mx-3 mb-4 flex items-center gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
+          <span className="shrink-0 text-sm font-semibold">{byLocale(locale, sleeveFilter.nameAr, sleeveFilter.nameEn)}:</span>
           <a href={chipHref("sleeve", null)} aria-current={activeSleeve ? undefined : "true"} className={`${chip} ${activeSleeve ? "hover:border-primary" : "border-primary bg-primary text-white"}`}>
             {t("الكل", "All")}
           </a>
@@ -189,7 +190,7 @@ export async function Listing({
             const v = sleeveFilter[k];
             return (
               <a key={k} href={chipHref("sleeve", on ? null : k)} aria-current={on ? "true" : undefined} data-sleeve={k} className={`${chip} ${on ? "border-primary bg-primary text-white" : "hover:border-primary"}`}>
-                {locale === "ar" ? v.valueAr : v.valueEn}
+                {byLocale(locale, v.valueAr, v.valueEn)}
               </a>
             );
           })}

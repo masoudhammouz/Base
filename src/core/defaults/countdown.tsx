@@ -26,10 +26,10 @@ export function Countdown({ countdown }: { countdown: ResolvedCountdown }) {
 
   if (left !== null && left <= 0) return null;
   const p = left === null ? null : parts(left);
-  const cell = (v: number | undefined, ar: string, en: string) => (
+  const cell = (v: number | undefined, ar: string, en: string, he: string) => (
     <div className="min-w-14 rounded-ui bg-white/15 px-2 py-2 text-center">
       <p className="text-2xl font-bold tabular-nums sm:text-3xl">{v === undefined ? "--" : String(v).padStart(2, "0")}</p>
-      <p className="text-[11px] opacity-80">{t(ar, en)}</p>
+      <p className="text-[11px] opacity-80">{t(ar, en, he)}</p>
     </div>
   );
 
@@ -42,10 +42,10 @@ export function Countdown({ countdown }: { countdown: ResolvedCountdown }) {
       <div className="relative flex flex-col items-center gap-4 p-6 text-center sm:p-8">
         {countdown.title && <h2 className="text-xl font-bold sm:text-2xl">{countdown.title}</h2>}
         <div className="flex gap-2">
-          {cell(p?.d, "يوم", "Days")}
-          {cell(p?.h, "ساعة", "Hours")}
-          {cell(p?.m, "دقيقة", "Min")}
-          {cell(p?.s, "ثانية", "Sec")}
+          {cell(p?.d, "يوم", "Days", "ימים")}
+          {cell(p?.h, "ساعة", "Hours", "שעות")}
+          {cell(p?.m, "دقيقة", "Min", "דקות")}
+          {cell(p?.s, "ثانية", "Sec", "שניות")}
         </div>
       </div>
     </div>

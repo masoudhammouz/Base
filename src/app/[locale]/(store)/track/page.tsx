@@ -7,6 +7,7 @@ import { orderToken } from "@/lib/orders";
 import { normalizePhone, phoneError } from "@/lib/utils";
 import { clientIp, hitLimit } from "@/lib/rate-limit";
 import { tr } from "@/lib/t";
+import { storeLocale } from "@/i18n/routing";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/track">): Promise<Metadata> {
   const { locale } = await params;
@@ -15,7 +16,7 @@ export async function generateMetadata({ params }: PageProps<"/[locale]/track">)
 
 async function track(fd: FormData) {
   "use server";
-  const locale = fd.get("locale") === "en" ? "en" : "ar";
+  const locale = storeLocale(fd.get("locale"));
   // Guessing order number + phone: 20 tries per 10 minutes per IP (src/lib/rate-limit.ts).
   if (await hitLimit(`track:${await clientIp()}`, 20, 10 * 60_000)) redirect(`/${locale}/track?error=rate`);
   const number = Number(String(fd.get("number") ?? "").replace(/\D/g, ""));

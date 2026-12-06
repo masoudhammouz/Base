@@ -166,7 +166,7 @@ export function recommendSize(chart: SizeChart | null, height: number | null | u
   return a?.status === "ok" ? { size: a.size, exact: !a.between } : null;
 }
 
-type T = (ar: string, en: string) => string;
+type T = (ar: string, en: string, he?: string) => string;
 
 /** The sentences under the size badge (same wording in every store; slots may use their own). */
 export function adviceText(a: SizeAdvice, t: T): { headline: string; lines: string[] } {
@@ -184,23 +184,23 @@ export function adviceText(a: SizeAdvice, t: T): { headline: string; lines: stri
     };
   }
   const lines: string[] = [];
-  if (a.notOffered) lines.push(t(`حسب الجدول مقاسك ${a.chartSize}، بس هالمنتج ما إله هالمقاس — الأقرب ${a.size}.`, `The chart says ${a.chartSize}, but this product doesn't come in it — the nearest is ${a.size}.`));
-  if (a.between) lines.push(t(`إنت بين ${a.between[0]} و ${a.between[1]}.`, `You're between ${a.between[0]} and ${a.between[1]}.`));
+  if (a.notOffered) lines.push(t(`حسب الجدول مقاسك ${a.chartSize}، بس هالمنتج ما إله هالمقاس — الأقرب ${a.size}.`, `The chart says ${a.chartSize}, but this product doesn't come in it — the nearest is ${a.size}.`, `לפי הטבלה ${a.chartSize}, אבל המוצר הזה לא מגיע במידה הזו — הכי קרובה היא ${a.size}.`));
+  if (a.between) lines.push(t(`إنت بين ${a.between[0]} و ${a.between[1]}.`, `You're between ${a.between[0]} and ${a.between[1]}.`, `אתם בין ${a.between[0]} ל־${a.between[1]}.`));
   if (a.alternative) {
     lines.push(
       a.alternative.direction === "looser"
-        ? t(`إذا بتحبها أوسع خذ ${a.alternative.size}`, `For a looser fit, take ${a.alternative.size}`)
-        : t(`إذا بتحبها أضيق خذ ${a.alternative.size}`, `For a closer fit, take ${a.alternative.size}`),
+        ? t(`إذا بتحبها أوسع خذ ${a.alternative.size}`, `For a looser fit, take ${a.alternative.size}`, `לגזרה רפויה יותר, קחו ${a.alternative.size}`)
+        : t(`إذا بتحبها أضيق خذ ${a.alternative.size}`, `For a closer fit, take ${a.alternative.size}`, `לגזרה צמודה יותר, קחו ${a.alternative.size}`),
     );
   }
   if (!a.inStock) {
     lines.push(
       a.alternative?.inStock
-        ? t(`${a.size} خلصان بهالاختيار — ${a.alternative.size} متوفر.`, `${a.size} is sold out for this choice — ${a.alternative.size} is in stock.`)
-        : t(`${a.size} خلصان حالياً بهالاختيار.`, `${a.size} is sold out for this choice right now.`),
+        ? t(`${a.size} خلصان بهالاختيار — ${a.alternative.size} متوفر.`, `${a.size} is sold out for this choice — ${a.alternative.size} is in stock.`, `${a.size} אזלה בבחירה הזו — ${a.alternative.size} במלאי.`)
+        : t(`${a.size} خلصان حالياً بهالاختيار.`, `${a.size} is sold out for this choice right now.`, `${a.size} אזלה כרגע בבחירה הזו.`),
     );
   }
-  return { headline: t(`مقاسك ${a.size}`, `Your size: ${a.size}`), lines };
+  return { headline: t(`مقاسك ${a.size}`, `Your size: ${a.size}`, `המידה שלכם: ${a.size}`), lines };
 }
 
 /* ───────────── Saved profile (browser only, no account) ───────────── */

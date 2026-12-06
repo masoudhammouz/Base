@@ -16,7 +16,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const entry = (path: string, lastModified?: Date): MetadataRoute.Sitemap[number] => ({
     url: `${site}/ar${path}`,
     lastModified,
-    alternates: { languages: { ar: `${site}/ar${path}`, en: `${site}/en${path}`, "x-default": `${site}/ar${path}` } },
+    alternates: { languages: { ar: `${site}/ar${path}`, en: `${site}/en${path}`, he: `${site}/he${path}`, "x-default": `${site}/ar${path}` } },
   });
   return [
     entry(""),

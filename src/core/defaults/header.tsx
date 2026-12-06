@@ -4,6 +4,7 @@ import { pick } from "@/lib/localized";
 import { img } from "@/lib/images";
 import { tr } from "@/lib/t";
 import { HeaderActions, MobileMenu } from "@/components/store/header-client";
+import { LanguageMenu } from "@/components/store/language-menu";
 
 /**
  * Base header (default of src/custom/Header.tsx).
@@ -52,6 +53,7 @@ export function DefaultHeader({ locale, storeName: name, logoUrl, categories: tr
         </nav>
 
         <div className="flex items-center">
+          <LanguageMenu />
           {themeToggle}
           <HeaderActions />
         </div>

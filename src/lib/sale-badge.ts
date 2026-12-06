@@ -13,7 +13,7 @@ export type SaleTag = {
 
 /** The admin's badge text, else "-20%" / "-15₪". */
 export function saleBadge(sale: SaleTag, locale: string, currency: string) {
-  const custom = locale === "ar" ? sale.badgeAr || sale.badgeEn : sale.badgeEn || sale.badgeAr;
+  const custom = locale !== "en" ? sale.badgeAr || sale.badgeEn : sale.badgeEn || sale.badgeAr; // Hebrew: Arabic
   if (custom) return custom;
   return sale.type === "percent" ? `-${sale.value}%` : `-${formatPrice(sale.value, currency, locale)}`;
 }

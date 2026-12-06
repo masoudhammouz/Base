@@ -12,7 +12,13 @@ import { AREA_HEADER, FONT_CSS, fontOrDefault, radiusOrDefault, RADIUS_VARS, SYS
 import { fontVariables } from "@/core/fonts";
 import { ThemeSync } from "@/core/theme-sync";
 import { fonts } from "@/custom/fonts";
+import { HebrewDictionary } from "@/core/hebrew";
+import { registerHebrew } from "@/lib/t";
+import heUi from "../../../messages/he-ui.json";
 import "../globals.css";
+
+// Server side of the Hebrew dictionary (also done at startup in src/instrumentation.ts).
+registerHebrew(heUi);
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
 
@@ -49,7 +55,8 @@ export default async function LocaleLayout({ children, params }: LayoutProps<"/[
   const font = fontOrDefault(s.fontFamily);
   const radius = RADIUS_VARS[radiusOrDefault(s.radius)];
   // src/custom/fonts.ts may replace the body font (store code, not admin input).
-  const family = fonts.bodyFamily || FONT_CSS[font];
+  // Hebrew: Hebrew letters come from Heebo (src/core/fonts.ts); everything else stays in the store font.
+  const family = `${fonts.bodyFamily || FONT_CSS[font]}${locale === "he" ? ", var(--font-heebo)" : ""}`;
   const vars = `--store-primary:${primary};--store-accent:${accent};--store-font:${family};--store-radius-ui:${radius.ui};--store-radius-card:${radius.card}`;
 
   // Storefront light/dark (src/lib/theme.ts). The admin never gets a theme. The cookie is read only
@@ -77,7 +84,10 @@ export default async function LocaleLayout({ children, params }: LayoutProps<"/[
       </head>
       <body className="min-h-screen font-sans">
         {mode === "system" && <ThemeSync />}
-        <NextIntlClientProvider>{children}</NextIntlClientProvider>
+        <NextIntlClientProvider>
+          {locale === "he" && <HebrewDictionary dict={heUi} />}
+          {children}
+        </NextIntlClientProvider>
       </body>
     </html>
   );

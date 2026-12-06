@@ -18,6 +18,8 @@ export type ProductCard = {
   slug: string;
   nameAr: string;
   nameEn: string;
+  /** Optional Hebrew name (/he; empty → Arabic). */
+  nameHe: string | null;
   /** Regular (base) price. */
   price: string;
   /** Manual "was" price, display only. Ignored while a real sale applies. */
@@ -60,6 +62,8 @@ export type CategoryNode = {
   slug: string;
   nameAr: string;
   nameEn: string;
+  /** Optional Hebrew name (/he; empty → Arabic). */
+  nameHe: string | null;
   imageUrl: string | null;
   accentColor: string | null;
   parentId: number | null;
@@ -98,6 +102,7 @@ export const getCategoryTree = unstable_cache(
         slug: schema.categories.slug,
         nameAr: schema.categories.nameAr,
         nameEn: schema.categories.nameEn,
+        nameHe: schema.categories.nameHe,
         imageUrl: schema.categories.imageUrl,
         accentColor: schema.categories.accentColor,
         parentId: schema.categories.parentId,
@@ -133,7 +138,7 @@ export const getCategory = unstable_cache(
     const parent = c.parentId
       ? await db.query.categories.findFirst({
           where: eq(schema.categories.id, c.parentId),
-          columns: { id: true, slug: true, nameAr: true, nameEn: true },
+          columns: { id: true, slug: true, nameAr: true, nameEn: true, nameHe: true },
         })
       : undefined;
     const ids = [c.id, ...children.map((x) => x.id)];
@@ -270,6 +275,7 @@ const cardFields = {
   slug: p.slug,
   nameAr: p.nameAr,
   nameEn: p.nameEn,
+  nameHe: p.nameHe,
   price: p.price,
   compareAtPrice: p.compareAtPrice,
   categoryId: p.categoryId,
@@ -312,7 +318,7 @@ const cardFields = {
 /** Search text: product name (ar/en) or a variant SKU. */
 function productSearchSql(q: string): SQL {
   const like = `%${q}%`;
-  return sql`(${p.nameAr} ilike ${like} or ${p.nameEn} ilike ${like} or exists (select 1 from ${v} vv where vv.product_id = ${qcol(p)} and vv.sku ilike ${like}))`;
+  return sql`(${p.nameAr} ilike ${like} or ${p.nameEn} ilike ${like} or ${p.nameHe} ilike ${like} or exists (select 1 from ${v} vv where vv.product_id = ${qcol(p)} and vv.sku ilike ${like}))`;
 }
 
 /** Card with the best running sale applied (same rule as the SQL price). */
@@ -517,7 +523,7 @@ async function _getProduct(slug: string) {
     where: and(eq(p.slug, slug), eq(p.status, "active")),
     columns: { createdAt: false, updatedAt: false, costPrice: false },
     with: {
-      category: { columns: { id: true, slug: true, nameAr: true, nameEn: true, sizeChart: true, parentId: true } },
+      category: { columns: { id: true, slug: true, nameAr: true, nameEn: true, nameHe: true, sizeChart: true, parentId: true } },
       images: { orderBy: (i, { asc }) => [asc(i.sortOrder), asc(i.id)], columns: { id: true, url: true, attributeValueId: true, altAr: true, altEn: true } },
       variants: {
         where: (vv, { eq }) => eq(vv.isActive, true),

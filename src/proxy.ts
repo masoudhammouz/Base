@@ -10,17 +10,27 @@ const intl = createIntlMiddleware(routing);
 const ADMIN_PATH = /^\/(ar|en)\/admin(?!\/login)(\/.*)?$/;
 // Any admin page, login included: the root layout never applies the storefront theme there.
 const ADMIN_AREA = /^\/(ar|en)\/admin(\/|$)/;
-// Starts with a locale segment (/ar, /en/...).
-const HAS_LOCALE = /^\/(ar|en)(\/|$)/;
+// Starts with a locale segment (/ar, /en/..., /he/...).
+const HAS_LOCALE = /^\/(ar|en|he)(\/|$)/;
+// The admin is Arabic/English only: /he/admin... opens the Arabic admin.
+const HE_ADMIN = /^\/he(\/admin(?:\/.*)?)$/;
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  // No locale in the URL: Arabic, unless the visitor picked English with the
+  // No locale in the URL: Arabic, unless the visitor picked English or Hebrew with the
   // language switch (LANG_COOKIE). The browser language is never used.
-  if (!HAS_LOCALE.test(pathname) && request.cookies.get(LANG_COOKIE)?.value === "en") {
+  const picked = request.cookies.get(LANG_COOKIE)?.value;
+  if (!HAS_LOCALE.test(pathname) && (picked === "en" || picked === "he")) {
     const url = request.nextUrl.clone();
-    url.pathname = `/en${pathname === "/" ? "" : pathname}`;
+    url.pathname = `/${picked}${pathname === "/" ? "" : pathname}`;
+    return NextResponse.redirect(url);
+  }
+
+  const heAdmin = pathname.match(HE_ADMIN);
+  if (heAdmin) {
+    const url = request.nextUrl.clone();
+    url.pathname = `/ar${heAdmin[1]}`;
     return NextResponse.redirect(url);
   }
 

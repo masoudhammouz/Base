@@ -6,6 +6,7 @@ import type { ProductDetail, Zone } from "@/lib/catalog";
 import { useT } from "@/lib/use-t";
 import { img, productImg, productSrcSet } from "@/lib/images";
 import { formatPrice, waLink } from "@/lib/utils";
+import { byLocale } from "@/lib/localized";
 import { MAX_QTY_PER_LINE } from "@/lib/order-limits";
 import { displayPrice } from "@/lib/display-price";
 import { useLowStock } from "@/lib/use-low-stock";
@@ -25,10 +26,10 @@ export function ProductView({ product, settings, zones }: { product: ProductDeta
   const t = useT();
   const locale = useLocale();
   const cart = useCart();
-  const L = (o: { valueAr: string; valueEn: string }) => (locale === "ar" ? o.valueAr : o.valueEn);
-  const name = locale === "ar" ? product.nameAr : product.nameEn;
-  const description = locale === "ar" ? product.descriptionAr : product.descriptionEn;
-  const modelInfo = locale === "ar" ? product.modelInfoAr : product.modelInfoEn;
+  const L = (o: { valueAr: string; valueEn: string }) => byLocale(locale, o.valueAr, o.valueEn);
+  const name = byLocale(locale, product.nameAr, product.nameEn, product.nameHe);
+  const description = byLocale(locale, product.descriptionAr, product.descriptionEn, product.descriptionHe);
+  const modelInfo = byLocale(locale, product.modelInfoAr, product.modelInfoEn);
 
   const colorAttr = product.attributes.find((a) => a.type === "color");
   const sizeAttr = product.attributes.find((a) => a.code === "size") ?? product.attributes.find((a) => a.type !== "color");
@@ -128,7 +129,7 @@ export function ProductView({ product, settings, zones }: { product: ProductDeta
     return {
       id: a.id,
       code: a.code,
-      name: locale === "ar" ? a.nameAr : a.nameEn,
+      name: byLocale(locale, a.nameAr, a.nameEn),
       type: a.type,
       selectedLabel: sel ? L(sel) : "",
       // Colors: any variant of that color in stock. Others: purchasable with the current selection.
@@ -176,7 +177,7 @@ export function ProductView({ product, settings, zones }: { product: ProductDeta
   const addToCart = () => {
     if (!variant) {
       const missing = product.attributes.find((a) => !selected[a.id]);
-      setHint(missing ? t(`اختار ${missing.nameAr}`, `Select ${missing.nameEn.toLowerCase()}`) : "");
+      setHint(missing ? t(`اختار ${missing.nameAr}`, `Select ${missing.nameEn.toLowerCase()}`, "בחרו את כל האפשרויות לפני ההוספה לסל") : "");
       return;
     }
     if (variant.stock === 0) return;
@@ -186,6 +187,7 @@ export function ProductView({ product, settings, zones }: { product: ProductDeta
         slug: product.slug,
         nameAr: product.nameAr,
         nameEn: product.nameEn,
+        nameHe: product.nameHe,
         labelAr: labelFor(variant, "ar"),
         labelEn: labelFor(variant, "en"),
         price: variant.salePrice ?? variant.price,
@@ -266,7 +268,7 @@ export function ProductView({ product, settings, zones }: { product: ProductDeta
               </>
             )}
           </p>
-          {autoSale && <p className="text-sm font-medium text-accent">🏷️ {locale === "ar" ? autoSale.nameAr : autoSale.nameEn}</p>}
+          {autoSale && <p className="text-sm font-medium text-accent">🏷️ {byLocale(locale, autoSale.nameAr, autoSale.nameEn)}</p>}
           {collections.length > 0 && (
             <p data-product-collections="" className="flex flex-wrap gap-2">
               {collections.map((c) => (
@@ -332,7 +334,7 @@ export function ProductView({ product, settings, zones }: { product: ProductDeta
             <ul className="mt-3 space-y-1 text-neutral-700">
               {zones.map((z) => (
                 <li key={z.id} className="flex justify-between">
-                  <span>{locale === "ar" ? z.nameAr : z.nameEn}</span>
+                  <span>{byLocale(locale, z.nameAr, z.nameEn)}</span>
                   <span className="font-medium">{formatPrice(z.price, settings.currency, locale)}</span>
                 </li>
               ))}
@@ -347,7 +349,7 @@ export function ProductView({ product, settings, zones }: { product: ProductDeta
             <p className="mt-3 text-neutral-700">
               {t(
                 `بتقدر تبدّل المقاس إذا بلّغتنا خلال ${settings.exchangeDays === 1 ? "يوم" : `${settings.exchangeDays} أيام`} من استلام الطلب. ما في إرجاع مصاري، وتوصيل التبديل على الزبون.`,
-                `You can exchange the size if you tell us within ${settings.exchangeDays} day(s) of delivery. No refunds; exchange delivery is paid by the customer.`,
+                `You can exchange the size if you tell us within ${settings.exchangeDays} day(s) of delivery. No refunds; exchange delivery is paid by the customer.`, `אפשר להחליף מידה אם מודיעים לנו תוך ${settings.exchangeDays} ימים מהמסירה. אין החזרים כספיים; דמי המשלוח להחלפה על חשבון הלקוח.`,
               )}
             </p>
           </details>
@@ -408,10 +410,10 @@ export function ProductView({ product, settings, zones }: { product: ProductDeta
           profile={profile}
           onProfileChange={changeProfile}
           advice={advice}
-          note={(locale === "ar" ? chart.noteAr : chart.noteEn) || null}
+          note={byLocale(locale, chart.noteAr, chart.noteEn) || null}
           whatsappHref={
             settings.whatsapp
-              ? waLink(settings.whatsapp, t(`مرحبا، بدي مساعدة باختيار المقاس لـ: ${product.nameAr}`, `Hi, I need help choosing a size for: ${product.nameEn}`))
+              ? waLink(settings.whatsapp, t(`مرحبا، بدي مساعدة باختيار المقاس لـ: ${product.nameAr}`, `Hi, I need help choosing a size for: ${product.nameEn}`, `היי, אשמח לעזרה בבחירת מידה עבור: ${name}`))
               : null
           }
           onPick={(size) => {

@@ -8,6 +8,8 @@ export type CartItem = {
   slug: string;
   nameAr: string;
   nameEn: string;
+  /** Hebrew name (/he; missing on carts saved before Hebrew, or when empty → Arabic). */
+  nameHe?: string | null;
   labelAr: string;
   labelEn: string;
   /** Unit price charged (after an automatic sale). */

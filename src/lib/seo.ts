@@ -12,6 +12,6 @@ export function localeAlternates(locale: string, path: string): Metadata["altern
   const site = siteUrl();
   return {
     canonical: `${site}/${locale}${path}`,
-    languages: { ar: `${site}/ar${path}`, en: `${site}/en${path}`, "x-default": `${site}/ar${path}` },
+    languages: { ar: `${site}/ar${path}`, en: `${site}/en${path}`, he: `${site}/he${path}`, "x-default": `${site}/ar${path}` },
   };
 }

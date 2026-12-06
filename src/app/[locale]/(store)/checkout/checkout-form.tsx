@@ -8,12 +8,14 @@ import type { Zone } from "@/lib/catalog";
 import { useT } from "@/lib/use-t";
 import { productImg } from "@/lib/images";
 import { formatPrice, normalizePhone, phoneError } from "@/lib/utils";
+import { byLocale } from "@/lib/localized";
 import { MAX_PIECES_PER_ORDER, MAX_QTY_PER_LINE } from "@/lib/order-limits";
 import { cartSavings, useFreshCart, wasPrice } from "../cart/cart-view";
 import { checkCoupon, placeOrder } from "../actions";
 import { Loader } from "@/custom/Loader";
 import { addressError, addressLabels, addressProblems, cityArea, type AddressField } from "@/lib/address";
 import { BostaLocationPicker, type PickerLocation } from "./bosta-location-picker";
+import { storeLocale } from "@/i18n/routing";
 
 type Address = { id: number; label: string | null; zoneId: number | null; city: string | null; area: string | null; address: string };
 type FieldKey = "name" | "phone" | "altPhone" | "zoneId" | "bostaSubAreaId" | AddressField;
@@ -132,7 +134,7 @@ export function CheckoutForm({
         setCoupon(null);
         setCouponMsg(
           r.reason === "min_order"
-            ? t(`الحد الأدنى للطلب ${r.minOrder}`, `Minimum order ${r.minOrder}`)
+            ? t(`الحد الأدنى للطلب ${r.minOrder}`, `Minimum order ${r.minOrder}`, `מינימום להזמנה: ${r.minOrder}`)
             : r.reason === "sale_items"
               ? t("الكوبون ما بينطبق على المنتجات المخفّضة", "This coupon doesn't apply to discounted items")
               : r.reason === "expired"
@@ -174,7 +176,7 @@ export function CheckoutForm({
         couponCode: coupon?.code,
         saveAddress,
         email: customer?.email ?? undefined,
-        locale: locale === "en" ? "en" : "ar",
+        locale: storeLocale(locale),
       });
       if (r.ok) {
         try {
@@ -193,7 +195,7 @@ export function CheckoutForm({
         rate: t("محاولات كثيرة، جرّب بعد شوي", "Too many attempts, try again shortly"),
         limit: t(
           `الحد الأقصى ${MAX_QTY_PER_LINE} قطع من نفس الصنف و${MAX_PIECES_PER_ORDER} قطعة بالطلب. للكميات الأكبر تواصل معنا.`,
-          `Max ${MAX_QTY_PER_LINE} pieces of one item and ${MAX_PIECES_PER_ORDER} pieces per order. For larger quantities, contact us.`,
+          `Max ${MAX_QTY_PER_LINE} pieces of one item and ${MAX_PIECES_PER_ORDER} pieces per order. For larger quantities, contact us.`, `עד ${MAX_QTY_PER_LINE} יחידות מאותו פריט ועד ${MAX_PIECES_PER_ORDER} יחידות בהזמנה. לכמויות גדולות יותר צרו איתנו קשר.`,
         ),
         pending: t("عندك طلبات لسا قيد المراجعة. تواصل معنا لتكمّل طلب جديد.", "You have orders still under review. Contact us to place a new one."),
         blocked: t("ما قدرنا نكمّل الطلب. تواصل معنا.", "We couldn't complete the order. Please contact us."),
@@ -293,7 +295,7 @@ export function CheckoutForm({
               <label key={z.id} className={`flex cursor-pointer flex-col rounded-xl border p-3 text-sm ${f.zoneId === z.id ? "border-primary bg-primary/5" : ""} ${badFields.includes("zoneId") ? "border-red-400" : ""}`}>
                 <span className="flex items-center gap-2">
                   <input type="radio" name="zone" value={z.id} checked={f.zoneId === z.id} onChange={set("zoneId")} />
-                  <span className="font-medium">{locale === "ar" ? z.nameAr : z.nameEn}</span>
+                  <span className="font-medium">{byLocale(locale, z.nameAr, z.nameEn)}</span>
                 </span>
                 <span className="ms-6 text-neutral-500">
                   {formatPrice(z.price, currency, locale)}
@@ -369,8 +371,8 @@ export function CheckoutForm({
                 <span className="absolute -end-2 -top-2 flex size-5 items-center justify-center rounded-full bg-neutral-700 text-[11px] text-white">{i.qty}</span>
               </div>
               <div className="flex-1">
-                <p className="line-clamp-1">{locale === "ar" ? i.nameAr : i.nameEn}</p>
-                <p className="text-xs text-neutral-500">{locale === "ar" ? i.labelAr : i.labelEn}</p>
+                <p className="line-clamp-1">{byLocale(locale, i.nameAr, i.nameEn, i.nameHe)}</p>
+                <p className="text-xs text-neutral-500">{byLocale(locale, i.labelAr, i.labelEn)}</p>
               </div>
               <span className="flex flex-col items-end">
                 <span>{formatPrice(Number(i.price) * i.qty, currency, locale)}</span>
@@ -411,7 +413,7 @@ export function CheckoutForm({
           </div>
           {saved + discount > 0 && (
             <p className="rounded-lg bg-green-50 p-2 text-center text-sm font-medium text-green-700">
-              🎉 {t(`وفّرت ${formatPrice(saved + discount, currency, locale)}`, `You saved ${formatPrice(saved + discount, currency, locale)}`)}
+              🎉 {t(`وفّرت ${formatPrice(saved + discount, currency, locale)}`, `You saved ${formatPrice(saved + discount, currency, locale)}`, `חסכתם ${formatPrice(saved + discount, currency, locale)}`)}
             </p>
           )}
         </dl>

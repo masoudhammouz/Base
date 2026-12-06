@@ -49,6 +49,12 @@ export function ProductForm({
         <Field label={t("الوصف (إنجليزي)", "Description (English)")}>
           <textarea name="descriptionEn" defaultValue={product?.descriptionEn ?? ""} dir="ltr" rows={4} className="input" />
         </Field>
+        <Field label={t("الاسم (عبري، اختياري)", "Name (Hebrew, optional)")} hint={t("إذا فاضي بيبيّن الاسم العربي", "Empty → the Arabic name is shown")}>
+          <input name="nameHe" defaultValue={product?.nameHe ?? ""} dir="rtl" lang="he" className="input" />
+        </Field>
+        <Field label={t("الوصف (عبري، اختياري)", "Description (Hebrew, optional)")}>
+          <textarea name="descriptionHe" defaultValue={product?.descriptionHe ?? ""} dir="rtl" lang="he" rows={4} className="input" />
+        </Field>
         <Field label={t("التصنيف", "Category")}>
           <select name="categoryId" defaultValue={product?.categoryId ?? ""} className="input">
             <option value="">—</option>

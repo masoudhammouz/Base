@@ -8,6 +8,8 @@ import { productImg } from "@/lib/images";
 import type { CategoryNode } from "@/lib/catalog";
 import { searchSuggest } from "@/app/[locale]/(store)/actions";
 import { CartCount } from "./cart";
+import { LanguageList } from "./language-menu";
+import { byLocale } from "@/lib/localized";
 
 const Icon = {
   menu: <path d="M3 6h18M3 12h18M3 18h18" />,
@@ -121,7 +123,7 @@ function SearchOverlay({ onClose }: { onClose: () => void }) {
                   ) : (
                     <span className="h-14 w-10.5 shrink-0 rounded bg-neutral-100" />
                   )}
-                  <span className="text-sm">{locale === "ar" ? h.nameAr : h.nameEn}</span>
+                  <span className="text-sm">{byLocale(locale, h.nameAr, h.nameEn, h.nameHe)}</span>
                 </Link>
               </li>
             ))}
@@ -137,7 +139,7 @@ export function MobileMenu({ tree, storeName, showSale = false }: { tree: Catego
   const locale = useLocale();
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
-  const name = (c: CategoryNode) => (locale === "ar" ? c.nameAr : c.nameEn);
+  const name = (c: CategoryNode) => byLocale(locale, c.nameAr, c.nameEn, c.nameHe);
 
   // eslint-disable-next-line react-hooks/set-state-in-effect -- close the drawer after navigation
   useEffect(() => setOpen(false), [pathname]);
@@ -187,6 +189,9 @@ export function MobileMenu({ tree, storeName, showSale = false }: { tree: Catego
               <Link href="/track" className="mt-3 block text-sm">
                 {t("تتبع طلبك", "Track your order")}
               </Link>
+              <div className="mt-4">
+                <LanguageList />
+              </div>
             </div>
           </nav>
         </div>

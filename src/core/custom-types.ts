@@ -31,7 +31,7 @@ import type { Fit, SizeAdvice, SizeProfile } from "@/lib/size-assistant";
 
 export type { Fit, SizeAdvice, SizeProfile };
 
-export type Locale = "ar" | "en" | (string & {});
+export type Locale = "ar" | "en" | "he" | (string & {});
 
 /** Store settings safe for the browser (no provider secrets). */
 export type StoreSettings = PublicSettings;

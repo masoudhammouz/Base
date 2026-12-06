@@ -12,6 +12,13 @@ export type LowStockHint = {
 
 export function lowStockHint(stock: number | null | undefined, threshold: number, locale: string): LowStockHint | null {
   if (stock == null || stock <= 0 || stock > threshold) return null;
-  const text = locale === "ar" ? `باقي ${stock} ${stock === 1 ? "قطعة" : "قطع"} بس` : `Only ${stock} left`;
+  const text =
+    locale === "ar"
+      ? `باقي ${stock} ${stock === 1 ? "قطعة" : "قطع"} بس`
+      : locale === "he"
+        ? stock === 1
+          ? "נשאר פריט אחרון"
+          : `נשארו רק ${stock}`
+        : `Only ${stock} left`;
   return { left: stock, text };
 }

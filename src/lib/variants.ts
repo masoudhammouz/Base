@@ -12,7 +12,7 @@ type Opt = {
 export function variantLabel(options: Opt[], locale: string): string {
   return [...options]
     .sort((a, b) => a.value.attribute.sortOrder - b.value.attribute.sortOrder)
-    .map((o) => (locale === "ar" ? o.value.valueAr : o.value.valueEn))
+    .map((o) => (locale !== "en" ? o.value.valueAr : o.value.valueEn)) // Hebrew: Arabic
     .join(" / ");
 }
 

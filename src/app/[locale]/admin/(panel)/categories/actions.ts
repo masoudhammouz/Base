@@ -20,6 +20,9 @@ const CategorySchema = z.object({
   parentId: zf.optionalInt,
   descriptionAr: zf.optional(2000),
   descriptionEn: zf.optional(2000),
+  // Optional Hebrew (storefront /he); absent from the form → left as is.
+  nameHe: zf.optional(160).optional(),
+  descriptionHe: zf.optional(2000).optional(),
   imageUrl: zf.url,
   accentColor: z
     .string()
@@ -49,6 +52,8 @@ export const saveCategory = adminAction("admin", CategorySchema, async (d) => {
     parentId: d.parentId,
     descriptionAr: d.descriptionAr,
     descriptionEn: d.descriptionEn,
+    nameHe: d.nameHe,
+    descriptionHe: d.descriptionHe,
     imageUrl: d.imageUrl,
     accentColor: d.accentColor,
     sortOrder: d.sortOrder,

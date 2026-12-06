@@ -48,12 +48,12 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/[l
           <p className="text-4xl">✅</p>
           <h1 className="text-2xl font-bold text-green-800">{t("تم استلام طلبك!", "Order received!")}</h1>
           <p className="text-green-900">
-            {t(`شكراً ${order.customerName}. رح نتواصل معك على ${order.phone} لتأكيد الطلب.`, `Thanks ${order.customerName}. We'll call ${order.phone} to confirm.`)}
+            {t(`شكراً ${order.customerName}. رح نتواصل معك على ${order.phone} لتأكيد الطلب.`, `Thanks ${order.customerName}. We'll call ${order.phone} to confirm.`, `תודה ${order.customerName}! נתקשר אליכם ל־${order.phone} כדי לאשר את ההזמנה.`)}
           </p>
           <p className="text-sm text-green-900">{t("احفظ رابط هالصفحة لتتابع طلبك.", "Bookmark this page to follow your order.")}</p>
           {s.whatsapp && (
             <a
-              href={waLink(s.whatsapp, t(`مرحبا، بخصوص طلبي رقم #${order.orderNumber}`, `Hi, about my order #${order.orderNumber}`))}
+              href={waLink(s.whatsapp, t(`مرحبا، بخصوص طلبي رقم #${order.orderNumber}`, `Hi, about my order #${order.orderNumber}`, `היי, לגבי ההזמנה שלי #${order.orderNumber}`))}
               target="_blank"
               rel="noopener"
               className="inline-block rounded-lg bg-[#25D366] px-5 py-2.5 font-bold text-white"
